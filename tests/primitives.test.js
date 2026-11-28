@@ -13,7 +13,7 @@ after(async () => {
   if (server) await server.stop();
 });
 
-// Runs the engine at 10 fps. frames: [{ n, wheel, at: [x, y], down, snap }].
+// Runs the engine at 10 fps. frames: [{ n, wheel, at: [x, y], down, click, scroll, snap }].
 // `wheel` is the wheel delta given on every frame of that group.
 const RUN = (spec) => {
   const Engine = jspenApp.moduleEngine.constructor;
@@ -21,6 +21,8 @@ const RUN = (spec) => {
   doc.loadFromData({ name: 't', width: 800, height: 600, layers: [{ name: 'L', sprites: spec.sprites.map(o => Object.assign(
     { type: 'rect', x: 400, y: 300, width: 100, height: 100, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1, fill: '#ffffff' }, o)) }] }, false);
   const eng = new Engine(doc);
+  const played = [];
+  Engine.playSynth = (snd) => played.push(+eng.bus.time.toFixed(1));
   const signals = [];
   const emit = eng.bus.emitSignal;
   eng.bus.emitSignal = (n, src, pl) => { if (!/^var_/.test(n)) signals.push(n); emit(n, src, pl); };
@@ -31,19 +33,21 @@ const RUN = (spec) => {
   for (const f of spec.frames) {
     if (f.at) at = { x: f.at[0], y: f.at[1] };
     if (f.wants) wants.push(eng.wantsWheel(at.x, at.y));
+    if (f.scroll !== undefined) eng.bus.scroll.scrollY = f.scroll;
     for (let i = 0; i < (f.n || 1); i++) {
       if (f.wheel) eng.addWheel(f.wheel);
-      eng.update(0.1, at, at, !!f.down, false, null);
+      const click = !!f.click && i === 0;
+      eng.update(0.1, at, at, !!f.down, click, click ? at : null);
     }
     if (f.snap) {
       const o = {};
       for (const sp of doc.layers[0].sprites) {
-        o[sp.name] = { op: +sp.runtime.opacity.toFixed(3), y: +sp.runtime.y.toFixed(1), fill: sp.fill, text: Engine.getText(sp) };
+        o[sp.name] = { op: +sp.runtime.opacity.toFixed(3), x: +sp.runtime.x.toFixed(2), y: +sp.runtime.y.toFixed(1), sx: +sp.runtime.scaleX.toFixed(3), rot: +sp.runtime.rotation.toFixed(2), fill: sp.fill, text: Engine.getText(sp), own: sp.runtime._vars ? Object.fromEntries(sp.runtime._vars) : {} };
       }
       snaps[f.snap] = { sprites: o, vars: Object.fromEntries([...eng.bus.vars].map(([k, v]) => [k, +(+v).toFixed(4)])) };
     }
   }
-  return { snaps, signals, wants };
+  return { snaps, signals, wants, played };
 };
 const run = spec => s.page.evaluate(RUN, spec);
 const rules = (params, id = 'r') => ({ id, type: 'action_rules', name: '동작', enabled: true,
@@ -291,4 +295,178 @@ test('no script needed: the same page in the studio preview', async () => {
   await page.waitForTimeout(900);
   assert.deepEqual(await vars(), { step: 2, p: 2 }, 'a trackpad swipe is one step');
   await page.keyboard.press('Escape');
+});
+
+// ================= Phase 2: one set of events, value links, sprite variables =================
+
+test('events: on screen / off screen, mouse leaving, press and release, a variable condition', async () => {
+  const c = (cond, name, extra = {}) => Object.assign(count(cond, Object.assign({ steps: [{ type: 'add_var', varName: name, value: 1 }] }, extra)), { id: 'c_' + name });
+  const r = await run({
+    sprites: [
+      { name: 'far', y: 1000, modules: [c('on_view_enter', 'enter'), c('on_view_exit', 'exit')] },
+      { name: 'btn', x: 100, y: 100, modules: [c('on_hover_exit', 'left'), c('on_release', 'released'), c('on_var', 'big', { condVar: 'enter', condCompare: '>=', condValue: 1 })] }
+    ],
+    frames: [
+      { n: 2, snap: 'start' },                          // nothing has entered or left yet
+      { scroll: 700, n: 1, snap: 'in' },                 // scrolled: 'far' is on screen
+      { scroll: 0, n: 1, snap: 'out' },
+      { at: [100, 100], n: 2 }, { at: [500, 500], n: 1, snap: 'hover' },
+      { at: [100, 100], down: true, n: 2 }, { at: [100, 100], n: 1, snap: 'press' }
+    ]
+  });
+  assert.deepEqual(r.snaps.start.vars, {}, 'leaving conditions do not fire at the start');
+  assert.deepEqual(r.snaps.in.vars, { enter: 1, big: 1 });
+  assert.deepEqual(r.snaps.out.vars, { enter: 1, big: 1, exit: 1 });
+  assert.equal(r.snaps.hover.vars.left, 1);
+  assert.equal(r.snaps.press.vars.released, 1);
+});
+
+test('events: a module trigger can follow the condition ("위의 발동 조건이 될 때")', async () => {
+  const r = await run({
+    sprites: [{ name: 'a', modules: [
+      { id: 'snd', type: 'synth_sfx', name: '소리', enabled: true, params: { condition: 'on_wheel', trigger: 'cond', sound: 'pop' } },
+      { id: 'cnt', type: 'count_up', name: '숫자', enabled: true, params: { condition: 'on_click', startOn: 'cond', from: 0, to: 10, duration: 1, decimals: 0, prefix: '', suffix: '', separator: false, easing: 'linear' } }
+    ] }],
+    frames: [
+      { at: [400, 300], n: 3, snap: 'idle' },
+      { n: 8, wheel: 10 }, { n: 5 }, { n: 1, wheel: 10 },        // two gestures
+      { click: true, n: 1 }, { n: 10, snap: 'counted' }
+    ]
+  });
+  assert.equal(r.played.length, 2, 'one sound per wheel gesture: ' + r.played.join());
+  assert.ok(['', '0'].includes(r.snaps.idle.sprites.a.text), 'count-up waits for the click: ' + r.snaps.idle.sprites.a.text);
+  assert.equal(r.snaps.counted.sprites.a.text, '10');
+});
+
+test('sprite variables: "self." names are kept per sprite', async () => {
+  const inc = { type: 'add_var', varName: 'self.hits', value: 1 };
+  const show = { id: 'show', type: 'value_link', name: '표시', enabled: true, params: { condition: 'always', source: 'variable', varName: 'self.hits', steps: [], target: 'self', outputProperty: 'text', textDecimals: 0, textPrefix: '', textSuffix: '' } };
+  const r = await run({
+    sprites: [
+      { name: 'a', x: 100, y: 100, type: 'text', text: '', modules: [rules({ steps: [inc, { type: 'add_var', varName: 'total', value: 1 }] }), show] },
+      { name: 'b', x: 300, y: 100, type: 'text', text: '', modules: [rules({ steps: [inc, { type: 'add_var', varName: 'total', value: 1 }] }), show] }
+    ],
+    frames: [{ at: [100, 100], click: true }, { n: 1 }, { at: [100, 100], click: true }, { n: 1 }, { at: [300, 100], click: true }, { n: 1, snap: 's' }]
+  });
+  assert.deepEqual(r.snaps.s.sprites.a.own, { 'self.hits': 2 });
+  assert.deepEqual(r.snaps.s.sprites.b.own, { 'self.hits': 1 });
+  assert.deepEqual(r.snaps.s.vars, { total: 3 }, 'shared variables are unchanged');
+  assert.equal(r.snaps.s.sprites.a.text, '2');
+  assert.equal(r.snaps.s.sprites.b.text, '1');
+});
+
+test('value link: inputs, transforms, targets and outputs', async () => {
+  const link = (id, params) => ({ id, type: 'value_link', name: id, enabled: true, params: Object.assign({ condition: 'always', steps: [], target: 'self', outputMode: 'set' }, params) });
+  const r = await run({
+    sprites: [
+      { id: 'src', name: 'src', x: 250, rotation: 40 },
+      // another sprite's property, mapped with a curve
+      { name: 'follow', modules: [link('l1', { source: 'sprite_prop', sourceSpriteId: 'src', sourceProp: 'x',
+        steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 500, outMin: 0, outMax: 1, clamp: true, ease: 'linear' }], outputProperty: 'opacity' })] },
+      // time -> square wave (blink) -> opacity; then x via math and wrap
+      { name: 'blink', modules: [link('l2', { source: 'time', steps: [{ type: 'wave', shape: 'square', freq: 1, amp: 0.5, center: 0.5 }], outputProperty: 'opacity' }),
+        link('l3', { source: 'time', steps: [{ type: 'math', op: 'multiply', k: 100 }, { type: 'wrap', min: 0, max: 150 }], outputProperty: 'x' })] },
+      // smoothing toward a jump; spring overshoots
+      { name: 'lerp', modules: [link('l4', { source: 'variable', varName: 'goal', steps: [{ type: 'smooth', mode: 'lerp', speed: 5 }], outputProperty: 'y' })] },
+      { name: 'spring', modules: [link('l5', { source: 'variable', varName: 'goal', steps: [{ type: 'smooth', mode: 'spring', stiffness: 200, damping: 6 }], outputProperty: 'y' })] },
+      // to every sprite whose name has "dot", staggered by order; and add/multiply/var outputs
+      { name: 'dot A', x: 0, modules: [] }, { name: 'dot B', x: 0, modules: [] }, { name: 'dot C', x: 0, modules: [] },
+      { name: 'ctl', modules: [link('l6', { source: 'index', target: 'name', targetName: 'dot', stagger: 0, steps: [{ type: 'math', op: 'multiply', k: 10 }], outputProperty: 'x', outputMode: 'add' }),
+        link('l7', { source: 'time', steps: [{ type: 'step', size: 0.5 }], outputProperty: 'var', outVar: 'stepped' }),
+        link('l8', { source: 'variable', varName: 'goal', steps: [{ type: 'clamp', min: 0, max: 2 }], outputProperty: 'scale', outputMode: 'multiply' })] },
+      { name: 'set', modules: [rules({ condition: 'always', steps: [{ type: 'set_var', varName: 'goal', value: 0 }, { type: 'wait', seconds: 0.25 }, { type: 'set_var', varName: 'goal', value: 100 }] })] }
+    ],
+    frames: [{ n: 4, snap: 't04' }, { n: 3, snap: 't07' }, { n: 30, snap: 'late' }]
+  });
+  const a = r.snaps.t04.sprites, b = r.snaps.t07.sprites, z = r.snaps.late.sprites;
+  assert.equal(a.follow.op, 0.5, "another sprite's x 250 of 0..500");
+  assert.equal(a.blink.op, 1, 'square wave, first half: on');
+  assert.equal(b.blink.op, 0, 'second half: off');
+  // The module clock starts at 0 on the first frame: frame 7 is 0.6 s.
+  assert.equal(b.blink.x, 60, 'time 0.6 × 100 = 60 (inside 0..150)');
+  assert.equal(z.blink.x, 60, 'time 3.6 × 100 = 360 wraps to 60');
+  assert.ok(b.lerp.y > 0 && b.lerp.y < 100, 'lerp moves toward the new goal: ' + b.lerp.y);
+  assert.ok(Math.abs(z.lerp.y - 100) < 0.5, 'and arrives: ' + z.lerp.y);
+  assert.ok(Object.values(r.snaps).some(sn => sn.sprites.spring.y > 100) || z.spring.y > 100 || b.spring.y > 0, 'spring moves');
+  assert.deepEqual([z['dot A'].x, z['dot B'].x, z['dot C'].x], [0, 10, 20], 'each target gets its own order number');
+  assert.equal(r.snaps.t07.vars.stepped, 0.5);
+  assert.equal(z.ctl.sx, 2, 'multiply: scale × clamp(100, 0..2)');
+});
+
+test('value transform: transforms the value passed down the stack', async () => {
+  const r = await run({
+    sprites: [{ name: 'a', modules: [
+      { id: 'v1', type: 'value_remapper', name: '입력', enabled: true, params: { condition: 'always', inputSource: 'time', mapMode: 'range', inMin: 0, inMax: 1, outMin: 0, outMax: 1, outputProperty: 'none', clamp: false } },
+      { id: 'v2', type: 'value_transform', name: '가공', enabled: true, params: { condition: 'always', steps: [{ type: 'math', op: 'multiply', k: 90 }] } },
+      { id: 'v3', type: 'value_remapper', name: '출력', enabled: true, params: { condition: 'always', inputSource: 'stack', mapMode: 'range', inMin: 0, inMax: 360, outMin: 0, outMax: 360, outputProperty: 'rotation', outputMode: 'absolute', clamp: false } }
+    ] }],
+    frames: [{ n: 5, snap: 's' }]
+  });
+  assert.equal(r.snaps.s.sprites.a.rot, 36, 'time 0.4 (frame 5) × 90');
+});
+
+test('studio: value link panel, transform list, condition options stay in their section, sprite variables', async () => {
+  const { page } = s;
+  await page.evaluate(() => {
+    document.querySelectorAll('.jspen-tutorial-offer').forEach(e => e.remove());
+    jspenApp.loadProjectFromJSON({ name: 'a', width: 800, height: 600, layers: [{ id: 'L', name: 'L', sprites: [{ id: 'b', name: 'b', type: 'rect', x: 300, y: 300, width: 100, height: 100,
+      modules: [{ id: 'v', type: 'value_link', name: '값', enabled: true, params: JSON.parse(JSON.stringify(MODULE_REGISTRY.value_link.defaultParams)) },
+        { id: 'w', type: 'pulse_scale', name: '펄스', enabled: true, params: { condition: 'on_wheel', condWheelDir: 'up', minScale: 0.9, maxScale: 1.1, speed: 1 } }] }] }] });
+    jspenApp.doc.selectedSpriteId = 'b'; jspenApp.doc.selectedModuleId = 'v'; jspenApp.refreshUI();
+  });
+  const fields = () => page.$$eval('[data-param-key]', els => els.filter(e => !e.closest('#modCondSection') && !e.closest('.jspen-action')).map(e => e.dataset.paramKey));
+  assert.deepEqual(await fields(), ['source', 'target', 'outputProperty', 'outputMode']);
+  assert.match(await page.textContent('.jspen-action-sum'), /0~800 → 0~1/);
+  await page.selectOption('#actAddStep', 'smooth');
+  assert.match(await page.$$eval('.jspen-action-sum', e => e.map(x => x.textContent).join('|')), /천천히 따라감/);
+  await page.selectOption('.jspen-action:nth-child(2) [data-param-key="mode"]', 'spring');
+  assert.deepEqual(await page.$$eval('.jspen-action:nth-child(2) [data-param-key]', e => e.map(x => x.dataset.paramKey)), ['mode', 'stiffness', 'damping']);
+  await page.selectOption('[data-param-key="target"]', 'name');
+  assert.ok((await fields()).includes('targetName') && (await fields()).includes('stagger'));
+  await page.selectOption('[data-param-key="outputProperty"]', 'var');
+  assert.ok((await fields()).includes('outVar') && !(await fields()).includes('outputMode'));
+
+  // a sprite variable made from the picker
+  await page.selectOption('[data-param-key="outVar"]', '__new__');
+  await page.selectOption('.jspen-new-scope', 'self');
+  await page.fill('.jspen-new-name', '점수');
+  await page.press('.jspen-new-name', 'Enter');
+  assert.equal(await page.evaluate(() => jspenApp.doc.findSpriteById('b').modules[0].params.outVar), 'self.점수');
+  assert.match(await page.$eval('[data-param-key="outVar"] option:checked', o => o.textContent), /^\[내\] 점수/);
+
+  // a non-action module with a wheel condition: the options are not shown twice
+  await page.evaluate(() => { jspenApp.doc.selectedModuleId = 'w'; jspenApp.refreshUI(); });
+  assert.ok(!(await fields()).some(k => /^cond/.test(k)), (await fields()).join());
+  assert.equal(await page.$eval('#modCondWheelDir', e => e.value), 'up');
+});
+
+test('studio: a signal sent as "step_{step}" counts as a sender of step_2', async () => {
+  const note = await s.page.evaluate(() => {
+    jspenApp.loadProjectFromJSON({ name: 'a', width: 800, height: 600, layers: [{ id: 'L', name: 'L', sprites: [
+      { id: 'a', name: 'a', type: 'rect', x: 100, y: 100, width: 50, height: 50, modules: [{ id: 'r', type: 'action_rules', name: '보냄', enabled: true, params: { condition: 'on_click', steps: [{ type: 'emit', signal: 'step_{step}' }] } }] },
+      { id: 'b', name: 'b', type: 'rect', x: 300, y: 100, width: 50, height: 50, modules: [{ id: 'p', type: 'pulse_scale', name: '받음', enabled: true, params: { condition: 'on_signal', condSignal: 'step_2' } }] }] }] });
+    const UI = jspenApp.inspector.constructor;
+    return UI.linkNote('signal-in', 'step_2', UI.linkCatalog(jspenApp.doc));
+  });
+  assert.doesNotMatch(note, /보내는 곳이 없습니다/);
+  assert.match(note, /보내는 곳: a › 보냄/);
+});
+
+test('value link works in the exported website', async () => {
+  const html = await s.page.evaluate(() => {
+    jspenApp.loadProjectFromJSON({ name: 'a', width: 600, height: 300, backgroundColor: '#000000', transparentBackground: false, layers: [{ id: 'L', name: 'L', sprites: [
+      { id: 'box', name: 'box', type: 'rect', x: 300, y: 150, width: 100, height: 100, fill: '#ffffff', modules: [{ id: 'l', type: 'value_link', name: '값', enabled: true, params: {
+        condition: 'always', source: 'mouse_x', steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 600, outMin: 0, outMax: 1, clamp: true }], target: 'self', outputProperty: 'opacity', outputMode: 'set' } }] }] }] });
+    return jspenApp.generateWebsiteHTML(true);
+  });
+  const q = await s.browser.newPage({ viewport: { width: 600, height: 300 } });
+  try {
+    const errors = [];
+    q.on('pageerror', e => errors.push(e.message));
+    await q.setContent(html); await q.waitForTimeout(200);
+    const op = async x => { await q.mouse.move(x, 280); await q.waitForTimeout(250); return q.$eval('[data-sid="box"]', e => +(+getComputedStyle(e).opacity).toFixed(2)); };
+    assert.equal(await op(150), 0.25);
+    assert.equal(await op(450), 0.75);
+    assert.deepEqual(errors, []);
+  } finally { await q.close(); }
 });
