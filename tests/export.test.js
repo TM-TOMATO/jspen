@@ -114,3 +114,44 @@ test('static and link-only exports stay small, links still work, fallback text i
   const [popup] = await Promise.all([q.context().waitForEvent('page', { timeout: 5000 }), q.mouse.click(out.link.x, out.link.y)]);
   await popup.close(); await q.close();
 });
+
+// Website export must lay out text and shapes like the canvas renderer:
+// text_label alignment comes from the module, and the 16px/8px text inset
+// applies only to sprites that show text (so small shapes keep their size).
+test('website export keeps text_label alignment and the size of small shapes', async () => {
+  const web = await s.page.evaluate(() => {
+    const label = (text, textAlign) => ({ id: 'mod_' + textAlign, type: 'text_label', name: 'text', enabled: true,
+      params: { text, fontSize: 20, color: '#ffffff', fontWeight: 'bold', textAlign, lineHeight: 1.35 } });
+    const box = (id, type, x, y, width, height, modules = []) => ({ id, name: id, type, x, y, width, height, rotation: 0,
+      scaleX: 1, scaleY: 1, opacity: 1, fill: '#334155', stroke: '#000000', strokeWidth: 0, cornerRadius: 0, visible: true, modules });
+    jspenApp.loadProjectFromJSON({ name: 'align', width: 400, height: 240, backgroundColor: '#111111', transparentBackground: false,
+      layers: [{ name: 'L', sprites: [
+        box('left', 'rect', 200, 40, 300, 50, [label('Left', 'left')]),
+        box('right', 'rect', 200, 100, 300, 50, [label('Right', 'right')]),
+        box('center', 'rect', 200, 160, 300, 50, [label('Mid', 'center')]),
+        box('dot', 'circle', 380, 220, 10, 10),
+        box('chip', 'rect', 40, 220, 24, 12)
+      ] }] });
+    return jspenApp.generateWebsiteHTML(true);
+  });
+  const q = await s.browser.newPage({ viewport: { width: 400, height: 240 }, deviceScaleFactor: 1 });
+  await q.setContent(web); await q.waitForTimeout(200);
+  const m = await q.evaluate(() => {
+    const out = {};
+    const k = document.getElementById('webArtboard').getBoundingClientRect().width / 400; // artboard scale
+    for (const el of document.querySelectorAll('[data-sid]')) {
+      const r = el.getBoundingClientRect();
+      const text = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+      let t = null;
+      if (text) { const range = document.createRange(); range.selectNodeContents(text); const tr = range.getBoundingClientRect(); t = { left: (tr.left - r.left) / k, right: (r.right - tr.right) / k }; }
+      out[el.dataset.sid] = { w: Math.round(r.width / k), h: Math.round(r.height / k), t };
+    }
+    return out;
+  });
+  await q.close();
+  assert.deepEqual([m.dot.w, m.dot.h], [10, 10], 'a 10px circle stays 10px');
+  assert.deepEqual([m.chip.w, m.chip.h], [24, 12], 'a small shape without text keeps its size');
+  assert.ok(Math.abs(m.left.t.left - 16) <= 1, `left-aligned text starts at the 16px inset (${m.left.t.left.toFixed(1)})`);
+  assert.ok(Math.abs(m.right.t.right - 16) <= 1, `right-aligned text ends at the 16px inset (${m.right.t.right.toFixed(1)})`);
+  assert.ok(Math.abs(m.center.t.left - m.center.t.right) <= 1, 'centered text stays centered');
+});

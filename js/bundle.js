@@ -16005,9 +16005,9 @@ ${sprite.type === 'text' ? `
         const leftPos = Math.round(sprite.x - sprite.width / 2);
         const topPos = Math.round(sprite.y - sprite.height / 2);
 
-        const textAlign = sprite.textAlign || 'center';
+        const textAlign = (sprite.type !== 'text' && textMod && textMod.params && textMod.params.textAlign) || sprite.textAlign || 'center';
         const justify = textAlign === 'left' ? 'flex-start' : (textAlign === 'right' ? 'flex-end' : 'center');
-        const padding = (sprite.type === 'text' || sprite.type === 'form_field' || sprite.type === 'brush') ? '0' : '8px 16px';
+        const padding = (sprite.type === 'text' || sprite.type === 'form_field' || sprite.type === 'brush' || !innerContent) ? '0' : '8px 16px';
         // A brush canvas spans the artboard: let clicks reach what lies under it.
         const passThrough = sprite.type === 'brush' ? 'pointer-events: none;' : '';
 
