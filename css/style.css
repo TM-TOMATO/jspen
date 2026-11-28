@@ -3778,7 +3778,7 @@ body.jspen-live-preview #viewportContainer {
 .jspen-advanced[open] > summary { margin-bottom: 8px; }
 
 /* "화면 폭이 바뀌면": where a sprite sticks; the width slider */
-.jspen-pin-buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; margin-top: 6px; }
+.jspen-pin-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 6px; }
 .jspen-pin { background: #18181b; border: 1px solid #2e2e34; color: #a1a1aa; font-size: 10.5px; padding: 4px 0; border-radius: 3px; cursor: pointer;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jspen-pin:hover { color: #f4f4f5; border-color: #52525b; }
@@ -3834,3 +3834,62 @@ body.jspen-live-preview #viewportContainer {
 @container (max-width: 900px) {
   .timeline-header .tl-wide { display: none; }
 }
+
+/* ==========================================================================
+   Editor tabs: the canvas and the module nodes, like browser tabs
+   ========================================================================== */
+.jspen-editor-tabs {
+  display: flex; align-items: flex-end; gap: 2px; height: 30px; flex: 0 0 30px;
+  padding: 0 8px; background: #111114; border-bottom: 1px solid #2a2a30; user-select: none;
+}
+.jspen-editor-tab {
+  position: relative; display: flex; align-items: center; gap: 6px; height: 26px; min-width: 96px; max-width: 180px;
+  padding: 0 14px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0;
+  background: transparent; color: #a1a1aa; font-size: 12px; cursor: pointer;
+}
+.jspen-editor-tab:hover { background: #1c1c21; color: #e4e4e7; }
+.jspen-editor-tab.is-shown { color: #d4d4d8; }
+.jspen-editor-tab.is-active { background: #1e1e24; color: #fafafa; border-color: #2a2a30; margin-bottom: -1px; height: 27px; }
+.jspen-editor-tab.is-active::after { content: ''; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 0 0 2px 2px; background: #38bdf8; }
+.jspen-editor-tab-icon { font-size: 12px; opacity: .8; }
+.jspen-editor-tabs-fill { flex: 1; }
+.jspen-editor-split {
+  align-self: center; height: 22px; padding: 0 10px; border-radius: 5px; border: 1px solid #3f3f46;
+  background: transparent; color: #a1a1aa; font-size: 11.5px; cursor: pointer;
+}
+.jspen-editor-split:hover { color: #e4e4e7; border-color: #52525b; }
+.jspen-editor-split.is-active { color: #0b1220; background: #38bdf8; border-color: #38bdf8; }
+
+#editorPanes { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
+#editorPanes > #viewportContainer { flex: 1 1 0; min-width: 0; }
+#editorPanes > #nodeEditorContainer { position: relative; inset: auto; flex: 1 1 0; min-width: 0; z-index: auto; }
+.jspen-pane-divider { flex: 0 0 5px; cursor: col-resize; background: #2a2a30; }
+.jspen-pane-divider:hover { background: #38bdf8; }
+.jspen-pane-divider.hidden { display: none; }
+body.jspen-live-preview .jspen-editor-tabs { pointer-events: none; opacity: .5; }
+
+/* Area menu: change what a panel shows, or split it */
+.krita-area-menu {
+  position: fixed; z-index: 100000; min-width: 190px; padding: 4px; border-radius: 8px;
+  background: #18181b; border: 1px solid #3f3f46; box-shadow: 0 10px 30px rgba(0,0,0,.5); display: flex; flex-direction: column;
+}
+.krita-area-menu-title { padding: 6px 8px 3px; font-size: 10.5px; color: #71717a; }
+.krita-area-menu button { text-align: left; padding: 5px 10px; border: 0; border-radius: 5px; background: transparent; color: #e4e4e7; font-size: 12px; cursor: pointer; }
+.krita-area-menu button:hover { background: #27272a; }
+.krita-area-btn { margin-right: 4px; font-size: 13px; }
+.jspen-view-link { margin-left: 2px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: #71717a; font-size: 11px; cursor: pointer; filter: grayscale(1); opacity: .6; }
+.jspen-view-link.active { filter: none; opacity: 1; background: #27272a; }
+#pinSection .ps-prop-row { margin-top: 4px; }
+#pinSection .ps-select, #pinSection .ps-input { min-width: 0; flex: 1; }
+.ps-dock-header .ps-dock-title, .timeline-header .krita-area-btn + * { flex: 1 1 auto; text-align: left; }
+
+/* Keyframe buttons beside animatable fields (◇ none, ◈ animated, ◆ key here) */
+.jspen-key-btn {
+  flex: 0 0 auto; width: 18px; height: 18px; margin-left: 3px; padding: 0; border: 0; background: transparent;
+  color: #52525b; font-size: 12px; line-height: 18px; cursor: pointer; border-radius: 3px;
+}
+.jspen-key-btn:hover { color: #e4e4e7; background: #27272a; }
+.jspen-key-btn.is-animated { color: #4ade80; }
+.jspen-key-btn.is-key { color: #facc15; }
+.blender-scrub-group.is-animated, input.is-animated { box-shadow: inset 0 0 0 1px rgba(74, 222, 128, .55); }
+.blender-scrub-group.is-keyed, input.is-keyed { box-shadow: inset 0 0 0 1px rgba(250, 204, 21, .75); }

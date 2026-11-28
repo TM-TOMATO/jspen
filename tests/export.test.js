@@ -105,7 +105,7 @@ test('static and link-only exports stay small, links still work, fallback text i
     return { js: PhotoshopJSExporter.generateJS(doc), html: PhotoshopJSExporter.generateHTML(doc), web: jspenApp.generateWebsiteHTML(true),
       w: doc.width, h: doc.height, link: linkSprite ? { x: linkSprite.x, y: linkSprite.y } : null };
   });
-  assert.ok(out.js.length < 120 * 1024, `link-only JS export is ${Math.round(out.js.length / 1024)} KB`);
+  assert.ok(out.js.length < 140 * 1024, `link-only JS export is ${Math.round(out.js.length / 1024)} KB`);
   assert.ok(!/JSPenWebRuntime/.test(out.web), 'no runtime for a static website');
   assert.match(out.html, /<canvas id="viewportCanvas" aria-label="[^"]+"><(p|a)/, 'fallback content inside the canvas');
   assert.ok(out.link, 'template has an external link');

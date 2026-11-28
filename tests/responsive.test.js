@@ -22,6 +22,7 @@ test('views: switch, edit per view, save normalised, load back, undo', async () 
   const r = await s.page.evaluate((DOC) => {
     jspenApp.loadProjectFromJSON(DOC);
     const doc = jspenApp.doc;
+    doc.linkViews = false; // per-view edits only (linked views: workspace.test.js)
     const get = id => doc.findSpriteById(id);
     jspenApp.setView('mobile');
     const scaled = { w: doc.width, box: [get('box').x, get('box').width], font: get('title').fontSize };
@@ -62,6 +63,7 @@ test('view switcher buttons in the menu bar', async () => {
 test('website export switches layout by width; JS export picks the view', async () => {
   const html = await s.page.evaluate((DOC) => {
     jspenApp.loadProjectFromJSON(DOC);
+    jspenApp.doc.linkViews = false;
     jspenApp.setView('mobile');
     const d = jspenApp.doc; d.findSpriteById('deco').visible = false; d.findSpriteById('box').x = 195; d.findSpriteById('box').width = 350;
     d.findSpriteById('box').modules = [{ id: 'mw', type: 'motion_wave', name: 'w', enabled: true, params: { condition: 'always', axis: 'y', amplitude: 10, frequency: 1 } }];

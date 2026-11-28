@@ -83,7 +83,7 @@ test('website: bands fill the window, cards go from three columns to one, and ba
   await withPage(html, 1440, async q => {
     const state = () => q.evaluate(() => {
       const all = [...document.querySelectorAll('#webArtboard [data-sid]')];
-      const cards = all.filter(e => /드로잉|모디파이어|웹 내보내기/.test(e.textContent) && e.offsetHeight >= 200);
+      const cards = all.filter(e => /드로잉|차례로 쌓는 모듈|웹 내보내기/.test(e.textContent) && e.offsetHeight >= 200);
       const band = all[0];
       return { band: band.offsetWidth, tops: cards.map(e => e.offsetTop), widths: cards.map(e => e.offsetWidth),
         boxes: all.map(e => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]) };

@@ -122,7 +122,8 @@ test('tutorial: the trigger step shows the module\'s trigger box, and the last s
     sp.modules = [{ id: 'm1', type: 'pulse_scale', name: '펄스', enabled: true, params: JSON.parse(JSON.stringify(MODULE_REGISTRY.pulse_scale.defaultParams)) }];
     jspenApp.doc.selectedSpriteId = 's'; jspenApp.doc.selectedModuleId = null; jspenApp.refreshUI();
     jspenApp.tutorial.start();
-    jspenApp.tutorial.go(6);
+    const t = jspenApp.tutorial;
+    t.go(t.steps().findIndex(st => /발동 조건/.test(st.title)));
   });
   await page.waitForTimeout(400);
   const spotOn = sel => page.evaluate(sel => {
@@ -136,7 +137,7 @@ test('tutorial: the trigger step shows the module\'s trigger box, and the last s
   }, sel);
   assert.equal(await page.textContent('.jspen-tutorial-title'), '언제 움직일까: 발동 조건');
   assert.ok(await spotOn('#modCondSection'), 'trigger box framed and in view');
-  await page.evaluate(() => jspenApp.tutorial.go(9));
+  await page.evaluate(() => { const t = jspenApp.tutorial; t.go(t.list.length - 1); });
   await page.waitForTimeout(300);
   const top = await page.evaluate(() => {
     const spot = document.querySelector('.jspen-tutorial-spot'), bar = document.querySelector('#topMenuBar .ps-menu-items');
