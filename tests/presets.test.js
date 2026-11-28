@@ -403,3 +403,79 @@ test('preset: viewport_visibility, timer_interval, scroll_wheel signal and trigg
   assertSame('wheel value', w, ['rot']);
   assert.deepEqual(tally(w.nowSignals), tally(w.oldSignals));
 });
+
+// ---------------- Expanding a preset into blocks ----------------
+
+test('expanded blocks behave like the preset they came from', async () => {
+  const r = await s.page.evaluate(() => {
+    const Engine = jspenApp.moduleEngine.constructor;
+    const make = (modules, layersExtra = []) => {
+      const doc = new DocumentModel();
+      doc.loadFromData({ name: 't', width: 800, height: 600, layers: [...layersExtra, { id: 'L', name: 'L', sprites: [{ id: 'a', name: 'a', type: 'text', text: '안녕하세요', x: 400, y: 300, width: 200, height: 80,
+        rotation: 0, scaleX: 1, scaleY: 1, opacity: 1, fill: '#336699', modules }] }] }, false);
+      return doc;
+    };
+    const runDoc = (doc, frames) => {
+      const eng = new Engine(doc); eng.start();
+      const sp = doc.findSpriteById('a'), out = [];
+      for (let f = 0; f < frames; f++) {
+        const m = { x: 400 + Math.sin(f / 6) * 60, y: 300 }; eng.update(1 / 30, m, m, false, f === 20, f === 20 ? m : null);
+        if (f % 5 === 4) out.push([sp.runtime.x, sp.runtime.y, sp.runtime.rotation, sp.runtime.scaleX, sp.runtime.opacity, Engine.getText(sp), sp.fill].map(v => typeof v === 'number' ? +v.toFixed(2) : v).join('|'));
+      }
+      return out;
+    };
+    const cases = {
+      motion_wave: { condition: 'always', amplitude: 20, frequency: 1, axis: 'figure8' },
+      pulse_scale: { condition: 'on_click', minScale: 0.8, maxScale: 1.2, speed: 2 },
+      typewriter: { condition: 'always', charsPerSec: 10, startDelay: 0.1, cursor: '|', loop: false, startOn: 'load' },
+      count_up: { condition: 'always', from: 0, to: 500, duration: 1, decimals: 0, startOn: 'load' },
+      state_style: { condition: 'always', hoverFill: '#ff0000', pressFill: '', hoverScale: 1.1, transition: 0.2 },
+      mouse_tilt_3d: { condition: 'always', maxTilt: 20 }
+    };
+    const res = {};
+    for (const [type, params] of Object.entries(cases)) {
+      const mod = { id: 'm', name: type, type, enabled: true, params };
+      const a = runDoc(make([JSON.parse(JSON.stringify(mod))]), 60);
+      const d2 = make([JSON.parse(JSON.stringify(mod))]);
+      const blocks = Engine.expandForEditing(d2, d2.findSpriteById('a').modules[0], d2.findSpriteById('a'));
+      d2.findSpriteById('a').modules = blocks;
+      // saved and loaded again, like a file
+      const d3 = new DocumentModel(); d3.loadFromData(JSON.parse(JSON.stringify(d2.toJSON())), false);
+      const b = runDoc(d3, 60);
+      res[type] = { same: a.every((x, i) => x === b[i]), first: a.find((x, i) => x !== b[i]) || null, other: b.find((x, i) => x !== a[i]) || null,
+        kinds: [...new Set(blocks.map(x => x.type))], noPresetFields: blocks.every(x => x.params.outputProperty !== 'presetParam') };
+    }
+    return res;
+  });
+  for (const [type, v] of Object.entries(r)) {
+    assert.ok(v.same, `${type}: ${v.first} vs ${v.other}`);
+    assert.ok(v.kinds.every(k => ['value_link', 'value_transform', 'action_rules'].includes(k)), type + ': ' + v.kinds);
+    assert.ok(v.noPresetFields, type);
+  }
+});
+
+test('studio: the library lists basic blocks and marks presets; a preset expands from the inspector', async () => {
+  const { page } = s;
+  await page.evaluate(() => {
+    document.querySelectorAll('.jspen-tutorial-offer').forEach(e => e.remove());
+    jspenApp.loadProjectFromJSON({ name: 'a', width: 800, height: 600, layers: [{ id: 'L', name: 'L', sprites: [{ id: 'b', name: 'b', type: 'rect', x: 300, y: 300, width: 100, height: 100,
+      modules: [{ id: 'w', type: 'motion_wave', name: '부유', enabled: true, params: { condition: 'always', amplitude: 10, frequency: 1, axis: 'both' } }] }] }] });
+    jspenApp.doc.selectedSpriteId = 'b'; jspenApp.doc.selectedModuleId = null; jspenApp.refreshUI();
+    jspenApp.layersUI.showModuleLibraryModal(jspenApp.doc.findSpriteById('b'));
+  });
+  await page.click('.mod-category-tab[data-cat="basic"]');
+  const basic = await page.$$eval('#modalModGrid .ps-module-card', c => c.map(x => x.dataset.key));
+  assert.deepEqual(basic.sort(), ['action_rules', 'global_variable', 'photoshop_filter', 'value_link', 'value_remapper', 'value_transform']);
+  await page.click('.mod-category-tab[data-cat="motion"]');
+  assert.match(await page.$eval('#modalModGrid .ps-module-card[data-key="motion_wave"]', c => c.textContent), /프리셋/);
+  await page.click('#closeModal');
+
+  await page.evaluate(() => { jspenApp.doc.selectedModuleId = 'w'; jspenApp.refreshUI(); });
+  assert.match(await page.textContent('.jspen-preset-note'), /기본 블록 2개로 동작하는 프리셋/);
+  await page.click('#modExpandPreset');
+  const mods = await page.evaluate(() => jspenApp.doc.findSpriteById('b').modules.map(m => [m.type, m.params.outputProperty, m.params.outputMode]));
+  assert.deepEqual(mods, [['value_link', 'x', 'add'], ['value_link', 'y', 'add']]);
+  assert.ok(await page.$('.jspen-action'), 'the first block (its transform list) is selected');
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await page.evaluate(() => jspenApp.doc.findSpriteById('b').modules.map(m => m.type)), ['motion_wave'], 'undo brings the preset back');
+});

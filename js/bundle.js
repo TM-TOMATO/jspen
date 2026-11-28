@@ -6054,6 +6054,27 @@
       return mods;
     }
 
+    // The modules everything else is built from.
+    static basicBlocks() { return ['action_rules', 'value_link', 'value_transform', 'value_remapper', 'global_variable', 'photoshop_filter']; }
+
+    static isPreset(type) {
+      const defs = ModuleEngine._presetDefs || (ModuleEngine._presetDefs = ModuleEngine.presetDefs());
+      return !!defs[type];
+    }
+
+    // The blocks a preset module becomes when the user expands it: plain
+    // modules with new ids (the ones that only mirror the preset's own
+    // "current value" fields are left out).
+    static expandForEditing(doc, mod, sprite) {
+      const eng = new ModuleEngine(doc);
+      const blocks = eng.expandPreset(mod, sprite) || [];
+      const rid = () => 'mod_' + Math.random().toString(36).slice(2, 11);
+      return blocks.filter(b => !(b.type === 'value_link' && b.params && b.params.outputProperty === 'presetParam')).map((b, i, all) => ({
+        id: rid(), type: b.type, name: `${mod.name || b.type} · ${i + 1}/${all.length}`, enabled: mod.enabled !== false,
+        params: JSON.parse(JSON.stringify(b.params))
+      }));
+    }
+
     expandStack(stack, sprite) {
       if (!ModuleEngine.presetsOn) return stack;
       let out = null;
@@ -9735,6 +9756,7 @@ ${this.getRuntimeSource(withEngine)}
           </div>
           <div class="mod-category-tabs">
             <button class="mod-category-tab ${this.activeCategory==='all'?'active':''}" data-cat="all">전체</button>
+            <button class="mod-category-tab ${this.activeCategory==='basic'?'active':''}" data-cat="basic" title="다른 모듈을 이것들로 조합할 수 있습니다">기본 블록</button>
             <button class="mod-category-tab ${this.activeCategory==='mask'?'active':''}" data-cat="mask">마스크</button>
             <button class="mod-category-tab ${this.activeCategory==='filter'?'active':''}" data-cat="filter">필터</button>
             <button class="mod-category-tab ${this.activeCategory==='web'?'active':''}" data-cat="web">웹 & 인터랙션</button>
@@ -9764,6 +9786,7 @@ ${this.getRuntimeSource(withEngine)}
           if (MODULE_REGISTRY[k].advanced) return this.activeCategory === 'advanced';
           if (this.activeCategory === 'advanced') return false;
           if (this.activeCategory === 'all') return true;
+          if (this.activeCategory === 'basic') return ModuleEngine.basicBlocks().includes(k);
           if (this.activeCategory === 'mask') return k === 'substance_mask' || MODULE_REGISTRY[k].category === 'mask';
           if (this.activeCategory === 'filter') return k === 'photoshop_filter' || MODULE_REGISTRY[k].category === 'filter';
           return MODULE_REGISTRY[k].category === this.activeCategory;
@@ -9775,7 +9798,7 @@ ${this.getRuntimeSource(withEngine)}
             <div class="ps-module-card" data-key="${escapeHtml(k)}" title="${escapeHtml(m.description)}">
               <div class="ps-mod-badge">${escapeHtml(m.icon)}</div>
               <div class="ps-mod-info">
-                <div class="ps-mod-name">${escapeHtml(m.name)}</div>
+                <div class="ps-mod-name">${escapeHtml(m.name)}${ModuleEngine.basicBlocks().includes(k) ? ' <span class="ps-mod-kind is-basic">기본 블록</span>' : ModuleEngine.isPreset(k) ? ' <span class="ps-mod-kind is-preset" title="기본 블록 조합으로 동작합니다. 붙인 뒤 블록으로 펼칠 수 있습니다.">프리셋</span>' : ''}</div>
                 <div class="ps-mod-desc">${escapeHtml(m.description)}</div>
               </div>
             </div>
@@ -10570,7 +10593,12 @@ ${sprite.type === 'text' ? `
             `<div class="ps-prop-header jspen-steps-header">가공 (위에서부터 차례로)</div>` + this.renderActionSteps(mod, sprite, linkCtx) +
             (rest.length ? `<div class="ps-prop-header jspen-steps-header">출력</div>` + rest.map(field).join('') : '');
         } else {
-          typeSpecificHtml = (def.advanced ? `<div class="jspen-advanced-note">코드를 직접 쓰는 고급 모듈입니다. 이동, 색 바꾸기, 신호·변수 같은 동작은 '동작 블록 (언제 → 무엇을)' 모듈로 코드 없이 만들 수 있습니다.</div>` : '') +
+          const presetNote = ModuleEngine.isPreset(mod.type) ? (() => {
+            const n = sprite ? ModuleEngine.expandForEditing(this.doc, mod, sprite).length : 0;
+            return `<div class="jspen-preset-note">기본 블록 ${n}개로 동작하는 프리셋입니다.${sprite ? ' 펼치면 그 블록들로 바뀌어 하나하나 고칠 수 있습니다.' : ' 레이어 모듈은 스프라이트마다 다르게 펼쳐져서 펼칠 수 없습니다.'}
+              ${sprite && n ? '<button type="button" class="btn btn-secondary btn-sm" id="modExpandPreset">블록으로 펼치기</button>' : ''}</div>`;
+          })() : '';
+          typeSpecificHtml = presetNote + (def.advanced ? `<div class="jspen-advanced-note">코드를 직접 쓰는 고급 모듈입니다. 이동, 색 바꾸기, 신호·변수 같은 동작은 '동작 블록 (언제 → 무엇을)' 모듈로 코드 없이 만들 수 있습니다.</div>` : '') +
             keys.map(key => this.renderParamField(InspectorPanelUI.fieldOf(def, key, mod), key, params[key] !== undefined ? params[key] : (def.defaultParams || {})[key], linkCtx)).join('');
         }
       }
@@ -11119,6 +11147,9 @@ ${sprite.type === 'text' ? `
           fields: { sound: { label: '효과음', options: MODULE_REGISTRY.synth_sfx.paramOptions.sound }, volume: { label: '볼륨', range: [0, 1, 0.01] } } },
         open_link: { group: '소리 · 이동', label: '링크 열기', defaults: { url: 'https://', newTab: true },
           fields: { url: { label: '주소', type: 'text' }, newTab: { label: '새 탭에서 열기' } } },
+        toggle_state: { group: '상태', label: '토글 상태 정하기', defaults: { value: 1 }, fields: { value: { label: '켜짐 (1) / 꺼짐 (0)', range: [0, 1, 1] } } },
+        counter_state: { group: '상태', label: '카운터 값 정하기 (변수에서)', defaults: { varName: '' }, fields: { varName: v } },
+        toggle_layer: { group: '모양', label: '레이어 보이기 / 숨기기 전환', defaults: { layerId: '' }, fields: { layerId: { type: 'layer', label: '레이어', empty: '고르세요' } } },
         trigger: { group: '신호 · 변수', label: '다른 스프라이트 트리거', defaults: { spriteId: '' }, fields: { spriteId: { type: 'sprite', label: '대상', empty: '이 스프라이트' } } },
         set_filter: { group: '모양', label: '필터 정하기', defaults: { spriteId: '', filter: 'blur', value: 4 },
           fields: { spriteId: who, filter: { label: '필터', options: [['blur', '흐림'], ['brightness', '밝기'], ['contrast', '대비'], ['saturate', '채도'], ['grayscale', '흑백'], ['sepia', '세피아'], ['hueRotate', '색조 회전'], ['invert', '반전'], ['opacity', '투명도']] }, value: { label: '값' } } },
@@ -11161,6 +11192,8 @@ ${sprite.type === 'text' ? `
         sum: { group: '움직임', label: '프레임마다 더하기 (범위 안에서)', defaults: { start: 0, min: 0, max: 100 }, fields: { start: { label: '처음 값' }, min: { label: '최솟값' }, max: { label: '최댓값' } } },
         latch: { group: '모양', label: '한 번 켜지면 계속', defaults: {}, fields: {} },
         pulse: { group: '모양', label: '바뀐 순간만 1', defaults: {}, fields: {} },
+        rem: { group: '바꾸기', label: '나머지 (부호 유지)', defaults: { k: 2 }, fields: { k: { label: '나누는 값' } } },
+        sequence: { group: '모양', label: '단계 번호 (반복 루프 모드를 따름)', defaults: { count: 4 }, fields: { count: { label: '단계 수', range: [1, 100, 1] } } },
         smooth: { group: '움직임', label: '부드럽게 따라가기', defaults: { mode: 'lerp', speed: 8, stiffness: 120, damping: 14, start: 'input' },
           fields: { mode: { label: '방법', options: [['lerp', '감속 (천천히 다가감)'], ['spring', '스프링 (출렁이며 다가감)']] },
             start: { label: '시작 값', options: [['input', '첫 입력값에서'], ['zero', '0에서 출발']] },
@@ -11240,6 +11273,9 @@ ${sprite.type === 'text' ? `
         case 'open_link': return `${st.url || '(주소 없음)'} 열기 · ${st.newTab === false ? '현재 창' : '새 탭'}`;
         case 'go_to': return st.spriteId ? `${t}(으)로 ${({ instant: '바로 이동', fade: '페이드로 이동' })[st.transition] || '스크롤'}` : '보여줄 섹션을 고르세요';
         case 'trigger': return `${t}: 트리거`;
+        case 'toggle_state': return `토글 상태: ${Number(st.value) ? '켜짐' : '꺼짐'}`;
+        case 'counter_state': return `카운터 값 = ${vn}`;
+        case 'toggle_layer': { const l = st.layerId && doc.getLayer ? doc.getLayer(st.layerId) : null; return `레이어 '${l ? l.name : '?'}' 보이기/숨기기`; }
         case 'set_filter': return `${t}: ${st.filter || '필터'} ${n(st.value)}`;
         default: return st.type || '';
       }
@@ -11717,6 +11753,19 @@ ${sprite.type === 'text' ? `
         });
 
         // Delete
+        this.el.querySelector('#modExpandPreset')?.addEventListener('click', () => {
+          if (!sprite?.modules || modIdx < 0) return;
+          const blocks = ModuleEngine.expandForEditing(this.doc, mod, sprite);
+          if (!blocks.length) return;
+          sprite.modules.splice(modIdx, 1, ...blocks);
+          this.doc.selectedModuleId = blocks[0].id;
+          this.doc.saveState();
+          this.render();
+          if (this.cb.onCanvasRender) this.cb.onCanvasRender();
+          if (this.cb.onUpdate) this.cb.onUpdate();
+          if (typeof StudioToast !== 'undefined') StudioToast.show(`'${mod.name}'을(를) 기본 블록 ${blocks.length}개로 펼쳤습니다. 되돌리려면 Ctrl+Z.`);
+        });
+
         this.el.querySelector('#modDetailDelete')?.addEventListener('click', () => {
           if (sprite?.modules && modIdx >= 0) {
             sprite.modules.splice(modIdx, 1);
