@@ -566,13 +566,29 @@
     value_remapper: {
       category: 'logic', name: '값 매핑기', icon: 'MAP',
       description: '입력 수치를 원하는 출력 범위로 비례 환산하여 속성이나 필터에 연결합니다.',
-      defaultParams: { condition: 'always', inputSource: 'mouse_x', varName: '', inMin: 0, inMax: 800, outMin: 0, outMax: 360, outputProperty: 'rotation', outputMode: 'absolute', clamp: true },
+      defaultParams: { condition: 'always', inputSource: 'mouse_x', varName: '', mapMode: 'range', inMin: 0, inMax: 800, matchValue: 0, nearWidth: 1,
+        outMin: 0, outMax: 360, outputProperty: 'rotation', outputMode: 'absolute', clamp: true,
+        outColorMin: '#ffffff', outColorMax: '#38bdf8', textDecimals: 0, textPrefix: '', textSuffix: '' },
       paramOptions: {
         inputSource: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_distance', '마우스와의 거리'], ['mouse_speed', '마우스 속도'], ['time', '경과 시간 (초)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['variable', '전역 변수'], ['audio_level', '소리 크기 (0~1)'], ['stack', '이전 모듈 값']],
-        outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'], ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['none', '출력 없음 (값만 전달)']],
-        outputMode: [['absolute', '절댓값으로 설정'], ['offset', '원래 값에 더하기']]
+        outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'], ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['fill', '채우기 색 (두 색 사이)'], ['text', '글자 (숫자로 표시)'], ['none', '출력 없음 (값만 전달)']],
+        outputMode: [['absolute', '절댓값으로 설정'], ['offset', '원래 값에 더하기']],
+        mapMode: [['range', '범위를 비례로 바꾸기'], ['match', '같을 때만 (같으면 최대, 아니면 최소)'], ['near', '가까울수록 (기준에서 멀어지면 최소로)']]
       },
-      paramLabels: { inputSource: '입력 소스', varName: '변수 이름 (전역 변수 입력 시)', inMin: '입력 최소', inMax: '입력 최대', outMin: '출력 최소', outMax: '출력 최대', outputProperty: '출력 속성', outputMode: '출력 방식', clamp: '범위 제한' }
+      paramLabels: { inputSource: '입력 소스', varName: '변수 이름 (전역 변수 입력 시)', mapMode: '바꾸는 방법', inMin: '입력 최소', inMax: '입력 최대',
+        matchValue: '기준값', nearWidth: '이만큼 멀어지면 최소', outMin: '출력 최소', outMax: '출력 최대', outputProperty: '출력 속성', outputMode: '출력 방식', clamp: '범위 제한',
+        outColorMin: '최소일 때 색', outColorMax: '최대일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자' },
+      paramTypes: { outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text' },
+      paramShowIf: {
+        varName: ['inputSource', 'variable'],
+        inMin: ['mapMode', 'range'], inMax: ['mapMode', 'range'], clamp: ['mapMode', 'range'],
+        matchValue: ['mapMode', 'match', 'near'], nearWidth: ['mapMode', 'near'],
+        outMin: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale', 'text', 'none'],
+        outMax: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale', 'text', 'none'],
+        outputMode: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale'],
+        outColorMin: ['outputProperty', 'fill'], outColorMax: ['outputProperty', 'fill'],
+        textDecimals: ['outputProperty', 'text'], textPrefix: ['outputProperty', 'text'], textSuffix: ['outputProperty', 'text']
+      }
     },
     signal_relay: {
       category: 'logic', name: '신호 전달기 (Signal Relay)', icon: 'RLY',
@@ -5151,7 +5167,7 @@
     static actionTakesTime(step) {
       if (!step) return false;
       if (step.type === 'wait') return (Number(step.seconds) || 0) > 0;
-      return ['move_by', 'move_to', 'rotate_by', 'scale_to', 'fade_to', 'color_to', 'reset'].includes(step.type) && (Number(step.duration) || 0) > 0;
+      return ['move_by', 'move_to', 'rotate_by', 'scale_to', 'fade_to', 'color_to', 'reset', 'animate_var'].includes(step.type) && (Number(step.duration) || 0) > 0;
     }
 
     // Did the module's condition fire on this frame? "Always" fires once at the start.
@@ -5259,19 +5275,39 @@
         case 'show_var':
           if (step.varName) hold().showVar = { name: String(step.varName), prefix: step.prefix, suffix: step.suffix };
           return true;
-        case 'emit': if (step.signal) this.bus.emitSignal(String(step.signal), sprite.id); return true;
+        case 'emit': if (step.signal) this.bus.emitSignal(this.fillVars(step.signal), sprite.id); return true;
         case 'set_var':
         case 'add_var': {
           if (!step.varName) return true;
           const name = String(step.varName), vars = this.bus.vars;
-          vars.set(name, step.type === 'set_var' ? num(step.value) : (Number(vars.get(name)) || 0) + num(step.value, 1));
-          this.bus.emitSignal('var_' + name, sprite.id, vars.get(name));
+          let v = step.type === 'set_var' ? num(step.value) : (Number(vars.get(name)) || 0) + num(step.value, 1);
+          if (step.limit) {
+            const lo = num(step.min), hi = num(step.max, lo);
+            // Wrap: past the top starts again at the bottom (and back), e.g. slide 4 -> 0.
+            if (step.wrap) v = v > hi ? lo : (v < lo ? hi : v);
+            else v = Math.max(lo, Math.min(hi, v));
+          }
+          vars.set(name, v);
+          this.bus.emitSignal('var_' + name, sprite.id, v);
           return true;
         }
+        case 'animate_var': {
+          if (!step.varName) return true;
+          const name = String(step.varName), vars = this.bus.vars;
+          return timed(() => ({ v: Number(vars.get(name)) || 0, to: step.toVar ? Number(vars.get(String(step.toVar))) || 0 : num(step.to) }), (f, e) => {
+            vars.set(name, e >= 1 ? f.to : f.v + (f.to - f.v) * e);
+            if (e >= 1) this.bus.emitSignal('var_' + name, sprite.id, f.to);
+          });
+        }
         case 'if_var': {
-          const v = Number(this.bus.vars.get(String(step.varName || ''))) || 0, k = num(step.value);
+          const v = Number(this.bus.vars.get(String(step.varName || ''))) || 0;
+          const k = step.valueVar ? Number(this.bus.vars.get(String(step.valueVar))) || 0 : num(step.value);
           const ok = { '>': v > k, '>=': v >= k, '<': v < k, '<=': v <= k, '==': v === k, '!=': v !== k }[step.compare || '>='];
-          if (!ok) st.running = false; // the steps below do not run
+          if (!ok) {
+            // Default: stop here. 'skip': jump over the next steps and go on.
+            if (step.onFail === 'skip') st.i += Math.max(1, Math.round(num(step.skip, 1)));
+            else st.running = false;
+          }
           return true;
         }
         case 'wait':
@@ -5286,15 +5322,35 @@
       }
     }
 
+    fillVars(text) {
+      return String(text).replace(/\{([^{}]+)\}/g, (m, name) => {
+        const v = Number(this.bus.vars.get(name.trim())) || 0;
+        return Number.isInteger(v) ? String(v) : String(+v.toFixed(2));
+      });
+    }
+
     // Host -> engine wheel input (consumed on the next update).
     addWheel(deltaY) {
       this._pendingWheel = (this._pendingWheel || 0) + deltaY;
     }
 
-    // True when a sprite under the pointer listens to the wheel.
+    // True when the wheel should go to the engine (and not scroll the page):
+    // the sprite under the pointer has a wheel module, or any module waits
+    // for the wheel - anywhere, or over a sprite under the pointer.
     wantsWheel(wx, wy) {
       const sp = this.pickSprite(wx, wy);
-      return !!(sp && (sp.modules || []).some(m => m.enabled !== false && m.type === 'scroll_wheel'));
+      if (sp && (sp.modules || []).some(m => m.enabled !== false && m.type === 'scroll_wheel')) return true;
+      for (const layer of this.doc.layers) {
+        if (layer.visible === false) continue;
+        for (const s of layer.sprites) {
+          const mods = [...(layer.modules || []), ...(s.modules || [])];
+          for (const m of mods) {
+            if (m.enabled === false || !m.params || m.params.condition !== 'on_wheel') continue;
+            if (m.params.condWheelArea !== 'over' || this.isPointInside(wx, wy, s)) return true;
+          }
+        }
+      }
+      return false;
     }
 
     // ---------------- Forms ----------------
@@ -5819,7 +5875,10 @@
     //   auto     - latch for animations started by an instant event
     //              (click / signal), otherwise while (a trigger already
     //              lasts for its own active window)
-    static instantCondition(cond) { return cond === 'on_click' || cond === 'on_signal'; }
+    static instantCondition(cond) { return cond === 'on_click' || cond === 'on_signal' || cond === 'on_wheel' || cond === 'on_swipe'; }
+
+    // Seconds without wheel input that end a wheel gesture.
+    static get WHEEL_GAP() { return 0.3; }
 
     // Modules that animate over time (vs. one-shot actions such as sounds,
     // signals or counters). Kept as a list: exports do not ship the registry.
@@ -5880,6 +5939,8 @@
       const st = rt._cond[mod.id] || (rt._cond[mod.id] = { on: false, prev: false, until: -1, sig: null });
       // Rising edge; for signals a new emission counts even while still fresh.
       let fired = raw && !st.prev;
+      // "휠이 움직이는 동안 매번": every frame with wheel input fires.
+      if (cond === 'on_wheel' && mod.params && mod.params.condWheelEach) fired = raw;
       if (cond === 'on_signal') {
         const t = bus.signalTime ? bus.signalTime(ModuleEngine.conditionSignal(mod)) : null;
         fired = t !== null && t !== st.sig;
@@ -5924,6 +5985,24 @@
         return false;
       }
       if (cond === 'on_signal') return bus.hasSignal(ModuleEngine.conditionSignal(mod));
+      if (cond === 'on_wheel') {
+        const p = mod.params || {};
+        if (p.condWheelArea === 'over' && !sprite.runtime.isHovered) return false;
+        // Grouped (default): once per gesture. Otherwise on every wheel frame.
+        const dir = p.condWheelEach ? Math.sign(bus.scroll.deltaY || 0) : (bus.wheelGesture ? bus.wheelGesture.started : 0);
+        const want = p.condWheelDir || 'down';
+        return dir !== 0 && (want === 'any' || (want === 'down') === (dir > 0));
+      }
+      if (cond === 'on_swipe') {
+        const p = mod.params || {}, sw = bus.mouse.swipe;
+        if (!sw) return false;
+        const ax = Math.abs(sw.dx), ay = Math.abs(sw.dy);
+        if (Math.max(ax, ay) < Math.max(5, Number(p.condSwipeMin) || 50)) return false;
+        if (p.condSwipeArea === 'over' && !this.isPointInside(sw.x0, sw.y0, sprite)) return false;
+        const dir = ax > ay ? (sw.dx > 0 ? 'right' : 'left') : (sw.dy > 0 ? 'down' : 'up');
+        const want = p.condSwipeDir || 'up';
+        return want === 'any' || want === dir;
+      }
       if (cond === 'on_toggle') {
         return sprite.runtime && sprite.runtime.toggleState !== false;
       }
@@ -5963,8 +6042,29 @@
       this.bus.mouse.rawX = ms.x; this.bus.mouse.rawY = ms.y;
       this.bus.mouse.vx = (this.bus.mouse.x - prevX) / (dt || 0.016);
       this.bus.mouse.vy = (this.bus.mouse.y - prevY) / (dt || 0.016);
+      // Swipe: where the pointer went down and, on release, how far it moved.
+      const ms_ = this.bus.mouse;
+      ms_.swipe = null;
+      if (isDown && !ms_.isDown) ms_._swipeFrom = { x: mw.x, y: mw.y };
+      if (!isDown && ms_.isDown && ms_._swipeFrom) {
+        ms_.swipe = { x0: ms_._swipeFrom.x, y0: ms_._swipeFrom.y, dx: mw.x - ms_._swipeFrom.x, dy: mw.y - ms_._swipeFrom.y };
+        ms_._swipeFrom = null;
+      }
       this.bus.mouse.isDown = isDown;
       this.bus.mouse.clicked = clicked;
+
+      // Wheel gestures: one trackpad swipe sends dozens of wheel events and a
+      // fast mouse wheel several; a gesture starts after a pause of
+      // ModuleEngine.WHEEL_GAP seconds or when the direction changes.
+      const wg = this.bus.wheelGesture || (this.bus.wheelGesture = { last: -Infinity, dir: 0, started: 0 });
+      wg.started = 0;
+      const wd = this.bus.scroll.deltaY || 0;
+      if (wd) {
+        const dir = wd > 0 ? 1 : -1;
+        if (this.bus.time - wg.last > ModuleEngine.WHEEL_GAP || dir !== wg.dir) wg.started = dir;
+        wg.dir = dir;
+        wg.last = this.bus.time;
+      }
 
       // Clean up stale signals (> 0.6s)
       for (const [sigName, sigData] of this.bus.signals.entries()) {
@@ -7212,13 +7312,26 @@
                 if (!isFinite(v)) v = 0;
                 const inMin = parseFloat(p.inMin) || 0, inMax = parseFloat(p.inMax);
                 const outMin = parseFloat(p.outMin) || 0, outMax = parseFloat(p.outMax);
-                let t = (isFinite(inMax) && inMax !== inMin) ? (v - inMin) / (inMax - inMin) : 0;
-                if (p.clamp !== false) t = Math.max(0, Math.min(1, t));
+                const ref = parseFloat(p.matchValue) || 0;
+                let t;
+                if (p.mapMode === 'match') t = Math.abs(v - ref) < 1e-4 ? 1 : 0;
+                else if (p.mapMode === 'near') t = Math.max(0, 1 - Math.abs(v - ref) / Math.max(1e-6, parseFloat(p.nearWidth) || 1));
+                else {
+                  t = (isFinite(inMax) && inMax !== inMin) ? (v - inMin) / (inMax - inMin) : 0;
+                  if (p.clamp !== false) t = Math.max(0, Math.min(1, t));
+                }
                 const out = outMin + t * ((isFinite(outMax) ? outMax : 1) - outMin);
                 p.outputResult = out;
                 ctx.value = out;
                 const prop = p.outputProperty || 'none';
-                if (prop !== 'none') {
+                if (prop === 'fill') {
+                  const rt_ = sprite.runtime;
+                  if (rt_._origFill === undefined) rt_._origFill = sprite.fill;
+                  sprite.fill = ModuleEngine.mixColor(String(p.outColorMin || '#ffffff'), String(p.outColorMax || '#38bdf8'), Math.max(0, Math.min(1, t)));
+                } else if (prop === 'text') {
+                  const d = Math.max(0, Math.min(6, Math.round(parseFloat(p.textDecimals) || 0)));
+                  ModuleEngine.setText(sprite, String(p.textPrefix || '') + out.toFixed(d) + String(p.textSuffix || ''));
+                } else if (prop !== 'none') {
                   if (p.outputMode === 'offset') this.offsetProp(sprite, mod, prop, out);
                   else ModuleEngine.setProp(sprite, prop, out);
                 }
@@ -9637,6 +9750,8 @@ ${sprite.type === 'text' ? `
         on_hover: ['마우스를 올렸을 때', '마우스 포인터가 이 스프라이트 위에 있을 때 작동합니다.'],
         on_click: ['클릭했을 때', '이 스프라이트를 클릭하면 작동합니다.'],
         key_press: ['키를 눌렀을 때', '지정한 키보드 키를 누르면 작동합니다.'],
+        on_wheel: ['마우스 휠을 굴렸을 때', '마우스 휠이나 트랙패드로 스크롤하면 작동합니다. 이 조건이 있으면 그 영역에서 페이지가 스크롤되지 않습니다.'],
+        on_swipe: ['밀었을 때 (스와이프)', '누른 채로 밀었다가 떼면 작동합니다. 터치 화면의 손가락 밀기도 같습니다.'],
         on_signal: ['신호를 받았을 때', '다른 모듈이나 화면 트리거가 보낸 신호를 받으면 작동합니다.'],
         on_trigger: ['화면 트리거가 가리킬 때', '화면 트리거 스프라이트의 "연결 모듈 실행" 대상이 이 스프라이트일 때 작동합니다.'],
         on_toggle: ['토글이 켜져 있을 때', '이 스프라이트의 토글 스위치 모듈이 켜짐 상태일 때 작동합니다.'],
@@ -9937,8 +10052,10 @@ ${sprite.type === 'text' ? `
         if (m.type === 'action_rules') {
           for (const st of Array.isArray(p.steps) ? p.steps : []) {
             if (st.type === 'emit') S(st.signal, 'out', who);
-            if (st.type === 'set_var' || st.type === 'add_var') V(st.varName, 'out', who);
+            if (st.type === 'set_var' || st.type === 'add_var' || st.type === 'animate_var') V(st.varName, 'out', who);
             if (st.type === 'if_var' || st.type === 'show_var') V(st.varName, 'in', who);
+            if (st.type === 'animate_var' && st.toVar) V(st.toVar, 'in', who);
+            if (st.type === 'if_var' && st.valueVar) V(st.valueVar, 'in', who);
           }
         }
       };
@@ -10035,11 +10152,17 @@ ${sprite.type === 'text' ? `
     // ---- Action blocks ("언제 → 무엇을") ---------------------------------------
     static actionCatalog() {
       const ease = [['easeOutCubic', '부드럽게 멈춤'], ['linear', '일정한 속도'], ['easeInOutQuad', '천천히 출발해 천천히 멈춤'],
-        ['easeOutBack', '살짝 지나쳤다 돌아옴'], ['bounceOut', '통통 튀며 멈춤'], ['elasticOut', '고무줄처럼']];
+        ['easeOutBack', '살짝 지나쳤다 돌아옴'], ['bounceOut', '통통 튀며 멈춤'], ['elasticOut', '고무줄처럼'], ['easeInOutCubic', '부드럽게 출발해 부드럽게 멈춤']];
       const who = { type: 'sprite', label: '대상', empty: '이 스프라이트' };
       const time = { label: '걸리는 시간', unit: '초', range: [0, 10, 0.05] };
       const how = { label: '움직임', options: ease };
       const v = { label: '변수', type: 'var', empty: '고르세요' };
+      const limits = {
+        limit: { label: '범위 제한' },
+        min: { label: '최솟값', showIf: ['limit', true] },
+        max: { label: '최댓값', showIf: ['limit', true] },
+        wrap: { label: '끝을 넘으면 반대쪽 끝으로', showIf: ['limit', true] }
+      };
       return {
         move_by: { group: '움직이기', label: '이동하기', defaults: { spriteId: '', dx: 100, dy: 0, duration: 0.5, ease: 'easeOutCubic' },
           fields: { spriteId: who, dx: { label: '가로 (+오른쪽)', unit: 'px' }, dy: { label: '세로 (+아래)', unit: 'px' }, duration: time, ease: how } },
@@ -10062,11 +10185,18 @@ ${sprite.type === 'text' ? `
           fields: { spriteId: who, text: { label: '글자', type: 'text' } } },
         show_var: { group: '모양', label: '변수 값을 글자로 보여주기', defaults: { spriteId: '', varName: '', prefix: '', suffix: '' },
           fields: { spriteId: who, varName: v, prefix: { label: '앞 글자', type: 'text' }, suffix: { label: '뒤 글자', type: 'text' } } },
-        emit: { group: '신호 · 변수', label: '신호 보내기', defaults: { signal: '' }, fields: { signal: { label: '보낼 신호', type: 'signal-out', empty: '고르세요' } } },
-        set_var: { group: '신호 · 변수', label: '변수 정하기', defaults: { varName: '', value: 0 }, fields: { varName: v, value: { label: '값' } } },
-        add_var: { group: '신호 · 변수', label: '변수에 더하기', defaults: { varName: '', value: 1 }, fields: { varName: v, value: { label: '더할 값 (빼려면 -)' } } },
-        if_var: { group: '흐름', label: '변수가 맞을 때만 계속', defaults: { varName: '', compare: '>=', value: 10 },
-          fields: { varName: v, compare: { label: '비교', options: [['>=', '이상 (≥)'], ['>', '초과 (>)'], ['==', '같음 (=)'], ['!=', '다름 (≠)'], ['<=', '이하 (≤)'], ['<', '미만 (<)']] }, value: { label: '기준값' } } },
+        emit: { group: '신호 · 변수', label: '신호 보내기', defaults: { signal: '' }, fields: { signal: { label: '보낼 신호 ({변수} 자리에 값이 들어감)', type: 'signal-out', empty: '고르세요' } } },
+        set_var: { group: '신호 · 변수', label: '변수 정하기', defaults: { varName: '', value: 0, limit: false, min: 0, max: 10, wrap: false },
+          fields: { varName: v, value: { label: '값' }, ...limits } },
+        add_var: { group: '신호 · 변수', label: '변수에 더하기', defaults: { varName: '', value: 1, limit: false, min: 0, max: 10, wrap: false },
+          fields: { varName: v, value: { label: '더할 값 (빼려면 -)' }, ...limits } },
+        animate_var: { group: '신호 · 변수', label: '변수를 천천히 바꾸기', defaults: { varName: '', to: 1, toVar: '', duration: 1, ease: 'easeInOutCubic' },
+          fields: { varName: v, toVar: { label: '목표: 다른 변수 값', type: 'var', empty: '쓰지 않음 (아래 숫자)' }, to: { label: '목표 값', showIf: ['toVar', ''] }, duration: time, ease: how } },
+        if_var: { group: '흐름', label: '변수가 맞을 때만 계속', defaults: { varName: '', compare: '>=', value: 10, valueVar: '', onFail: 'stop', skip: 1 },
+          fields: { varName: v, compare: { label: '비교', options: [['>=', '이상 (≥)'], ['>', '초과 (>)'], ['==', '같음 (=)'], ['!=', '다름 (≠)'], ['<=', '이하 (≤)'], ['<', '미만 (<)']] },
+            valueVar: { label: '기준: 다른 변수 값', type: 'var', empty: '쓰지 않음 (아래 숫자)' }, value: { label: '기준값', showIf: ['valueVar', ''] },
+            onFail: { label: '맞지 않으면', options: [['stop', '여기서 멈춤'], ['skip', '아래 몇 개를 건너뛰고 계속']] },
+            skip: { label: '건너뛸 동작 수', range: [1, 20, 1], showIf: ['onFail', 'skip'] } } },
         wait: { group: '흐름', label: '기다리기', defaults: { seconds: 0.5 }, fields: { seconds: { label: '기다릴 시간', unit: '초', range: [0, 60, 0.05] } } },
         sound: { group: '소리 · 이동', label: '효과음 내기', defaults: { sound: 'pop', volume: 0.6 },
           fields: { sound: { label: '효과음', options: MODULE_REGISTRY.synth_sfx.paramOptions.sound }, volume: { label: '볼륨', range: [0, 1, 0.01] } } },
@@ -10077,6 +10207,20 @@ ${sprite.type === 'text' ? `
       };
     }
 
+    // f.showIf: [otherField, ...values] - the field is shown only for those values.
+    static stepFieldShown(f, st, a) {
+      if (!f.showIf) return true;
+      const [ctl, ...vals] = f.showIf;
+      const v = st[ctl] !== undefined ? st[ctl] : (a.defaults || {})[ctl];
+      return vals.map(String).includes(String(v === undefined || v === null ? '' : v));
+    }
+
+    // Does changing this step field show or hide other fields of the step?
+    static stepControlsShowIf(st, key) {
+      const a = st && InspectorPanelUI.actionCatalog()[st.type];
+      return !!(a && Object.values(a.fields).some(f => f.showIf && f.showIf[0] === key));
+    }
+
     // One line per step: "버튼: 오른쪽 100px 이동 · 0.5초".
     static actionSummary(st, doc) {
       const who = id => { if (!id) return '이 스프라이트'; const sp = doc.findSpriteById(id); return sp ? sp.name : '(없는 스프라이트)'; };
@@ -10084,6 +10228,7 @@ ${sprite.type === 'text' ? `
       const time = (Number(st.duration) || 0) > 0 ? ` · ${n(st.duration)}초` : ' · 바로';
       const dir = (v, pos, neg) => (Number(v) || 0) === 0 ? '' : `${Number(v) > 0 ? pos : neg} ${n(Math.abs(v))}px`;
       const vn = st.varName ? `'${st.varName}'` : '(변수 없음)';
+      const lim = st.limit ? ` · ${n(st.min)}~${n(st.max)}${st.wrap ? ' 돌기' : ''}` : '';
       const t = who(st.spriteId);
       switch (st.type) {
         case 'move_by': { const d = [dir(st.dx, '오른쪽', '왼쪽'), dir(st.dy, '아래', '위')].filter(Boolean).join(', '); return `${t}: ${d || '제자리'} 이동${time}`; }
@@ -10099,9 +10244,10 @@ ${sprite.type === 'text' ? `
         case 'set_text': return `${t}: “${st.text ?? ''}” 표시`;
         case 'show_var': return `${t}: “${st.prefix || ''}[${st.varName || '변수'}]${st.suffix || ''}” 표시 (값이 바뀌면 따라 바뀜)`;
         case 'emit': return st.signal ? `'${st.signal}' 신호 보내기` : '보낼 신호를 고르세요';
-        case 'set_var': return `${vn}을(를) ${n(st.value)}(으)로`;
-        case 'add_var': return `${vn}에 ${Number(st.value) < 0 ? '−' : '+'}${n(Math.abs(Number(st.value)))}`;
-        case 'if_var': return `${vn} ${{ '>=': '≥', '>': '>', '==': '=', '!=': '≠', '<=': '≤', '<': '<' }[st.compare] || st.compare} ${n(st.value)}일 때만 아래 동작 계속`;
+        case 'set_var': return `${vn}을(를) ${n(st.value)}(으)로${lim}`;
+        case 'add_var': return `${vn}에 ${Number(st.value) < 0 ? '−' : '+'}${n(Math.abs(Number(st.value)))}${lim}`;
+        case 'animate_var': return `${vn}을(를) ${st.toVar ? `'${st.toVar}' 값` : n(st.to)}까지 천천히${time}`;
+        case 'if_var': return `${vn} ${{ '>=': '≥', '>': '>', '==': '=', '!=': '≠', '<=': '≤', '<': '<' }[st.compare] || st.compare} ${st.valueVar ? `'${st.valueVar}'` : n(st.value)}일 때만 계속${st.onFail === 'skip' ? ` (아니면 아래 ${Math.max(1, Math.round(Number(st.skip) || 1))}개 건너뜀)` : ''}`;
         case 'wait': return `${n(st.seconds)}초 기다리기`;
         case 'sound': return `효과음: ${(MODULE_REGISTRY.synth_sfx.paramOptions.sound.find(o => o[0] === st.sound) || [0, st.sound])[1]}`;
         case 'open_link': return `${st.url || '(주소 없음)'} 열기 · ${st.newTab === false ? '현재 창' : '새 탭'}`;
@@ -10135,7 +10281,7 @@ ${sprite.type === 'text' ? `
               </div>
               <div class="jspen-action-sum">${escapeHtml(InspectorPanelUI.actionSummary(st, this.doc))}</div>
               <div class="jspen-action-fields">
-                ${Object.entries(a.fields).map(([k, f]) => this.renderParamField(f, k, st[k] !== undefined ? st[k] : a.defaults[k], Object.assign({}, ctx, { step: i }))).join('')}
+                ${Object.entries(a.fields).filter(([, f]) => InspectorPanelUI.stepFieldShown(f, st, a)).map(([k, f]) => this.renderParamField(f, k, st[k] !== undefined ? st[k] : a.defaults[k], Object.assign({}, ctx, { step: i }))).join('')}
               </div>
             </li>`;
             }).join('')}
@@ -10276,6 +10422,7 @@ ${sprite.type === 'text' ? `
       const p = mod.params || {};
       const c = p.condition || 'always';
       const base = { always: '항상', on_hover: '호버', on_click: '클릭', key_press: `키 ${String(p.condKey || p.targetKey || 'Space').replace(/^Key/, '')}`,
+        on_wheel: `휠${{ down: '↓', up: '↑', any: '↕' }[p.condWheelDir || 'down']}`, on_swipe: `밀기${{ up: '↑', down: '↓', left: '←', right: '→', any: '' }[p.condSwipeDir || 'up']}`,
         on_signal: `신호 ${ModuleEngine.conditionSignal(mod) === '*' ? '*' : ModuleEngine.conditionSignal(mod)}`, on_trigger: '트리거', on_toggle: '토글', timeline_active: '구간' }[c] || c;
       if (c === 'always') return base;
       const mode = ModuleEngine.resolveConditionMode(mod);
@@ -10303,6 +10450,8 @@ ${sprite.type === 'text' ? `
       const instant = ModuleEngine.instantCondition(cond);
       const what = {
         on_hover: '마우스를 올리면', on_click: '클릭하면', key_press: `'${p.condKey || p.targetKey || 'Space'}' 키를 누르면`,
+        on_wheel: `${p.condWheelArea === 'over' ? '이 스프라이트 위에서 ' : ''}휠을 ${{ down: '아래로', up: '위로', any: '어느 쪽으로든' }[p.condWheelDir || 'down']} 굴리면${p.condWheelEach ? ' (휠이 움직이는 동안 매번)' : ' (한 번 굴릴 때마다 한 번)'}`,
+        on_swipe: `${p.condSwipeArea === 'over' ? '이 스프라이트에서 ' : ''}${{ up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로', any: '어느 쪽으로든' }[p.condSwipeDir || 'up']} ${Math.max(5, Number(p.condSwipeMin) || 50)}px 이상 밀면`,
         on_signal: ModuleEngine.conditionSignal(mod) === '*' ? '아무 신호나 받으면' : `'${ModuleEngine.conditionSignal(mod)}' 신호를 받으면`,
         on_trigger: '화면 트리거가 발동하면', on_toggle: '토글이 켜지면', timeline_active: '타임라인이 구간에 들어오면'
       }[cond] || '조건이 맞으면';
@@ -10326,7 +10475,7 @@ ${sprite.type === 'text' ? `
       const resolved = ModuleEngine.resolveConditionMode(mod);
       // Only what the summary below doesn't already say: where a signal or switch comes from.
       const condHelp = cond === 'always' && mod.type === 'hyperlink' ? '이 링크 기능이 언제 켜져 있을지 고릅니다. 이동하는 때는 아래 \'이동 시점\'에서 정합니다.'
-        : ['on_signal', 'on_trigger', 'on_toggle'].includes(cond) ? info[cond][1] : '';
+        : ['on_signal', 'on_trigger', 'on_toggle', 'on_wheel', 'on_swipe'].includes(cond) ? info[cond][1] : '';
       let extra = '';
       if (cond === 'key_press') {
         extra = `
@@ -10343,6 +10492,18 @@ ${sprite.type === 'text' ? `
             <label class="ps-prop-label">받을 신호:</label>
             ${this.renderLinkPicker('signal-in', sig === '*' ? '' : sig, 'id="modCondSignal"', '아무 신호나', catalog)}
           </div>${InspectorPanelUI.linkNote('signal-in', sig, catalog)}`;
+      } else if (cond === 'on_wheel' || cond === 'on_swipe') {
+        const sel = (id, value, options) => `<select class="ps-select" id="${id}">${options.map(([k, label]) => `<option value="${k}" ${String(value) === k ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>`;
+        const row = (label, control) => `<div class="ps-prop-row"><label class="ps-prop-label">${label}</label>${control}</div>`;
+        const area = (id, value) => row('어디서:', sel(id, value || 'anywhere', [['anywhere', '화면 어디서나'], ['over', '이 스프라이트 위에서만']]));
+        extra = cond === 'on_wheel'
+          ? row('방향:', sel('modCondWheelDir', p.condWheelDir || 'down', [['down', '아래로 (다음)'], ['up', '위로 (이전)'], ['any', '어느 쪽이든']])) +
+            row('세는 방법:', sel('modCondWheelEach', p.condWheelEach ? 'each' : 'gesture', [['gesture', '한 번 굴릴 때마다 한 번 (권장)'], ['each', '휠이 움직이는 동안 매번']])) +
+            area('modCondWheelArea', p.condWheelArea) +
+            `<div class="ps-help-text" style="font-size:10.5px;color:#71717a;margin:-2px 0 4px;">트랙패드는 한 번 쓸어도 휠 신호를 수십 번 보냅니다. "한 번 굴릴 때마다"는 ${ModuleEngine.WHEEL_GAP}초 쉬거나 방향이 바뀔 때까지를 한 번으로 셉니다.</div>`
+          : row('방향:', sel('modCondSwipeDir', p.condSwipeDir || 'up', [['up', '위로'], ['down', '아래로'], ['left', '왼쪽으로'], ['right', '오른쪽으로'], ['any', '어느 쪽이든']])) +
+            row('최소 거리 (px):', `<input type="number" class="ps-input" id="modCondSwipeMin" min="5" step="5" value="${escapeHtml(p.condSwipeMin || 50)}">`) +
+            area('modCondSwipeArea', p.condSwipeArea);
       } else if (cond === 'timeline_active') {
         extra = `
           <div class="ps-prop-row" style="gap:6px;">
@@ -10399,6 +10560,12 @@ ${sprite.type === 'text' ? `
         else set({ condSignal: e.target.value || '*' });
       });
       q('#modCondStart')?.addEventListener('change', e => set({ condStartFrame: Math.max(0, parseInt(e.target.value, 10) || 0) }));
+      q('#modCondWheelDir')?.addEventListener('change', e => set({ condWheelDir: e.target.value }));
+      q('#modCondWheelEach')?.addEventListener('change', e => set({ condWheelEach: e.target.value === 'each' }));
+      q('#modCondWheelArea')?.addEventListener('change', e => set({ condWheelArea: e.target.value }));
+      q('#modCondSwipeDir')?.addEventListener('change', e => set({ condSwipeDir: e.target.value }));
+      q('#modCondSwipeMin')?.addEventListener('change', e => set({ condSwipeMin: Math.max(5, parseFloat(e.target.value) || 50) }));
+      q('#modCondSwipeArea')?.addEventListener('change', e => set({ condSwipeArea: e.target.value }));
       q('#modCondEnd')?.addEventListener('change', e => set({ condEndFrame: Math.max(0, parseInt(e.target.value, 10) || 0) }));
       const keyEl = q('#modCondKey');
       if (keyEl) {
@@ -10663,7 +10830,8 @@ ${sprite.type === 'text' ? `
             // A step's summary line, or fields shown only for some values, follow the change.
             const sum = input.dataset.step !== undefined && input.closest('.jspen-action')?.querySelector('.jspen-action-sum');
             if (sum) sum.textContent = InspectorPanelUI.actionSummary(owner(), this.doc);
-            if (InspectorPanelUI.controlsShowIf(def, key)) this.render();
+            const stepShowIf = input.dataset.step !== undefined && InspectorPanelUI.stepControlsShowIf(owner(), key);
+            if (InspectorPanelUI.controlsShowIf(def, key) || stepShowIf) this.render();
             if (this.cb.onUpdate) this.cb.onUpdate();
           });
         });
