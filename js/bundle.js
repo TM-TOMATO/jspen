@@ -572,7 +572,7 @@
       paramOptions: {
         inputSource: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
           ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['clicked', '클릭한 순간 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
-          ['key_held', '키를 누르고 있음 (1/0)'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
+          ['key_held', '키를 누르고 있음 (1/0)'], ['in_view', '화면에 조금이라도 보임 (1/0)'], ['wheel_delta', '이번 프레임의 휠 움직임'], ['constant', '고정값'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
           ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
@@ -963,14 +963,14 @@
       description: '입력 값(마우스, 스크롤, 시간, 변수, 다른 스프라이트…)을 가공 목록대로 바꿔 이 스프라이트나 다른 스프라이트들의 속성, 색, 글자, 변수로 보냅니다.',
       defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x',
         steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 800, outMin: 0, outMax: 1, clamp: true, ease: 'linear' }],
-        sourceWhen: 'always', sourceRadius: 120,
+        sourceWhen: 'always', sourceRadius: 120, sourceValue: 0,
         target: 'self', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
         outputProperty: 'opacity', outputMode: 'set', onStop: 'hold', returnTime: 0.4, outVar: '', outSignal: '', signalWhen: 'rise', outColorMin: '#ffffff', outColorMax: '#38bdf8',
         textMode: 'number', textDecimals: 0, textSeparator: false, textPrefix: '', textSuffix: '', textCursor: '', sourceKey: 'Space' },
       paramOptions: {
         source: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
           ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['clicked', '클릭한 순간 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
-          ['key_held', '키를 누르고 있음 (1/0)'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
+          ['key_held', '키를 누르고 있음 (1/0)'], ['in_view', '화면에 조금이라도 보임 (1/0)'], ['wheel_delta', '이번 프레임의 휠 움직임'], ['constant', '고정값'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
           ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
@@ -985,7 +985,7 @@
         sourceWhen: [['always', '항상'], ['hover', '마우스가 올라와 있을 때만 (아니면 0)'], ['near', '마우스가 가까울 때만 (아니면 0)']],
         onStop: [['hold', '그 자리에 멈춤'], ['reset', '바로 원래대로'], ['ease', '부드럽게 원래대로']]
       },
-      paramLabels: { source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
+      paramLabels: { sourceValue: '값', source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
         onStop: '멈추면 (더하기·곱하기)', returnTime: '돌아가는 시간 (초)', target: '보낼 대상', targetSpriteId: '대상 스프라이트',
         targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자', stagger: '대상마다 입력에 더할 값 (시차)', outputProperty: '출력', outputMode: '쓰는 방식', outVar: '넣을 변수',
         outColorMin: '0일 때 색 (비우면 지금 색)', outColorMax: '1일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자',
@@ -994,7 +994,7 @@
       paramEmpty: { outSignal: '고르세요', outColorMin: '지금 색', varName: '고르세요', outVar: '고르세요', sourceSpriteId: '이 스프라이트', targetSpriteId: '고르세요', targetLayerId: '이 레이어' },
       paramShowIf: {
         varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'],
-        sourceRadius: ['sourceWhen', 'near'], sourceKey: ['source', 'key_held'],
+        sourceRadius: ['sourceWhen', 'near'], sourceKey: ['source', 'key_held'], sourceValue: ['source', 'constant'],
         outSignal: ['outputProperty', 'signal'], signalWhen: ['outputProperty', 'signal'], textMode: ['outputProperty', 'text'],
         textSeparator: ['textMode', 'number'], textCursor: ['textMode', 'reveal'], onStop: ['outputMode', 'add', 'multiply'], returnTime: ['onStop', 'ease'],
         targetSpriteId: ['target', 'sprite'], targetLayerId: ['target', 'layer'], targetName: ['target', 'name'], stagger: ['target', 'layer', 'name'],
@@ -5346,7 +5346,7 @@
             else v = Math.max(lo, Math.min(hi, v));
           }
           vars.set(name, v);
-          this.bus.emitSignal('var_' + name, sprite.id, v);
+          if (!name.includes('~')) this.bus.emitSignal('var_' + name, sprite.id, v);
           return true;
         }
         case 'animate_var': {
@@ -5354,7 +5354,7 @@
           const name = String(step.varName), vars = this.varsFor(sprite);
           return timed(() => ({ v: Number(vars.get(name)) || 0, to: step.toVar ? Number(vars.get(String(step.toVar))) || 0 : num(step.to) }), (f, e) => {
             vars.set(name, e >= 1 ? f.to : f.v + (f.to - f.v) * e);
-            if (e >= 1) this.bus.emitSignal('var_' + name, sprite.id, f.to);
+            if (e >= 1 && !name.includes('~')) this.bus.emitSignal('var_' + name, sprite.id, f.to);
           });
         }
         case 'if_var': {
@@ -5448,6 +5448,32 @@
             break;
           }
           case 'clamp': v = Math.max(num(st.min), Math.min(num(st.max, 1), v)); break;
+          case 'latch': {
+            // Once not 0, stays (the value it had then).
+            const lk = mod.id + ':' + key + ':' + i;
+            const S = rt._tf[lk] || (rt._tf[lk] = { on: false, v: 0 });
+            if (!S.on && v !== 0) { S.on = true; S.v = v; }
+            if (S.on) v = S.v;
+            break;
+          }
+          case 'pulse': {
+            // 1 on the frame the value changed, else 0 (the first frame is not a change).
+            const pk = mod.id + ':' + key + ':' + i;
+            const had = Object.prototype.hasOwnProperty.call(rt._tf, pk), prevV = rt._tf[pk];
+            rt._tf[pk] = v;
+            v = had && prevV !== v ? 1 : 0;
+            break;
+          }
+          case 'sum': {
+            // Adds the value every frame (no time factor), kept between min and max.
+            const sk = mod.id + ':' + key + ':' + i;
+            const lo = num(st.min, -Infinity), hi = num(st.max, Infinity);
+            const S = rt._tf[sk] || (rt._tf[sk] = { v: Math.max(lo, Math.min(hi, num(st.start, 0))) });
+            S.v = Math.max(lo, Math.min(hi, S.v + v));
+            v = S.v;
+            break;
+          }
+          case 'rem': { const k = num(st.k, 1); v = k !== 0 ? v % k : 0; break; }
           case 'sequence': {
             const n = Math.max(1, Math.round(num(st.count, 1))), raw = Math.max(0, Math.floor(v));
             const mode = ctx.loopMode || 'infinite';
@@ -5475,7 +5501,8 @@
                 S.v += S.vel * step;
               }
             } else {
-              S.v += (v - S.v) * (1 - Math.exp(-num(st.speed, 8) * dt));
+              const spd = parseFloat(st.speed);
+              S.v += (v - S.v) * (spd === Infinity ? 1 : 1 - Math.exp(-num(st.speed, 8) * dt));
             }
             v = S.v;
             break;
@@ -5554,6 +5581,8 @@
       if (prop === 'toggle') { tgt.runtime.toggleState = v !== 0; return; }
       if (prop === 'counter') { tgt.runtime.counterValue = v; return; }
       if (prop === 'step') { tgt.runtime.step = v; return; }
+      if (prop === 'presetParam') { if (mod._presetMod && p.outParam) { mod._presetMod.params = mod._presetMod.params || {}; mod._presetMod.params[p.outParam] = v; } return; }
+      if (prop === 'runtime') { if (p.outParam) tgt.runtime[p.outParam] = v; return; }
       if (prop === 'visible') { tgt.runtime.visible = v !== 0; return; }
       if (prop === 'stroke' || prop === 'textColor') {
         const rt = tgt.runtime, t = Math.max(0, Math.min(1, v));
@@ -5628,7 +5657,7 @@
       // An action block; condition '$module' = the preset's own condition.
       const A = (when, steps) => Object.assign({ type: 'action_rules', repeat: 'once', retrigger: 'restart', steps }, when);
       // The old modules eased a share of the way per frame; same speed at 60 fps.
-      const perFrame = share => -Math.log(Math.max(0.0001, 1 - Math.min(0.9999, share))) * 60;
+      const perFrame = share => share >= 1 ? Infinity : -Math.log(Math.max(0.0001, 1 - Math.min(0.9999, share))) * 60;
       // "startOn": load = at the start, visible = when on screen, cond = the preset's condition.
       const startOn = (p) => p.startOn === 'load' ? { condition: 'always' } : p.startOn === 'cond' ? { condition: '$module' } : { condition: 'on_view_enter' };
       const math = (op, k) => ({ type: 'math', op, k });
@@ -5910,6 +5939,56 @@
           });
           return blocks;
         },
+        // ---- absorbed modules ----
+        node_math: (p) => {
+          const k = num(p.factor, 1), op = p.op || 'multiply';
+          const step = { add: math('add', k), subtract: math('subtract', k), divide: math('divide', k), power: math('pow', k), min: math('min', k), max: math('max', k),
+            clamp: { type: 'clamp', min: 0, max: k }, modulo: { type: 'rem', k } }[op] || math('multiply', k);
+          return [{ type: 'value_transform', steps: [step, math('add', num(p.offset, 0))] }, L({ source: 'stack', outputProperty: 'presetParam', outParam: 'outputResult' })];
+        },
+        viewport_visibility: (p) => {
+          const steps = p.triggerOnce ? [{ type: 'latch' }] : [];
+          return [L({ source: 'in_view', steps, outputProperty: 'signal', signalWhen: 'rise', outSignal: p.signalName || 'visible' }),
+            L({ source: 'in_view', steps, outputProperty: 'trigger' })];
+        },
+        timer_interval: (p) => {
+          const iv = Math.max(0.05, num(p.intervalSec, 1));
+          const ticks = [math('divide', iv), math('floor')];
+          const src = p.autoStart === false ? 'time' : 'doc_time';
+          return [L({ source: src, steps: [...ticks, { type: 'pulse' }], outputProperty: 'signal', signalWhen: 'while', outSignal: p.signalName || 'timer_tick' }),
+            L({ source: src, steps: [...ticks, { type: 'pulse' }], outputProperty: 'trigger' }),
+            L({ source: src, steps: [...ticks, { type: 'pulse' }, { type: 'sum', start: 0, min: 0, max: 1e12 }], outputProperty: 'none' })];
+        },
+        scroll_wheel: (p) => {
+          const lo = num(p.minVal, 0), hi = p.maxVal !== undefined ? num(p.maxVal, 100) : 100;
+          const start = Math.max(lo, Math.min(hi, num(p.startVal, lo) || lo));
+          const over = { source: 'wheel_delta', sourceWhen: 'hover' };
+          return [L(Object.assign({ steps: [math('max', 0)], outputProperty: 'signal', signalWhen: 'while', outSignal: 'wheel_down' }, over)),
+            L(Object.assign({ steps: [math('min', 0), math('negate')], outputProperty: 'signal', signalWhen: 'while', outSignal: 'wheel_up' }, over)),
+            L(Object.assign({ steps: [math('multiply', -0.05 * (num(p.sensitivity, 1) || 1)), { type: 'sum', start, min: lo, max: hi }], outputProperty: 'var', outVar: 'self.~wheel' }, over)),
+            L({ source: 'variable', varName: 'self.~wheel', outputProperty: 'presetParam', outParam: 'outputValue' })];
+        },
+        math_calculate: (p) => {
+          const out = p.targetParam && p.targetParam !== 'none' ? p.targetParam : 'none';
+          const map = { x: 'x', y: 'y', rotation: 'rotation', scaleX: 'scaleX', scaleY: 'scaleY', opacity: 'opacity' };
+          const res = ModuleEngine.mathResult(p);
+          return [L({ source: 'constant', sourceValue: res, outputProperty: 'presetParam', outParam: 'outputResult' }),
+            L({ source: 'constant', sourceValue: res, outputProperty: map[out] || (out.startsWith('filter_') ? out : 'none') })];
+        },
+        mouse_position: (p) => {
+          const k = Math.max(0.01, Math.min(1, num(p.smoothFactor, 0.15)));
+          const out = [];
+          if (p.signalName) out.push(L({ source: 'mouse_speed', steps: [{ type: 'map', mode: 'range', inMin: 20, inMax: 20.0001, outMin: 0, outMax: 1, clamp: true }],
+            outputProperty: 'signal', signalWhen: 'while', outSignal: p.signalName }));
+          const rel = p.coordinateMode !== 'absolute';
+          for (const [axis, src] of [['X', 'mouse_x'], ['Y', 'mouse_y']]) {
+            const steps = [{ type: 'smooth', mode: 'lerp', speed: perFrame(k) }, ...(rel ? [{ type: 'combine', op: 'subtract', with: 'sprite_prop', sourceProp: axis.toLowerCase() }] : [])];
+            out.push(L({ source: src, steps, outputProperty: 'runtime', outParam: 'mouse' + axis }));
+            out.push(L({ source: src, steps, outputProperty: 'presetParam', outParam: 'output' + axis }));
+          }
+          out.push(L({ source: 'mouse_speed', steps: [{ type: 'smooth', mode: 'lerp', start: 'zero', speed: perFrame(k) }], outputProperty: 'presetParam', outParam: 'outputSpeed' }));
+          return out;
+        },
         sticky_scroll: (p, sprite) => {
           const steps = [math('add', num(p.topOffset, 0) - (sprite.y - sprite.height / 2)), math('max', 0)];
           if (num(p.maxDistance, 0) > 0) steps.push(math('min', num(p.maxDistance, 0)));
@@ -5967,7 +6046,9 @@
         // A block with its own trigger keeps it; the others run under the preset's condition.
         const own = params.condition !== undefined && params.condition !== '$module';
         if (params.condition === '$module') delete params.condition;
-        return { id: mod.id + '~' + i, type, name: mod.name, enabled: true, _presetOf: mod.id, _presetType: mod.type, params: own ? params : Object.assign({}, params, keep) };
+        const block = { id: mod.id + '~' + i, type, name: mod.name, enabled: true, _presetOf: mod.id, _presetType: mod.type, params: own ? params : Object.assign({}, params, keep) };
+        Object.defineProperty(block, '_presetMod', { value: mod, enumerable: false });
+        return block;
       });
       this._presetCache.set(mod, { key, sprite, mods });
       return mods;
@@ -6206,6 +6287,14 @@
           return rt.isHovered || (Math.abs(m.x - rt.x) <= hw && Math.abs(m.y - rt.y) <= hh) ? 1 : 0;
         }
         case 'key_held': return this.bus.keyState[p.sourceKey || 'Space'] ? 1 : 0;
+        case 'in_view': {
+          // Any part of the sprite inside the viewport.
+          const top = this.bus.scroll?.scrollY || 0, vh = this.doc.viewportHeight || this.doc.height || 900;
+          const hh = Math.abs(sprite.height * (rt.scaleY || 1)) / 2;
+          return (rt.y + hh >= top) && (rt.y - hh <= top + vh) ? 1 : 0;
+        }
+        case 'wheel_delta': return this.bus.scroll.deltaY || 0;
+        case 'constant': return parseFloat(p.sourceValue) || 0;
         case 'key_axis_x': { const k = this.bus.keyState; return ((k.ArrowRight || k.KeyD) ? 1 : 0) - ((k.ArrowLeft || k.KeyA) ? 1 : 0); }
         case 'key_axis_y': { const k = this.bus.keyState; return ((k.ArrowDown || k.KeyS) ? 1 : 0) - ((k.ArrowUp || k.KeyW) ? 1 : 0); }
         case 'audio_mic': ModuleEngine.requestMicrophone(); return ModuleEngine.audioLevel('microphone');
@@ -11069,6 +11158,9 @@ ${sprite.type === 'text' ? `
             k: { label: '값', showIf: ['op', 'add', 'subtract', 'multiply', 'divide', 'mod', 'min', 'max', 'pow', 'sin', 'cos'] } } },
         clamp: { group: '바꾸기', label: '범위 제한', defaults: { min: 0, max: 1 }, fields: { min: { label: '최솟값' }, max: { label: '최댓값' } } },
         accumulate: { group: '움직임', label: '누적 (값 × 시간을 계속 더함)', defaults: {}, fields: {} },
+        sum: { group: '움직임', label: '프레임마다 더하기 (범위 안에서)', defaults: { start: 0, min: 0, max: 100 }, fields: { start: { label: '처음 값' }, min: { label: '최솟값' }, max: { label: '최댓값' } } },
+        latch: { group: '모양', label: '한 번 켜지면 계속', defaults: {}, fields: {} },
+        pulse: { group: '모양', label: '바뀐 순간만 1', defaults: {}, fields: {} },
         smooth: { group: '움직임', label: '부드럽게 따라가기', defaults: { mode: 'lerp', speed: 8, stiffness: 120, damping: 14, start: 'input' },
           fields: { mode: { label: '방법', options: [['lerp', '감속 (천천히 다가감)'], ['spring', '스프링 (출렁이며 다가감)']] },
             start: { label: '시작 값', options: [['input', '첫 입력값에서'], ['zero', '0에서 출발']] },
@@ -11099,6 +11191,11 @@ ${sprite.type === 'text' ? `
           sin: `사인 × ${n(st.k)}`, cos: `코사인 × ${n(st.k)}` }[st.op || 'multiply'] || st.op;
         case 'clamp': return `${n(st.min)} ~ ${n(st.max)} 안으로`;
         case 'accumulate': return '초마다 그만큼 계속 더함 (속도 → 거리)';
+        case 'sum': return `프레임마다 더함 · ${n(st.min)}~${n(st.max)}`;
+        case 'latch': return '0이 아닌 값이 한 번 나오면 그 값을 유지';
+        case 'pulse': return '값이 바뀐 프레임만 1, 아니면 0';
+        case 'rem': return `${n(st.k)}로 나눈 나머지 (부호 유지)`;
+        case 'sequence': return `0~${n((Number(st.count) || 1) - 1)} 단계 (위의 반복 루프 모드를 따름)`;
         case 'smooth': return st.mode === 'spring' ? `스프링으로 따라감 (강도 ${n(st.stiffness)})` : `천천히 따라감 (빠르기 ${n(st.speed)})`;
         case 'wave': return `${({ sine: '물결', triangle: '삼각', square: '사각', bounce: '통통', heartbeat: '심장 박동', noise: '무작위' })[st.shape || 'sine'] || st.shape} 파형 · 크기 ±${n(st.amp)} · 가운데 ${n(st.center)}`;
         case 'combine': return `${({ multiply: '×', add: '+', subtract: '−', min: '작은 쪽:', max: '큰 쪽:', mix: '섞기:' })[st.op || 'multiply'] || st.op} ${st.with === 'variable' || !st.with ? `'${st.varName || '변수'}'` : st.with}`;
@@ -15775,7 +15872,7 @@ ${sprite.type === 'text' ? `
       }
       if (rows.length > shown.length) html += '<div class="hud-more">외 ' + (rows.length - shown.length) + '개 (선택한 스프라이트가 먼저 표시됩니다)</div>';
       const t = eng.bus.time;
-      const sigs = [...eng.bus.signals.entries()].filter(([, v]) => t - v.time < 3).sort((a, b) => b[1].time - a[1].time).slice(0, 4);
+      const sigs = [...eng.bus.signals.entries()].filter(([n, v]) => t - v.time < 3 && !String(n).startsWith('~')).sort((a, b) => b[1].time - a[1].time).slice(0, 4);
       html += '<div class="hud-sec">최근 신호: ' + (sigs.length ? sigs.map(([n, v]) => '<b>' + escapeHtml(n) + '</b> ' + (t - v.time).toFixed(1) + '초 전').join(', ') : '없음') + '</div>';
       const hov = this.app.doc.layers.flatMap(l => l.sprites).find(sp => sp.runtime && sp.runtime.isHovered);
       const keys = Object.keys(eng.bus.keyState || {}).filter(k => eng.bus.keyState[k] && /^(Key|Digit|Arrow|Space|Enter|Shift|Escape)/.test(k));

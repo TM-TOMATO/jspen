@@ -17,14 +17,14 @@ after(async () => {
 
 // Runs one module on a sprite (and optional extra sprites) at 30 fps along a
 // mouse path, returning what is drawn every 3 frames.
-const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, docHeight = 600, path, presets }) => {
+const COMPARE = ({ mod, after = [], sprite = {}, extra = [], frames = 90, fps = 30, docHeight = 600, path, presets }) => {
   const Engine = jspenApp.moduleEngine.constructor;
   Engine.presetsOn = presets;
   const doc = new DocumentModel();
   const base = { type: 'rect', x: 400, y: 300, width: 120, height: 80, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1, fill: '#ffffff' };
   doc.loadFromData({ name: 't', width: 800, height: docHeight, layers: [
     { id: 'L2', name: 'L2', sprites: extra.map(o => Object.assign({}, base, o)) },
-    { id: 'L', name: 'L', sprites: [Object.assign({ id: 'a', name: 'a' }, base, sprite, { modules: [Object.assign({ id: 'm', name: 'm', enabled: true }, mod)] })] }] }, false);
+    { id: 'L', name: 'L', sprites: [Object.assign({ id: 'a', name: 'a' }, base, sprite, { modules: [Object.assign({ id: 'm', name: 'm', enabled: true }, mod), ...after.map((x, i) => Object.assign({ id: 'after' + i, name: 'after', enabled: true }, x))] })] }] }, false);
   doc.viewportHeight = 600;
   const eng = new Engine(doc);
   Engine.playSynth = () => {};
@@ -42,6 +42,7 @@ const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, docHeigh
     if (pt.scroll !== undefined) eng.bus.scroll.scrollY = pt.scroll;
     if (pt.level !== undefined) lvl = pt.level;
     eng.bus.keyState = Object.assign({}, pt.keys || {});
+    if (pt.wheel) eng.addWheel(pt.wheel);
     if (pt.signal) eng.bus.emitSignal(pt.signal, 'outside');
     eng.update(1 / fps, pt, pt, !!pt.down, !!pt.click, pt.click ? pt : null);
     if (f % 3 === 2) {
@@ -365,4 +366,40 @@ test('preset: tabs_switch - click and hover pick a panel and colour the button',
   const hover = f => ({ x: f < 30 ? 100 : f < 60 ? 200 : 300, y: 50 });
   assertSameWidget('tabs on hover', await widget({ mod: { type: 'tabs_switch', params: { condition: 'always', buttonsLayerId: 'B', panelsLayerId: 'P', startIndex: 2, switchOn: 'hover', activeFill: '', duration: 0.2 } },
     layers, path: hover, frames: 90 }));
+});
+
+// The value a module passes down, shown as rotation by a value mapper below it.
+const SHOW = { type: 'value_remapper', params: { condition: 'always', inputSource: 'stack', mapMode: 'range', inMin: 0, inMax: 360, outMin: 0, outMax: 360, outputProperty: 'rotation', outputMode: 'absolute', clamp: false } };
+
+test('preset: node_math, math_calculate, mouse_position pass the same value', async () => {
+  for (const op of ['add', 'subtract', 'multiply', 'divide', 'power', 'min', 'max', 'clamp', 'modulo']) {
+    const r = await both({ mod: M('value_remapper', { inputSource: 'time', mapMode: 'range', inMin: 0, inMax: 1, outMin: 0, outMax: 10, outputProperty: 'none', clamp: false }),
+      after: [M('node_math', { op, factor: 3, offset: 1 }), SHOW], frames: 30 });
+    assertSame('node_math ' + op, r, ['rot']);
+  }
+  for (const [operation, targetParam] of [['add', 'x'], ['multiply', 'rotation'], ['clamp', 'opacity'], ['lerp', 'y']]) {
+    assertSame(`math ${operation} -> ${targetParam}`, await both({ mod: M('math_calculate', { operation, inputA: 0.4, inputB: 300, clampMin: 0, clampMax: 1, targetVal: 100, targetParam }), frames: 9 }));
+  }
+  const move = f => ({ x: 100 + f * 9, y: 300 });
+  const mp = await both({ mod: M('mouse_position', { smoothFactor: 0.2, signalName: 'moving' }), after: [SHOW], path: move, fps: 60, frames: 60 });
+  assertSame('mouse speed value', mp, ['rot']);
+  assert.ok(mp.nowSignals.includes('moving') && mp.oldSignals.includes('moving'));
+});
+
+test('preset: viewport_visibility, timer_interval, scroll_wheel signal and trigger like before', async () => {
+  const scroll = f => ({ x: -500, y: -500, scroll: f < 20 ? 0 : f < 40 ? 900 : f < 60 ? 0 : 900 });
+  for (const triggerOnce of [false, true]) {
+    const r = await both({ mod: M('viewport_visibility', { triggerOnce, signalName: 'seen' }), sprite: { y: 1200 }, docHeight: 3000, path: scroll, frames: 80 });
+    assert.deepEqual(r.nowSignals.filter(n => n === 'seen'), r.oldSignals.filter(n => n === 'seen'), 'visible signals, once=' + triggerOnce);
+    assertSameValues('triggered while visible, once=' + triggerOnce, r, ['trig']);
+  }
+  for (const autoStart of [true, false]) {
+    const r = await both({ mod: M('timer_interval', { intervalSec: 0.3, autoStart, signalName: 'tick' }), after: [SHOW], frames: 60 });
+    assert.deepEqual(r.nowSignals.filter(n => n === 'tick').length, r.oldSignals.filter(n => n === 'tick').length, 'ticks, autoStart=' + autoStart);
+    assertSame('tick count, autoStart=' + autoStart, r, ['rot']);
+  }
+  const wheel = f => ({ x: f < 40 ? 400 : 700, y: 300, wheel: f % 5 === 0 ? (f < 20 ? 100 : -60) : 0 });
+  const w = await both({ mod: M('scroll_wheel', { sensitivity: 1.5, minVal: 0, maxVal: 50, startVal: 10 }), after: [SHOW], path: wheel, frames: 60 });
+  assertSame('wheel value', w, ['rot']);
+  assert.deepEqual(tally(w.nowSignals), tally(w.oldSignals));
 });

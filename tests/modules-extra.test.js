@@ -75,7 +75,8 @@ test('carousel, tabs, countdown and video modules', async () => {
           R('vid', 100, 500, { modules: [M('vm', 'video_player', { videoUrl: 'clip.webm', playOn: 'click' })] })
         ] }] });
       const Engine = jspenApp.moduleEngine.constructor, d = jspenApp.doc, e = new Engine(d);
-      const sigs = []; const em = e.bus.emitSignal; e.bus.emitSignal = (n, a, b) => { sigs.push(n); em(n, a, b); };
+      // Names starting with ~ are a preset's own (internal) signals.
+      const sigs = []; const em = e.bus.emitSignal; e.bus.emitSignal = (n, a, b) => { if (!String(n).startsWith('~')) sigs.push(n); em(n, a, b); };
       e.start();
       const rt = id => d.findSpriteById(id).runtime;
       const step = (n, at) => { for (let i = 0; i < n; i++) { const m = at ? { x: at[0], y: at[1] } : { x: -999, y: -999 }; e.update(1 / 60, m, m, false, !!at && i === 0, at ? { ...m } : null); } };
