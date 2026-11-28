@@ -31,6 +31,9 @@ const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, docHeigh
   let lvl = 0;
   const keepLevel = Engine.audioLevel, keepMic = Engine.requestMicrophone, keepCtx = Engine.audioContext;
   Engine.audioLevel = () => lvl; Engine.requestMicrophone = () => {}; Engine.audioContext = () => null;
+  const sent = [];
+  const emit0 = eng.bus.emitSignal;
+  eng.bus.emitSignal = (n, src, pl) => { if (!/^(var_|~)/.test(n)) sent.push(n); emit0(n, src, pl); };
   eng.start();
   const sp = doc.findSpriteById('a');
   const out = [];
@@ -38,13 +41,18 @@ const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, docHeigh
     const pt = path ? path(f) : { x: -500, y: -500, down: false, click: false };
     if (pt.scroll !== undefined) eng.bus.scroll.scrollY = pt.scroll;
     if (pt.level !== undefined) lvl = pt.level;
+    eng.bus.keyState = Object.assign({}, pt.keys || {});
+    if (pt.signal) eng.bus.emitSignal(pt.signal, 'outside');
     eng.update(1 / fps, pt, pt, !!pt.down, !!pt.click, pt.click ? pt : null);
     if (f % 3 === 2) {
       const r = sp.runtime;
       out.push({ f, x: r.x, y: r.y, rot: (r.rotation || 0) + (r.tiltAngle || 0), sx: r.scaleX, sy: r.scaleY, op: Math.max(0, Math.min(1, r.opacity)),
-        hue: sp.filters ? (sp.filters.hueRotate || 0) : 0, fill: sp.fill, text: Engine.getText(sp), shown: sp.visible !== false && r.visible !== false });
+        hue: sp.filters ? (sp.filters.hueRotate || 0) : 0, fill: sp.fill, text: Engine.getText(sp), shown: sp.visible !== false && r.visible !== false,
+        stroke: sp.stroke, label: ((sp.modules || []).find(m => m.type === 'text_label') || { params: {} }).params.color, toggle: r.toggleState, counter: r.counterValue,
+        trig: !!(r.isTriggered || r.wasTriggered) });
     }
   }
+  return { frames: out, signals: sent };
   Engine.presetsOn = true;
   Engine.audioLevel = keepLevel; Engine.requestMicrophone = keepMic; Engine.audioContext = keepCtx;
   return out;
@@ -55,10 +63,21 @@ const both = async (spec) => {
     const f = eval('(' + src + ')');
     return f(Object.assign({}, spec, { path: fnPath ? eval('(' + fnPath + ')') : null, presets }));
   }, [COMPARE.toString(), Object.assign({}, spec, { path: undefined }), fnPath, presets]);
-  return { old: await run(false), now: await run(true) };
+  const old = await run(false), now = await run(true);
+  return { old: old.frames || old, now: now.frames || now, oldSignals: old.signals, nowSignals: now.signals };
 };
 
 const TOL = { x: 1, y: 1, rot: 1, sx: 0.01, sy: 0.01, op: 0.02, hue: 2 };
+const rgb = c => { const m = String(c || '').match(/^#([0-9a-f]{6})$/i); if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)); const n = String(c || '').match(/[\d.]+/g); return n ? n.slice(0, 3).map(Number) : [0, 0, 0]; };
+function assertSameValues(name, { old, now }, keys) {
+  const bad = [];
+  old.forEach((o, i) => { for (const k of keys) {
+    const a = o[k], b = now[i][k];
+    const same = /fill|stroke|label/.test(k) ? rgb(a).every((x, j) => Math.abs(x - rgb(b)[j]) <= 6) : (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 0.01 : a === b);
+    if (!same) bad.push(`f${o.f} ${k}: old ${a} new ${b}`);
+  } });
+  assert.deepEqual(bad.slice(0, 8), [], name);
+}
 const hueDiff = (a, b) => { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return d; };
 function assertSame(name, { old, now }, keys = Object.keys(TOL)) {
   const bad = [];
@@ -178,4 +197,86 @@ test('preset: property_binding copies another sprite', async () => {
   assertSame('binding', r, ['rot']);
   const none = await both({ mod: M('property_binding', { targetSpriteId: '', targetProperty: 'x' }) });
   assertSame('binding without a source does nothing', none);
+});
+
+const TXT = (text, extra = {}) => Object.assign({ type: 'text', text, width: 300, height: 40 }, extra);
+const tally = arr => arr.reduce((m, n) => (m[n] = (m[n] || 0) + 1, m), {});
+
+test('preset: count_up and typewriter write the same text', async () => {
+  for (const startOn of ['load', 'visible']) {
+    assertSameValues('count up ' + startOn, await both({ mod: M('count_up', { from: 5, to: 1234, duration: 1.2, decimals: 1, prefix: '₩', suffix: '+', separator: true, startOn, easing: 'easeOutCubic' }),
+      sprite: TXT('x'), frames: 60 }), ['text']);
+  }
+  const later = await both({ mod: M('count_up', { from: 0, to: 10, duration: 0.5, startOn: 'visible' }), sprite: TXT('x', { y: 1200 }), docHeight: 2000, path: f => ({ x: -500, y: -500, scroll: f < 30 ? 0 : 900 }), frames: 60 });
+  assertSameValues('count up when scrolled into view', later, ['text']);
+  assertSameValues('typewriter', await both({ mod: M('typewriter', { charsPerSec: 20, startDelay: 0.2, cursor: '|', loop: false, startOn: 'load' }), sprite: TXT('안녕하세요, 반갑습니다!'), frames: 60 }), ['text']);
+  // 60 fps at the default speed (at 30 chars/s and 30 fps one frame is 1-2 characters).
+  const loop = await both({ mod: M('typewriter', { charsPerSec: 14, startDelay: 0.1, cursor: '_', loop: true, holdSec: 0.3, startOn: 'load' }), sprite: TXT('ABCDEFGHIJ'), fps: 60, frames: 300 });
+  const len = r => r.map(o => o.text.replace(/_$/, '').length);
+  const diff = len(loop.old).map((n, i) => Math.abs(n - len(loop.now)[i]));
+  assert.ok(Math.max(...diff) <= 1, 'looping typewriter: within one character: ' + diff.join(','));
+});
+
+test('preset: entrance_animation for every effect, once and every time', async () => {
+  for (const effect of ['fade_up', 'fade_down', 'fade_in', 'slide_left', 'slide_right', 'zoom_in', 'zoom_out', 'rotate_in']) {
+    assertSame('entrance ' + effect, await both({ mod: M('entrance_animation', { effect, distance: 50, duration: 0.6, delay: 0.2, easing: 'easeOutCubic', startOn: 'load' }), sprite: { opacity: 0.9 }, frames: 45 }));
+  }
+  const scroll = f => ({ x: -500, y: -500, scroll: f < 20 ? 0 : f < 50 ? 900 : f < 70 ? 0 : 900 });
+  for (const once of [true, false]) {
+    assertSame('entrance on scroll, once=' + once, await both({ mod: M('entrance_animation', { effect: 'fade_up', duration: 0.4, startOn: 'visible', once }), sprite: { y: 1200 }, docHeight: 3000, path: scroll, frames: 100 }), ['y', 'op']);
+  }
+});
+
+test('preset: state_style colours and sizes on hover and press', async () => {
+  // 60 fps: the old module eased a share per frame.
+  const path = g => { const f = Math.floor(g / 2); return f < 10 ? { x: 50, y: 50 } : f < 30 ? { x: 400, y: 300 } : f < 45 ? { x: 400, y: 300, down: true } : f < 55 ? { x: 400, y: 300 } : { x: 700, y: 500 }; };
+  const r = await both({ mod: M('state_style', { hoverFill: '#ff0000', pressFill: '#0000ff', hoverStroke: '#00ff00', hoverTextColor: '#ffff00', hoverScale: 1.1, pressScale: 0.9, transition: 0.2 }),
+    sprite: { fill: '#336699', stroke: '#000000', strokeWidth: 2, modules: undefined }, path, fps: 60, frames: 180 });
+  assertSame('state style size', r, ['sx', 'sy']);
+  assertSameValues('state style colours', r, ['fill', 'stroke']);
+  const onlyScale = await both({ mod: M('state_style', { hoverFill: '', pressFill: '', hoverScale: 1.2, transition: 0.1 }), path, fps: 60, frames: 180 });
+  assertSame('state style scale only', onlyScale, ['sx', 'sy']);
+});
+
+test('preset: keyboard_trigger moves and signals while a key is held', async () => {
+  const keys = f => ({ x: -500, y: -500, keys: f < 10 ? {} : f < 30 ? { ArrowRight: true, KeyW: true } : f < 40 ? { Space: true } : {} });
+  const r = await both({ mod: M('keyboard_trigger', { targetKey: 'Space', moveSpeed: 4 }), path: keys, frames: 50 });
+  assertSame('keyboard move', r, ['x', 'y']);
+  const a = tally(r.oldSignals), b = tally(r.nowSignals);
+  assert.ok(Math.abs((a.key_Space || 0) - (b.key_Space || 0)) <= 1 && b.key_Space > 0, `key signals: ${JSON.stringify(a)} / ${JSON.stringify(b)}`);
+});
+
+test('preset: hover_proximity grows, signals and triggers near the sprite', async () => {
+  const path = g => { const f = Math.floor(g / 2); return f < 10 ? { x: 50, y: 50 } : f < 40 ? { x: 400 + 70, y: 300 } : { x: 700, y: 550 }; };
+  const r = await both({ mod: M('hover_proximity', { detectionRadius: 20, scaleOnHover: 1.25 }), path, fps: 60, frames: 120 });
+  assertSame('hover scale', r, ['sx', 'sy']);
+  assert.deepEqual(r.nowSignals.filter(n => /^hover_/.test(n)), r.oldSignals.filter(n => /^hover_/.test(n)));
+  assertSameValues('hover trigger flag', r, ['trig']);
+});
+
+test('preset: toggle_switch, counter_accumulator, signal_relay, step_sequencer, scene_transition', async () => {
+  const clicks = f => ({ x: 400, y: 300, click: f === 5 || f === 20 || f === 23 || f === 40, signal: f === 60 ? 'go' : undefined });
+  // Clicks behave as before. A signal now flips the switch once: the old module
+  // flipped it again 0.2 s later because a signal stays readable for 0.35 s.
+  const tg = await both({ mod: M('toggle_switch', { inputSignal: 'go', initialValue: false }), path: clicks });
+  assertSameValues('toggle state', { old: tg.old.filter(o => o.f < 60), now: tg.now.filter(o => o.f < 60) }, ['toggle']);
+  assert.deepEqual(tg.nowSignals.filter(n => /^toggle/.test(n)), ['toggle_on', 'toggle_off', 'toggle_on', 'toggle_off']);
+  assert.deepEqual(tg.oldSignals.filter(n => /^toggle/.test(n)), ['toggle_on', 'toggle_off', 'toggle_on', 'toggle_off', 'toggle_on']);
+
+  // Same for the counter: one count per signal (the old one counted again every 0.15 s while it lasted).
+  const ct = await both({ mod: M('counter_accumulator', { inputSignal: 'go', startVal: 0, stepVal: 2, maxVal: 5 }), sprite: TXT('0'), path: clicks });
+  assertSameValues('counter value and text', { old: ct.old.filter(o => o.f < 60), now: ct.now.filter(o => o.f < 60) }, ['counter', 'text']);
+  const before60 = list => list.slice(0, list.length);
+  assert.equal(ct.nowSignals.filter(n => n === 'counter_tick').length, 4, 'three clicks counted (one ignored) + one signal: ' + ct.nowSignals.join());
+
+  const relay = await both({ mod: M('signal_relay', { inputSignal: 'go', delaySec: 0.3, outputSignal: 'done', action: 'set_filter', targetSpriteId: 'b', filterEffect: 'blur', filterValue: 6 }),
+    extra: [{ id: 'b', name: 'b', x: 100 }], path: f => ({ x: -500, y: -500, signal: f === 10 ? 'go' : undefined }), frames: 40 });
+  assert.deepEqual(relay.nowSignals.filter(n => n === 'done'), ['done']);
+  assert.deepEqual(relay.oldSignals.filter(n => n === 'done'), ['done']);
+
+  const seq = await both({ mod: M('step_sequencer', { stepCount: 3, stepInterval: 0.2, signalPrefix: 'beat_' }), frames: 60 });
+  assert.deepEqual(seq.nowSignals.filter(n => /^beat_/.test(n)), seq.oldSignals.filter(n => /^beat_/.test(n)));
+
+  const sc = await both({ mod: M('scene_transition', { fireOn: 'click', action: 'section', targetSpriteId: 'b', transition: 'smooth', duration: 0.6 }), extra: [{ id: 'b', name: 'b', y: 1000 }], path: clicks });
+  assert.deepEqual(sc.nowSignals.filter(n => n === 'scene_change').length, sc.oldSignals.filter(n => n === 'scene_change').length);
 });

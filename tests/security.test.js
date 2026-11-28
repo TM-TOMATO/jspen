@@ -206,7 +206,7 @@ test('a click counts where it was pressed, even if the pointer left before the n
       on_click: [{ type: 'orbit_spin', params: { condition: 'on_click' } }, {}, c => !!c.sp.runtime._cond?.m?.active],
       click_gesture: [{ type: 'click_gesture', params: { gestureType: 'click', signalName: 'hit' } }, {}, c => c.seen.length > 0],
       toggle_switch: [{ type: 'toggle_switch', params: {} }, {}, c => c.sp.runtime.toggleState !== undefined],
-      counter: [{ type: 'counter_accumulator', params: {} }, {}, c => c.sp.runtime._lastCountTime !== undefined],
+      counter: [{ type: 'counter_accumulator', params: {} }, {}, c => c.sp.runtime.counterValue !== undefined],
       screen_trigger: [null, { type: 'screen_trigger', triggerEvent: 'click', triggerAction: 'emit_signal', signalName: 'hit' }, c => c.seen.includes('hit')]
     };
     for (const [name, [module, extra, fired]] of Object.entries(cases)) {
