@@ -280,3 +280,89 @@ test('preset: toggle_switch, counter_accumulator, signal_relay, step_sequencer, 
   const sc = await both({ mod: M('scene_transition', { fireOn: 'click', action: 'section', targetSpriteId: 'b', transition: 'smooth', duration: 0.6 }), extra: [{ id: 'b', name: 'b', y: 1000 }], path: clicks });
   assert.deepEqual(sc.nowSignals.filter(n => n === 'scene_change').length, sc.oldSignals.filter(n => n === 'scene_change').length);
 });
+
+// Widgets: compare every slide / panel / button, not just the module's sprite.
+const WIDGET = ({ mod, layers, frames = 150, fps = 30, path, presets }) => {
+  const Engine = jspenApp.moduleEngine.constructor;
+  Engine.presetsOn = presets;
+  const doc = new DocumentModel();
+  doc.loadFromData({ name: 't', width: 800, height: 600, layers }, false);
+  const host = doc.findSpriteById('host');
+  host.modules = [Object.assign({ id: 'm', name: 'm', enabled: true }, mod)];
+  const eng = new Engine(doc);
+  const sent = [];
+  const emit0 = eng.bus.emitSignal;
+  eng.bus.emitSignal = (n, src, pl) => { if (!/^(var_|~)/.test(n)) sent.push(n); emit0(n, src, pl); };
+  eng.start();
+  const out = [];
+  for (let f = 0; f < frames; f++) {
+    const pt = path ? path(f) : { x: -500, y: -500 };
+    eng.update(1 / fps, pt, pt, !!pt.down, !!pt.click, pt.click ? pt : null);
+    if (pt.signal) eng.bus.emitSignal(pt.signal, 'outside');
+    if (f % 3 === 2) {
+      const row = { f };
+      for (const l of doc.layers) for (const sp of l.sprites) {
+        if (sp.id === 'host') continue;
+        const r = sp.runtime, shown = sp.visible !== false && r.visible !== false;
+        row[sp.id] = shown ? `${Math.round(r.x)},${Math.round(r.y)},${Math.max(0, Math.min(1, r.opacity)).toFixed(2)},${sp.fill}` : 'hidden';
+      }
+      out.push(row);
+    }
+  }
+  Engine.presetsOn = true;
+  return { frames: out, signals: sent };
+};
+const widget = async (spec) => {
+  const fnPath = spec.path ? spec.path.toString() : null;
+  const run = presets => s.page.evaluate(([src, spec, fnPath, presets]) => {
+    const f = eval('(' + src + ')');
+    return f(Object.assign({}, spec, { path: fnPath ? eval('(' + fnPath + ')') : null, presets }));
+  }, [WIDGET.toString(), Object.assign({}, spec, { path: undefined }), fnPath, presets]);
+  return { old: await run(false), now: await run(true) };
+};
+// Same picture: same slides shown, positions within 1px, opacity within 0.03, same fill.
+function assertSameWidget(name, { old, now }) {
+  const bad = [];
+  old.frames.forEach((o, i) => {
+    for (const k of Object.keys(o)) {
+      if (k === 'f') continue;
+      const a = String(o[k]), b = String(now.frames[i][k]);
+      if (a === b) continue;
+      const pa = a.split(','), pb = b.split(',');
+      const close = pa.length === 4 && pb.length === 4 && Math.abs(pa[0] - pb[0]) <= 1 && Math.abs(pa[1] - pb[1]) <= 1 && Math.abs(pa[2] - pb[2]) <= 0.03 && pa[3] === pb[3];
+      if (!close) bad.push(`f${o.f} ${k}: old ${a} new ${b}`);
+    }
+  });
+  assert.deepEqual(bad.slice(0, 8), [], name);
+}
+const box = (id, x, y, extra = {}) => Object.assign({ id, name: id, type: 'rect', x, y, width: 200, height: 120, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1, fill: '#ffffff' }, extra);
+
+test('preset: carousel - automatic, click and signals, every transition', async () => {
+  const layers = [{ id: 'S', name: 'slides', sprites: [box('s1', 400, 300, { fill: '#ff0000' }), box('s2', 400, 300, { fill: '#00ff00' }), box('s3', 400, 300, { fill: '#0000ff' })] },
+    { id: 'H', name: 'host', sprites: [box('host', 400, 300, { fill: 'rgba(0,0,0,0)' })] }];
+  const path = f => ({ x: 400, y: 300, click: f === 40 || f === 100, signal: f === 70 ? 'back' : undefined });
+  for (const transition of ['fade', 'slide', 'slide_up', 'none']) {
+    for (const loop of [true, false]) {
+      const r = await widget({ mod: { type: 'carousel', params: { condition: 'always', slidesLayerId: 'S', startIndex: 2, interval: 1, transition, duration: 0.4, loop, clickToAdvance: true, prevSignal: 'back', changeSignal: 'moved' } },
+        layers, path, frames: 180 });
+      assertSameWidget(`carousel ${transition} loop=${loop}`, r);
+      assert.deepEqual(r.now.signals.filter(n => n === 'moved').length, r.old.signals.filter(n => n === 'moved').length, `change signals (${transition}, loop=${loop})`);
+    }
+  }
+});
+
+test('preset: tabs_switch - click and hover pick a panel and colour the button', async () => {
+  const layers = [
+    { id: 'B', name: 'buttons', sprites: [box('b1', 100, 50, { width: 80, height: 40, fill: '#333333' }), box('b2', 200, 50, { width: 80, height: 40, fill: '#333333' }), box('b3', 300, 50, { width: 80, height: 40, fill: '#333333' })] },
+    { id: 'P', name: 'panels', sprites: [box('p1', 400, 300), box('p2', 400, 300), box('p3', 400, 300)] },
+    { id: 'H', name: 'host', sprites: [box('host', 700, 550, { width: 20, height: 20 })] }];
+  // buttons are listed top to bottom: the last sprite of the layer is number 1
+  const click = f => ({ x: f < 30 ? 300 : f < 60 ? 100 : 200, y: 50, click: f === 10 || f === 40 || f === 70 });
+  const r = await widget({ mod: { type: 'tabs_switch', params: { condition: 'always', buttonsLayerId: 'B', panelsLayerId: 'P', startIndex: 1, switchOn: 'click', activeFill: '#38bdf8', duration: 0.3, changeSignal: 'tab' } },
+    layers, path: click, frames: 100 });
+  assertSameWidget('tabs on click', r);
+  assert.deepEqual(r.now.signals.filter(n => n === 'tab'), r.old.signals.filter(n => n === 'tab'));
+  const hover = f => ({ x: f < 30 ? 100 : f < 60 ? 200 : 300, y: 50 });
+  assertSameWidget('tabs on hover', await widget({ mod: { type: 'tabs_switch', params: { condition: 'always', buttonsLayerId: 'B', panelsLayerId: 'P', startIndex: 2, switchOn: 'hover', activeFill: '', duration: 0.2 } },
+    layers, path: hover, frames: 90 }));
+});

@@ -571,7 +571,7 @@
         outColorMin: '#ffffff', outColorMax: '#38bdf8', textDecimals: 0, textPrefix: '', textSuffix: '' },
       paramOptions: {
         inputSource: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
-          ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
+          ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['clicked', '클릭한 순간 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
           ['key_held', '키를 누르고 있음 (1/0)'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
@@ -969,7 +969,7 @@
         textMode: 'number', textDecimals: 0, textSeparator: false, textPrefix: '', textSuffix: '', textCursor: '', sourceKey: 'Space' },
       paramOptions: {
         source: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
-          ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
+          ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['clicked', '클릭한 순간 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
           ['key_held', '키를 누르고 있음 (1/0)'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
@@ -978,7 +978,7 @@
           ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백']],
         target: [['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어의 모든 스프라이트'], ['name', '이름에 글자가 들어간 스프라이트 모두']],
         outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
-          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
+          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['visible', '보이기 (0이면 숨김)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
         outputMode: [['set', '그 값으로 정하기'], ['add', '원래 값에 더하기'], ['multiply', '원래 값에 곱하기']],
         signalWhen: [['rise', '0에서 바뀔 때'], ['fall', '0으로 돌아갈 때'], ['while', '0이 아닌 동안 매 프레임'], ['change', '값이 바뀔 때마다']],
         textMode: [['number', '숫자로'], ['reveal', '원래 글자의 앞에서부터 그 수만큼']],
@@ -993,7 +993,7 @@
       paramTypes: { outSignal: 'signal-out', sourceKey: 'key', textCursor: 'text', varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
       paramEmpty: { outSignal: '고르세요', outColorMin: '지금 색', varName: '고르세요', outVar: '고르세요', sourceSpriteId: '이 스프라이트', targetSpriteId: '고르세요', targetLayerId: '이 레이어' },
       paramShowIf: {
-        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle'], sourceProp: ['source', 'sprite_prop'],
+        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'],
         sourceRadius: ['sourceWhen', 'near'], sourceKey: ['source', 'key_held'],
         outSignal: ['outputProperty', 'signal'], signalWhen: ['outputProperty', 'signal'], textMode: ['outputProperty', 'text'],
         textSeparator: ['textMode', 'number'], textCursor: ['textMode', 'reveal'], onStop: ['outputMode', 'add', 'multiply'], returnTime: ['onStop', 'ease'],
@@ -5554,6 +5554,7 @@
       if (prop === 'toggle') { tgt.runtime.toggleState = v !== 0; return; }
       if (prop === 'counter') { tgt.runtime.counterValue = v; return; }
       if (prop === 'step') { tgt.runtime.step = v; return; }
+      if (prop === 'visible') { tgt.runtime.visible = v !== 0; return; }
       if (prop === 'stroke' || prop === 'textColor') {
         const rt = tgt.runtime, t = Math.max(0, Math.min(1, v));
         const lbl = (tgt.modules || []).find(x => x.type === 'text_label' && x.enabled !== false);
@@ -5835,6 +5836,80 @@
             : p.targetSpriteId ? [{ type: 'go_to', spriteId: p.targetSpriteId, transition: p.transition || 'smooth', duration: Math.max(0.05, num(p.duration, 0.6)) }, { type: 'emit', signal: 'scene_change' }] : [];
           return steps.length ? [A(Object.assign({}, when, { retrigger: 'restart' }), steps)] : [];
         },
+        // ---- widgets ----
+        carousel: (p, sprite, doc, mod) => {
+          const layer = p.slidesLayerId && doc.getLayer ? doc.getLayer(p.slidesLayerId) : null;
+          const slides = layer ? [...layer.sprites].reverse().filter(o => o !== sprite) : [];
+          const n = slides.length;
+          if (!n) return [];
+          const id = mod.id, idx = 'self.~car', prev = 'self.~carPrev', e = 'self.~carE', r = 'self.~carR', nd = 'self.~carMoving', dir = 'self.~carDir', since = 'self.~carSince';
+          const changed = '~carousel:' + id;
+          const loop = p.loop !== false && p.loop !== 'false';
+          const dur = Math.max(0, num(p.duration, 0.5)), every = num(p.interval, 3);
+          const tr = p.transition || 'fade';
+          const W = sprite.width * Math.abs(sprite.scaleX || 1), H = sprite.height * Math.abs(sprite.scaleY || 1);
+          const move = (d) => [
+            ...(loop ? [] : [{ type: 'if_var', varName: idx, compare: d > 0 ? '<' : '>', value: d > 0 ? n - 1 : 0 }]),
+            { type: 'animate_var', varName: prev, toVar: idx, duration: 0 },
+            { type: 'add_var', varName: idx, value: d, limit: true, min: 0, max: n - 1, wrap: loop },
+            { type: 'set_var', varName: dir, value: d },
+            { type: 'emit', signal: changed },
+            ...(p.changeSignal ? [{ type: 'emit', signal: p.changeSignal }] : [])];
+          // Order matters: the moves first, then what follows a change in the same frame.
+          const blocks = [
+            A({ condition: 'always' }, [{ type: 'set_var', varName: idx, value: Math.max(0, Math.min(n - 1, Math.round(num(p.startIndex, 1)) - 1)) },
+              { type: 'set_var', varName: prev, value: -1 }, { type: 'set_var', varName: e, value: 1 }, { type: 'set_var', varName: dir, value: 1 }, { type: 'emit', signal: changed + ':clock' }])];
+          if (every > 0) blocks.push(A({ condition: 'on_var', condVar: since, condCompare: '>=', condValue: every }, move(1)));
+          if (p.clickToAdvance !== false && p.clickToAdvance !== 'false') blocks.push(A({ condition: 'on_click' }, move(1)));
+          if (p.nextSignal) blocks.push(A({ condition: 'on_signal', condSignal: p.nextSignal }, move(1)));
+          if (p.prevSignal) blocks.push(A({ condition: 'on_signal', condSignal: p.prevSignal }, move(-1)));
+          // after every change: the transition (e 0 -> 1) and the time since the change
+          blocks.push(A({ condition: 'on_signal', condSignal: changed, retrigger: 'restart' }, [{ type: 'set_var', varName: e, value: 0 },
+              { type: 'animate_var', varName: e, to: 1, duration: dur, ease: 'easeInOutCubic', fromStart: true }]),
+            A({ condition: 'on_signal', condSignal: changed }, [{ type: 'emit', signal: changed + ':clock' }]),
+            A({ condition: 'on_signal', condSignal: changed + ':clock', retrigger: 'restart' }, [{ type: 'set_var', varName: since, value: 0 },
+              { type: 'animate_var', varName: since, to: 1e6, duration: 1e6, ease: 'linear', fromStart: true }]));
+          // shared: r = 1 - e, moving = e < 1
+          blocks.push(L({ source: 'variable', varName: e, steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: 1, outMax: 0, clamp: false }], outputProperty: 'var', outVar: r }));
+          blocks.push(L({ source: 'variable', varName: e, steps: [{ type: 'map', mode: 'range', inMin: 0.99999, inMax: 1, outMin: 1, outMax: 0, clamp: true }, math('round')], outputProperty: 'var', outVar: nd }));
+          slides.forEach((sl, i) => {
+            const c = 'self.~carC' + i, o = 'self.~carO' + i, oe = 'self.~carOE' + i;
+            const T = { target: 'sprite', targetSpriteId: sl.id };
+            blocks.push(L({ source: 'variable', varName: idx, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }], outputProperty: 'var', outVar: c }));
+            blocks.push(L({ source: 'variable', varName: prev, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }, { type: 'combine', op: 'multiply', with: 'variable', varName: nd }], outputProperty: 'var', outVar: o }));
+            blocks.push(L({ source: 'variable', varName: o, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: e }], outputProperty: 'var', outVar: oe }));
+            blocks.push(L(Object.assign({ source: 'variable', varName: c, steps: [{ type: 'combine', op: 'add', with: 'variable', varName: o }], outputProperty: 'visible' }, T)));
+            if (tr === 'fade') {
+              // opacity × (1 − c·(1−e) − o·e)
+              blocks.push(L(Object.assign({ source: 'variable', varName: c, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: r }, { type: 'combine', op: 'add', with: 'variable', varName: oe },
+                math('multiply', -1), math('add', 1)], outputProperty: 'opacity', outputMode: 'multiply', onStop: 'hold' }, T)));
+            } else if (tr === 'slide' || tr === 'slide_up') {
+              // offset = dir × size × (c·(1−e) − o·e)
+              blocks.push(L(Object.assign({ source: 'variable', varName: c, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: r }, { type: 'combine', op: 'subtract', with: 'variable', varName: oe },
+                { type: 'combine', op: 'multiply', with: 'variable', varName: dir }, math('multiply', tr === 'slide' ? W : H)], outputProperty: tr === 'slide' ? 'x' : 'y', outputMode: 'add', onStop: 'hold' }, T)));
+            }
+          });
+          return blocks;
+        },
+        tabs_switch: (p, sprite, doc, mod) => {
+          const bl = p.buttonsLayerId && doc.getLayer ? doc.getLayer(p.buttonsLayerId) : null, pl = p.panelsLayerId && doc.getLayer ? doc.getLayer(p.panelsLayerId) : null;
+          if (!bl || !pl) return [];
+          const btns = [...bl.sprites].reverse(), panels = [...pl.sprites].reverse();
+          const idx = 'self.~tab', e = 'self.~tabE', pick = '~tabs:' + mod.id + ':';
+          const blocks = [A({ condition: 'always' }, [{ type: 'set_var', varName: idx, value: Math.max(0, Math.round(num(p.startIndex, 1)) - 1) }, { type: 'set_var', varName: e, value: 1 }])];
+          btns.forEach((b, i) => {
+            blocks.push(L({ source: p.switchOn === 'hover' ? 'hovered' : 'clicked', sourceSpriteId: b.id, outputProperty: 'signal', signalWhen: 'rise', outSignal: pick + i }));
+            blocks.push(A({ condition: 'on_signal', condSignal: pick + i }, [{ type: 'if_var', varName: idx, compare: '!=', value: i }, { type: 'set_var', varName: idx, value: i },
+              ...(p.changeSignal ? [{ type: 'emit', signal: p.changeSignal }] : []), { type: 'set_var', varName: e, value: 0 },
+              { type: 'animate_var', varName: e, to: 1, duration: Math.max(0.001, num(p.duration, 0.25)), ease: 'linear', fromStart: true }]));
+            if (p.activeFill) blocks.push(L({ source: 'variable', varName: idx, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }], target: 'sprite', targetSpriteId: b.id, outputProperty: 'fill', outColorMin: '$base', outColorMax: p.activeFill }));
+          });
+          panels.forEach((pn, i) => {
+            blocks.push(L({ source: 'variable', varName: idx, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }], target: 'sprite', targetSpriteId: pn.id, outputProperty: 'visible' }));
+            blocks.push(L({ source: 'variable', varName: e, target: 'sprite', targetSpriteId: pn.id, outputProperty: 'opacity', outputMode: 'multiply', onStop: 'hold' }));
+          });
+          return blocks;
+        },
         sticky_scroll: (p, sprite) => {
           const steps = [math('add', num(p.topOffset, 0) - (sprite.y - sprite.height / 2)), math('max', 0)];
           if (num(p.maxDistance, 0) > 0) steps.push(math('min', num(p.maxDistance, 0)));
@@ -5877,7 +5952,8 @@
       const make = defs[mod.type];
       if (!make) return null;
       const p = mod.params || {};
-      const key = JSON.stringify(p) + '|' + [sprite.x, sprite.y, sprite.width, sprite.height, sprite.scaleX, sprite.scaleY, this.doc.width, this.doc.height].join(',');
+      const layers = Object.keys(p).filter(k => /LayerId$/.test(k) && p[k]).map(k => { const l = this.doc.getLayer ? this.doc.getLayer(p[k]) : null; return l ? l.sprites.map(x => x.id + ':' + x.width + 'x' + x.height).join(';') : ''; });
+      const key = JSON.stringify(p) + '|' + [sprite.x, sprite.y, sprite.width, sprite.height, sprite.scaleX, sprite.scaleY, this.doc.width, this.doc.height].join(',') + '|' + layers.join('|');
       this._presetCache = this._presetCache || new WeakMap();
       const hit = this._presetCache.get(mod);
       if (hit && hit.key === key && hit.sprite === sprite) return hit.mods;
@@ -6117,8 +6193,13 @@
         case 'variable': return Number(this.getVar(p.varName, sprite)) || 0;
         case 'doc_time': return this.bus.time;
         case 'active_time': return ctx.activeTime || 0;
-        case 'hovered': return rt.isHovered && !this.draggedSprite ? 1 : 0;
-        case 'pressed': return rt.isHovered && !this.draggedSprite && m.isDown && this.isPointInside(m.pressX, m.pressY, sprite) ? 1 : 0;
+        case 'hovered': case 'pressed': case 'clicked': {
+          const who = p.sourceSpriteId ? this.doc.findSpriteById(p.sourceSpriteId) : sprite;
+          if (!who || !who.runtime) return 0;
+          if (source === 'clicked') return this.clickedOn(who) ? 1 : 0;
+          const over = who.runtime.isHovered && !this.draggedSprite;
+          return source === 'hovered' ? (over ? 1 : 0) : (over && m.isDown && this.isPointInside(m.pressX, m.pressY, who) ? 1 : 0);
+        }
         case 'near_box': {
           const r = Math.max(0, parseFloat(p.sourceRadius) || 0);
           const hw = (sprite.width * (sprite.scaleX || 1)) / 2 + r, hh = (sprite.height * (sprite.scaleY || 1)) / 2 + r;
