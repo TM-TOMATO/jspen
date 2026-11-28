@@ -415,7 +415,7 @@ test('studio: value link panel, transform list, condition options stay in their 
     jspenApp.doc.selectedSpriteId = 'b'; jspenApp.doc.selectedModuleId = 'v'; jspenApp.refreshUI();
   });
   const fields = () => page.$$eval('[data-param-key]', els => els.filter(e => !e.closest('#modCondSection') && !e.closest('.jspen-action')).map(e => e.dataset.paramKey));
-  assert.deepEqual(await fields(), ['source', 'target', 'outputProperty', 'outputMode']);
+  assert.deepEqual(await fields(), ['source', 'sourceWhen', 'target', 'outputProperty', 'outputMode']);
   assert.match(await page.textContent('.jspen-action-sum'), /0~800 → 0~1/);
   await page.selectOption('#actAddStep', 'smooth');
   assert.match(await page.$$eval('.jspen-action-sum', e => e.map(x => x.textContent).join('|')), /천천히 따라감/);

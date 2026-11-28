@@ -572,7 +572,8 @@
       paramOptions: {
         inputSource: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
           ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['wheel_total', '휠 누적'],
-          ['time', '경과 시간 (초)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
+          ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
+          ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
           ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
         outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'], ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['fill', '채우기 색 (두 색 사이)'], ['text', '글자 (숫자로 표시)'], ['none', '출력 없음 (값만 전달)']],
         outputMode: [['absolute', '절댓값으로 설정'], ['offset', '원래 값에 더하기']],
@@ -961,27 +962,33 @@
       description: '입력 값(마우스, 스크롤, 시간, 변수, 다른 스프라이트…)을 가공 목록대로 바꿔 이 스프라이트나 다른 스프라이트들의 속성, 색, 글자, 변수로 보냅니다.',
       defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x',
         steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 800, outMin: 0, outMax: 1, clamp: true, ease: 'linear' }],
+        sourceWhen: 'always', sourceRadius: 120,
         target: 'self', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
-        outputProperty: 'opacity', outputMode: 'set', outVar: '', outColorMin: '#ffffff', outColorMax: '#38bdf8', textDecimals: 0, textPrefix: '', textSuffix: '' },
+        outputProperty: 'opacity', outputMode: 'set', onStop: 'hold', returnTime: 0.4, outVar: '', outColorMin: '#ffffff', outColorMax: '#38bdf8', textDecimals: 0, textPrefix: '', textSuffix: '' },
       paramOptions: {
         source: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
           ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['wheel_total', '휠 누적'],
-          ['time', '경과 시간 (초)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
+          ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
+          ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
           ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
         sourceProp: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
           ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백']],
         target: [['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어의 모든 스프라이트'], ['name', '이름에 글자가 들어간 스프라이트 모두']],
         outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
-          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
-        outputMode: [['set', '그 값으로 정하기'], ['add', '원래 값에 더하기'], ['multiply', '원래 값에 곱하기']]
+          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
+        outputMode: [['set', '그 값으로 정하기'], ['add', '원래 값에 더하기'], ['multiply', '원래 값에 곱하기']],
+        sourceWhen: [['always', '항상'], ['hover', '마우스가 올라와 있을 때만 (아니면 0)'], ['near', '마우스가 가까울 때만 (아니면 0)']],
+        onStop: [['hold', '그 자리에 멈춤'], ['reset', '바로 원래대로'], ['ease', '부드럽게 원래대로']]
       },
-      paramLabels: { source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', target: '보낼 대상', targetSpriteId: '대상 스프라이트',
+      paramLabels: { source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
+        onStop: '멈추면 (더하기·곱하기)', returnTime: '돌아가는 시간 (초)', target: '보낼 대상', targetSpriteId: '대상 스프라이트',
         targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자', stagger: '대상마다 입력에 더할 값 (시차)', outputProperty: '출력', outputMode: '쓰는 방식', outVar: '넣을 변수',
         outColorMin: '0일 때 색', outColorMax: '1일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자' },
       paramTypes: { varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
       paramEmpty: { varName: '고르세요', outVar: '고르세요', sourceSpriteId: '이 스프라이트', targetSpriteId: '고르세요', targetLayerId: '이 레이어' },
       paramShowIf: {
-        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop'], sourceProp: ['source', 'sprite_prop'],
+        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle'], sourceProp: ['source', 'sprite_prop'],
+        sourceRadius: ['sourceWhen', 'near'], onStop: ['outputMode', 'add', 'multiply'], returnTime: ['onStop', 'ease'],
         targetSpriteId: ['target', 'sprite'], targetLayerId: ['target', 'layer'], targetName: ['target', 'name'], stagger: ['target', 'layer', 'name'],
         outputMode: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale'],
         outVar: ['outputProperty', 'var'], outColorMin: ['outputProperty', 'fill'], outColorMax: ['outputProperty', 'fill'],
@@ -5381,7 +5388,7 @@
 
     // A list of transforms, in order. State (smoothing) is kept per module,
     // per target and per step.
-    runTransforms(steps, v, sprite, mod, key, dt, clock) {
+    runTransforms(steps, v, sprite, mod, key, dt, clock, ctx = {}) {
       if (!Array.isArray(steps)) return v;
       const rt = sprite.runtime;
       rt._tf = rt._tf || {};
@@ -5430,8 +5437,18 @@
           }
           case 'wave': {
             const shape = st.shape || 'sine';
-            const w = shape === 'noise' ? ModuleEngine.noise1(v * num(st.freq, 1) + num(st.phase) / 360) : ModuleEngine.waveShape(shape, v * num(st.freq, 1) + num(st.phase) / 360);
+            let w = shape === 'noise' ? ModuleEngine.noise1(v * num(st.freq, 1) + num(st.phase) / 360) : ModuleEngine.waveShape(shape, v * num(st.freq, 1) + num(st.phase) / 360);
+            // Dying away (e.g. a jelly wobble) and fading out over the input (time).
+            if (num(st.decay) > 0) w *= Math.exp(-num(st.decay) * Math.max(0, v));
+            if (num(st.fadeOut) > 0) w *= Math.max(0, 1 - Math.max(0, v) / num(st.fadeOut));
             v = num(st.center) + w * num(st.amp, 1);
+            break;
+          }
+          case 'combine': {
+            let o = this.readInput(st.with || 'variable', st, sprite, ctx, clock);
+            if (!isFinite(o)) o = 0;
+            v = { multiply: v * o, add: v + o, subtract: v - o, min: Math.min(v, o), max: Math.max(v, o), mix: v + (o - v) * Math.max(0, Math.min(1, num(st.amount, 0.5))) }[st.op || 'multiply'];
+            if (!isFinite(v)) v = 0;
             break;
           }
           case 'step': {
@@ -5457,6 +5474,21 @@
       return h(i) * (1 - u) + h(i + 1) * u;
     }
 
+    // One value link may write several props of a target in a frame: they are
+    // gathered into one effect (applyFx), flushed after the module ran.
+    addFx(tgt, mod, key, v) {
+      const pend = this._fxPending || (this._fxPending = new Map());
+      const k = tgt.id;
+      if (!pend.has(k)) pend.set(k, { tgt, mod, fx: {} });
+      pend.get(k).fx[key] = v;
+    }
+
+    flushFx() {
+      if (!this._fxPending || !this._fxPending.size) return;
+      for (const { tgt, mod, fx } of this._fxPending.values()) this.applyFx(tgt, mod, fx);
+      this._fxPending.clear();
+    }
+
     writeLinkOutput(tgt, owner, mod, p, v) {
       const prop = p.outputProperty || 'none';
       if (prop === 'none') return;
@@ -5472,8 +5504,22 @@
         ModuleEngine.setText(tgt, String(p.textPrefix || '') + v.toFixed(d) + String(p.textSuffix || ''));
         return;
       }
-      if (p.outputMode === 'add' || p.outputMode === 'offset') { this.offsetProp(tgt, mod, prop, v); return; }
-      if (p.outputMode === 'multiply') {
+      if (prop === 'tilt') {
+        const rt = tgt.runtime;
+        rt.tiltAngle = p.outputMode === 'add' ? (rt.tiltAngle || 0) + v : (p.outputMode === 'multiply' ? (rt.tiltAngle || 0) * v : v);
+        return;
+      }
+      const add = p.outputMode === 'add' || p.outputMode === 'offset', mul = p.outputMode === 'multiply';
+      if (add && ['x', 'y', 'rotation', 'opacity'].includes(prop)) { this.addFx(tgt, mod, prop, v); return; }
+      if (add && prop === 'filter_hueRotate') { this.addFx(tgt, mod, 'hue', v); return; }
+      if (mul && (prop === 'scale' || prop === 'scaleX' || prop === 'scaleY')) {
+        if (prop !== 'scaleY') this.addFx(tgt, mod, 'sx', v);
+        if (prop !== 'scaleX') this.addFx(tgt, mod, 'sy', v);
+        return;
+      }
+      if (mul && prop === 'opacity') { const base = tgt.opacity ?? 1; this.addFx(tgt, mod, 'opacity', base * v - base); return; }
+      if (add || p.outputMode === 'offset') { this.offsetProp(tgt, mod, prop, v); return; }
+      if (mul) {
         const rt = tgt.runtime;
         if (prop === 'scale') { rt.scaleX *= v; rt.scaleY *= v; }
         else if (prop.startsWith('filter_')) ModuleEngine.setProp(tgt, prop, (Number(ModuleEngine.getProp(tgt, prop)) || 0) * v);
@@ -5481,6 +5527,139 @@
         return;
       }
       ModuleEngine.setProp(tgt, prop, v);
+    }
+
+    // ---------------- Presets ----------------
+    // Narrow modules run as basic blocks: each preset expands its settings
+    // into value links / action blocks (the file keeps the preset). Off: the
+    // old implementations (kept while the presets are compared with them).
+    static get presetsOn() { return ModuleEngine._presetsOn !== false; }
+    static set presetsOn(v) { ModuleEngine._presetsOn = !!v; }
+
+    static presetDefs() {
+      const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+      // A value link with the preset's own "멈추면".
+      const L = (o) => Object.assign({ steps: [], target: 'self', outputMode: 'set', sourceWhen: 'always' }, o, { type: 'value_link' });
+      const wave = (o) => Object.assign({ type: 'wave', shape: 'sine', freq: 1, amp: 1, center: 0, phase: 0 }, o);
+      const math = (op, k) => ({ type: 'math', op, k });
+      return {
+        motion_wave: (p) => {
+          const amp = num(p.amplitude, 12), freq = num(p.frequency, 1.5), shape = p.shape || 'sine', ph = num(p.phase, 0);
+          const w = (prop, o = {}) => L({ source: 'doc_time', steps: [wave(Object.assign({ shape, freq, amp, phase: ph }, o))], outputProperty: prop, outputMode: 'add' });
+          if (p.axis === 'x') return [w('x')];
+          if (p.axis === 'rotation') return [w('rotation')];
+          if (p.axis === 'both') return [w('x', { phase: ph + 90 }), w('y')];
+          if (p.axis === 'figure8') return [w('x'), w('y', { freq: freq * 2, phase: ph * 2, amp: amp * 0.5 })];
+          return [w('y')];
+        },
+        pulse_scale: (p) => {
+          const lo = num(p.minScale, 0.9), hi = num(p.maxScale, 1.1);
+          return [L({ source: 'doc_time', steps: [wave({ shape: p.shape || 'sine', freq: num(p.speed, 2), amp: (hi - lo) / 2, center: (hi + lo) / 2, phase: num(p.phase, 0) })],
+            outputProperty: p.axis === 'x' ? 'scaleX' : p.axis === 'y' ? 'scaleY' : 'scale', outputMode: 'multiply' })];
+        },
+        blink_fade: (p) => {
+          const c = v => Math.max(0, Math.min(1, v));
+          const lo = c(num(p.minOpacity, 0.2)), hi = c(num(p.maxOpacity, 1));
+          return [L({ source: 'doc_time', steps: [wave({ shape: p.shape || 'sine', freq: num(p.speed, 1), amp: (hi - lo) / 2, center: (hi + lo) / 2 })], outputProperty: 'opacity', outputMode: 'multiply' })];
+        },
+        rainbow_shift: (p) => [L({ source: 'active_time', steps: [math('multiply', num(p.speed, 60)), { type: 'wrap', min: 0, max: 360 }], outputProperty: 'filter_hueRotate', outputMode: 'add' })],
+        shake_vibrate: (p) => {
+          const I = num(p.intensity, 8), rate = Math.max(1, num(p.rate, 60)), fade = num(p.fadeTime, 0);
+          const j = (prop, ph) => L({ source: 'time', steps: [wave({ shape: 'noise', freq: rate, amp: I / 2, phase: ph, fadeOut: fade })], outputProperty: prop, outputMode: 'add' });
+          if (p.axis === 'x') return [j('x', 0)];
+          if (p.axis === 'y') return [j('y', 0)];
+          if (p.axis === 'rotation') return [j('rotation', 0)];
+          return [j('x', 0), j('y', 9000)];
+        },
+        random_wander: (p) => {
+          const spd = num(p.speed, 0.4), r = num(p.radius, 30), seed = num(p.seed, 1) * 3600;
+          const n = (prop, amp, ph) => L({ source: 'doc_time', steps: [wave({ shape: 'noise', freq: spd * 1.2, amp, phase: seed + ph })], outputProperty: prop, outputMode: 'add' });
+          const out = [n('x', r, 0), n('y', r, 7777)];
+          if (num(p.rotate, 0)) out.push(n('rotation', num(p.rotate, 0), 0));
+          return out;
+        },
+        squash_stretch: (p) => {
+          const every = num(p.repeatEvery, 0), amt = num(p.amount, 0.25);
+          const pre = every > 0 ? [{ type: 'wrap', min: 0, max: every }] : [];
+          const w = (prop, a) => L({ source: 'time', steps: [...pre, wave({ freq: num(p.frequency, 3), amp: a, center: 1, decay: num(p.damping, 3) })], outputProperty: prop, outputMode: 'multiply' });
+          return [w('scaleX', amt), w('scaleY', -amt)];
+        },
+        orbit_spin: (p) => {
+          const spd = num(p.speedDegPerSec, 45), start = num(p.startAngle, 0), radius = num(p.radius, 0);
+          const ang = [math('multiply', spd), math('add', start)];
+          const out = [];
+          if (p.selfRotate !== false && p.selfRotate !== 'false') out.push(L({ source: 'active_time', steps: [...ang, { type: 'wrap', min: -360, max: 360 }], outputProperty: 'rotation', outputMode: 'add' }));
+          if (radius > 0) {
+            out.push(L({ source: 'active_time', steps: [...ang, math('cos', radius)], outputProperty: 'x', outputMode: 'add' }));
+            out.push(L({ source: 'active_time', steps: [...ang, math('sin', radius)], outputProperty: 'y', outputMode: 'add' }));
+          }
+          return out;
+        },
+        marquee_loop: (p, sprite, doc) => {
+          const dir = p.direction || 'left', horiz = dir === 'left' || dir === 'right';
+          const size = horiz ? sprite.width * Math.abs(sprite.scaleX || 1) : sprite.height * Math.abs(sprite.scaleY || 1);
+          const edge = horiz ? doc.width : doc.height, span = edge + size + Math.max(0, num(p.gap, 0));
+          const pos = horiz ? sprite.x : sprite.y, half = size / 2, sign = dir === 'left' || dir === 'up' ? -1 : 1;
+          const top = sign < 0 ? pos + half : edge + half - pos;
+          return [L({ source: 'active_time', steps: [math('multiply', num(p.speed, 80)), { type: 'wrap', min: top - span, max: top }, math('multiply', sign)],
+            outputProperty: horiz ? 'x' : 'y', outputMode: 'add' })];
+        },
+        mouse_tilt_3d: (p, sprite, doc, mod) => {
+          const maxTilt = num(p.maxTilt, 20) || 20, strength = 800 / Math.max(100, num(p.perspective, 800) || 800), squash = maxTilt / 300 * strength;
+          const vx = 'self.~tiltx:' + mod.id, vy = 'self.~tilty:' + mod.id;
+          const follow = (src, v) => L({ source: src, sourceWhen: 'hover', steps: [{ type: 'clamp', min: -1, max: 1 }, { type: 'smooth', mode: 'lerp', speed: 10 }], outputProperty: 'var', outVar: v });
+          const sq = (v, prop) => L({ source: 'variable', varName: v, steps: [math('abs'), math('multiply', -squash), math('add', 1)], outputProperty: prop, outputMode: 'multiply', onStop: 'reset' });
+          return [follow('mouse_rel_x', vx), follow('mouse_rel_y', vy),
+            L({ source: 'variable', varName: vx, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: vy }, math('multiply', maxTilt * 0.25 * strength)], outputProperty: 'tilt' }),
+            sq(vx, 'scaleX'), sq(vy, 'scaleY')];
+        },
+        look_at: (p, sprite, doc) => {
+          const t = p.targetLayerId && doc.getLayer ? doc.getLayer(p.targetLayerId)?.primarySprite : null;
+          return [L({ source: t ? 'target_angle' : 'mouse_angle', sourceSpriteId: t ? t.id : '', steps: [math('add', num(p.rotationOffset, 0))], outputProperty: 'rotation' })];
+        },
+        magnetic: (p) => {
+          const str = Math.max(0, Math.min(1, num(p.strength, 0))), k = Math.max(0.01, Math.min(1, num(p.smoothing, 0.18)));
+          const speed = -Math.log(1 - Math.min(0.99, k)) * 60;
+          const m = (src, prop) => L({ source: src, sourceWhen: 'near', sourceRadius: Math.max(1, num(p.radius, 120)),
+            steps: [math('multiply', str), { type: 'smooth', mode: 'lerp', speed }], outputProperty: prop, outputMode: 'add', onStop: 'ease', returnTime: 0.3 });
+          return [m('mouse_dx', 'x'), m('mouse_dy', 'y')];
+        }
+      };
+    }
+
+    // The basic blocks a preset module runs as (cached while its settings and
+    // the sprite's size and place stay the same).
+    expandPreset(mod, sprite) {
+      const defs = ModuleEngine._presetDefs || (ModuleEngine._presetDefs = ModuleEngine.presetDefs());
+      const make = defs[mod.type];
+      if (!make) return null;
+      const p = mod.params || {};
+      const key = JSON.stringify(p) + '|' + [sprite.x, sprite.y, sprite.width, sprite.height, sprite.scaleX, sprite.scaleY, this.doc.width, this.doc.height].join(',');
+      this._presetCache = this._presetCache || new WeakMap();
+      const hit = this._presetCache.get(mod);
+      if (hit && hit.key === key && hit.sprite === sprite) return hit.mods;
+      const keep = {};
+      for (const k of Object.keys(p)) if (k === 'condition' || /^cond/.test(k)) keep[k] = p[k];
+      const onStop = p.onStop || ModuleEngine.stopDefault(mod.type), returnTime = p.returnTime;
+      const mods = make(p, sprite, this.doc, mod).map((b, i) => {
+        const { type, ...params } = b;
+        if (params.onStop === undefined) params.onStop = onStop;
+        if (params.returnTime === undefined && returnTime !== undefined) params.returnTime = returnTime;
+        return { id: mod.id + '~' + i, type, name: mod.name, enabled: true, _presetOf: mod.id, _presetType: mod.type, params: Object.assign({}, params, keep) };
+      });
+      this._presetCache.set(mod, { key, sprite, mods });
+      return mods;
+    }
+
+    expandStack(stack, sprite) {
+      if (!ModuleEngine.presetsOn) return stack;
+      let out = null;
+      stack.forEach((mod, i) => {
+        const ex = mod.enabled !== false && this.expandPreset(mod, sprite);
+        if (ex) { if (!out) out = stack.slice(0, i); out.push(...ex); }
+        else if (out) out.push(mod);
+      });
+      return out || stack;
     }
 
     // Variables. A name starting with "self." belongs to the sprite (each
@@ -5690,6 +5869,15 @@
         case 'scroll': return this.bus.scroll?.scrollY || 0;
         case 'scroll_progress': return this.scrollProgress();
         case 'variable': return Number(this.getVar(p.varName, sprite)) || 0;
+        case 'doc_time': return this.bus.time;
+        case 'active_time': return ctx.activeTime || 0;
+        case 'mouse_dx': return m.x - sprite.x;
+        case 'mouse_dy': return m.y - sprite.y;
+        case 'target_angle': {
+          const t = p.sourceSpriteId ? this.doc.findSpriteById(p.sourceSpriteId) : null;
+          const tx = t && t.runtime ? t.runtime.x : m.x, ty = t && t.runtime ? t.runtime.y : m.y;
+          return Math.atan2(ty - rt.y, tx - rt.x) * 180 / Math.PI;
+        }
         case 'mouse_rel_x': return (m.x - rt.x) / Math.max(1, Math.abs(sprite.width * (rt.scaleX || 1)) / 2);
         case 'mouse_rel_y': return (m.y - rt.y) / Math.max(1, Math.abs(sprite.height * (rt.scaleY || 1)) / 2);
         case 'mouse_angle': return Math.atan2(m.y - rt.y, m.x - rt.x) * 180 / Math.PI;
@@ -6133,7 +6321,7 @@
       const p = mod.params || {};
       const m = p.conditionMode || 'auto';
       if (m !== 'auto') return m;
-      return ModuleEngine.instantCondition(p.condition) && ModuleEngine.continuousModule(mod.type) ? 'latch' : 'while';
+      return ModuleEngine.instantCondition(p.condition) && ModuleEngine.continuousModule(mod._presetType || mod.type) ? 'latch' : 'while';
     }
 
     evaluateCondition(mod, sprite, bus) {
@@ -6414,13 +6602,16 @@
 
           // Layer modules (added with the layer's +fx) apply to every sprite of
           // the layer, before the sprite's own modules.
-          const stack = (layer.modules && layer.modules.length) ? [...layer.modules, ...(sprite.modules || [])] : (sprite.modules || []);
+          const stack = this.expandStack((layer.modules && layer.modules.length) ? [...layer.modules, ...(sprite.modules || [])] : (sprite.modules || []), sprite);
           for (const mod of stack) {
             if (!mod.enabled) continue;
-            if (this.disabledModuleIds && this.disabledModuleIds.has(mod.id)) continue;
+            if (this.disabledModuleIds && this.disabledModuleIds.has(mod._presetOf || mod.id)) continue;
             // Action blocks keep running after their trigger (a move takes time).
             if (mod.type === 'action_rules') { this.runActions(sprite, mod, mod.params || {}, ctx.gateOpen && this.actionFired(mod, sprite), dt); continue; }
-            if (!ctx.gateOpen || !this.evaluateCondition(mod, sprite, this.bus)) {
+            const open = ctx.gateOpen && this.evaluateCondition(mod, sprite, this.bus);
+            // A preset's blocks report as the preset (module status panel).
+            if (mod._presetOf && sprite.runtime._cond && sprite.runtime._cond[mod.id]) sprite.runtime._cond[mod._presetOf] = sprite.runtime._cond[mod.id];
+            if (!open) {
               if (sprite.runtime._fx && sprite.runtime._fx[mod.id]) this.stopFx(sprite, mod, mod.params || {}, dt);
               continue;
             }
@@ -7562,23 +7753,30 @@
               }
 
               case 'value_transform': {
-                ctx.value = this.runTransforms(p.steps, ctx.value, sprite, mod, sprite.id, dt, clock);
+                { const art = sprite.runtime; art._act = art._act || {}; ctx.activeTime = art._act[mod.id] = (art._act[mod.id] || 0) + dt; }
+                ctx.value = this.runTransforms(p.steps, ctx.value, sprite, mod, sprite.id, dt, clock, ctx);
                 break;
               }
 
               case 'value_link': {
                 const targets = this.linkTargets(sprite, layer, p);
+                const art = sprite.runtime;
+                art._act = art._act || {};
+                ctx.activeTime = art._act[mod.id] = (art._act[mod.id] || 0) + dt;
                 const stagger = parseFloat(p.stagger) || 0;
                 let last = ctx.value;
                 targets.forEach((tgt, i) => {
                   ctx.targetIndex = i;
                   let v = this.readInput(p.source || 'mouse_x', p, sprite, ctx, clock);
                   if (!isFinite(v)) v = 0;
-                  v = this.runTransforms(p.steps, v + i * stagger, sprite, mod, tgt.id, dt, clock);
+                  if (p.sourceWhen === 'hover' && !sprite.runtime.isHovered) v = 0;
+                  else if (p.sourceWhen === 'near' && Math.hypot(this.bus.mouse.x - sprite.x, this.bus.mouse.y - sprite.y) >= Math.max(1, parseFloat(p.sourceRadius) || 120)) v = 0;
+                  v = this.runTransforms(p.steps, v + i * stagger, sprite, mod, tgt.id, dt, clock, ctx);
                   this.writeLinkOutput(tgt, sprite, mod, p, v);
                   last = v;
                 });
                 delete ctx.targetIndex;
+                this.flushFx();
                 ctx.value = last;
                 break;
               }
@@ -9937,7 +10135,7 @@ ${sprite.type === 'text' ? `
           typeSpecificHtml = this.renderActionSteps(mod, sprite, linkCtx);
         } else if (mod.type === 'value_link' || mod.type === 'value_transform') {
           // Input fields, then the transform list, then the output fields.
-          const inputKeys = ['source', 'varName', 'sourceSpriteId', 'sourceProp'];
+          const inputKeys = ['source', 'varName', 'sourceSpriteId', 'sourceProp', 'sourceWhen', 'sourceRadius'];
           const field = key => this.renderParamField(InspectorPanelUI.fieldOf(def, key, mod), key, params[key] !== undefined ? params[key] : (def.defaultParams || {})[key], linkCtx);
           const rest = keys.filter(k => k !== 'steps' && !inputKeys.includes(k));
           typeSpecificHtml = keys.filter(k => inputKeys.includes(k)).map(field).join('') +
@@ -10532,7 +10730,12 @@ ${sprite.type === 'text' ? `
             stiffness: { label: '스프링 강도', range: [1, 600, 1], showIf: ['mode', 'spring'] }, damping: { label: '흔들림 줄이기', range: [0, 60, 0.5], showIf: ['mode', 'spring'] } } },
         wave: { group: '움직임', label: '반복 파형', defaults: { shape: 'sine', freq: 1, amp: 1, center: 0, phase: 0 },
           fields: { shape: { label: '모양', options: [['sine', '물결 (사인)'], ['triangle', '삼각'], ['square', '사각 (깜빡임)'], ['bounce', '통통'], ['heartbeat', '심장 박동'], ['noise', '무작위로 흔들림']] },
-            freq: { label: '입력 1당 반복 수 (입력이 시간이면 초당)' }, amp: { label: '크기 (±)' }, center: { label: '가운데 값' }, phase: { label: '시작 위치', unit: '도', range: [0, 360, 1] } } },
+            freq: { label: '입력 1당 반복 수 (입력이 시간이면 초당)' }, amp: { label: '크기 (±)' }, center: { label: '가운데 값' }, phase: { label: '시작 위치', unit: '도', range: [0, 360, 1] },
+            decay: { label: '점점 줄어들기 (0 = 안 줄어듦)', range: [0, 20, 0.1] }, fadeOut: { label: '이 입력값에서 사라짐 (0 = 계속)' } } },
+        combine: { group: '바꾸기', label: '다른 값과 합치기', defaults: { op: 'multiply', with: 'variable', varName: '', amount: 0.5 },
+          fields: { op: { label: '합치는 법', options: [['multiply', '곱하기'], ['add', '더하기'], ['subtract', '빼기'], ['min', '작은 쪽'], ['max', '큰 쪽'], ['mix', '섞기']] },
+            with: { label: '합칠 값', options: [['variable', '변수'], ['time', '경과 시간'], ['doc_time', '문서 시간'], ['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_distance', '마우스와의 거리'], ['scroll_progress', '스크롤 진행률'], ['audio_level', '소리 크기']] },
+            varName: { label: '변수', type: 'var', empty: '고르세요', showIf: ['with', 'variable'] }, amount: { label: '섞는 비율 (0~1)', range: [0, 1, 0.01], showIf: ['op', 'mix'] } } },
         step: { group: '모양', label: '계단 (단위로 끊기)', defaults: { size: 1 }, fields: { size: { label: '단위' } } },
         wrap: { group: '모양', label: '돌기 (끝을 넘으면 처음으로)', defaults: { min: 0, max: 1 }, fields: { min: { label: '처음' }, max: { label: '끝' } } }
       };
@@ -10551,6 +10754,7 @@ ${sprite.type === 'text' ? `
         case 'clamp': return `${n(st.min)} ~ ${n(st.max)} 안으로`;
         case 'smooth': return st.mode === 'spring' ? `스프링으로 따라감 (강도 ${n(st.stiffness)})` : `천천히 따라감 (빠르기 ${n(st.speed)})`;
         case 'wave': return `${({ sine: '물결', triangle: '삼각', square: '사각', bounce: '통통', heartbeat: '심장 박동', noise: '무작위' })[st.shape || 'sine'] || st.shape} 파형 · 크기 ±${n(st.amp)} · 가운데 ${n(st.center)}`;
+        case 'combine': return `${({ multiply: '×', add: '+', subtract: '−', min: '작은 쪽:', max: '큰 쪽:', mix: '섞기:' })[st.op || 'multiply'] || st.op} ${st.with === 'variable' || !st.with ? `'${st.varName || '변수'}'` : st.with}`;
         case 'step': return `${n(st.size)} 단위로`;
         case 'wrap': return `${n(st.min)}~${n(st.max)} 사이에서 돌기`;
         default: return st.type || '';
