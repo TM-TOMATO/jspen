@@ -1,15 +1,22 @@
 // Presets: the narrow modules now run as basic blocks (value links, action
 // blocks). Each one is run both ways - the old implementation
-// (ModuleEngine.presetsOn = false) and the preset - and the sprite must look
-// the same on screen at every sampled frame.
+// (ModuleEngine.presetsOn = false, code in tests/legacy-modules.js) and the
+// preset - and the sprite must look the same on screen at every sampled frame.
 'use strict';
 
+const path = require('node:path');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer, openStudio } = require('./helpers');
 
 let server, s;
-before(async () => { server = await startServer(); s = await openStudio(server.url); });
+before(async () => {
+  server = await startServer();
+  s = await openStudio(server.url);
+  // The old implementations are not in the studio any more: load them for the comparison.
+  await s.page.addScriptTag({ path: path.join(__dirname, 'legacy-modules.js') });
+  await s.page.evaluate(() => window.installLegacyModules(jspenApp.moduleEngine.constructor));
+});
 after(async () => {
   if (s) await s.browser.close();
   if (server) await server.stop();
