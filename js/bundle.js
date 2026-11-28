@@ -444,7 +444,7 @@
     },
     viewport_visibility: {
       category: 'sensor', name: '화면 가시성 감지', icon: 'VIEW',
-      description: '스프라이트가 화면(스크롤 영역) 안에 보이면 트리거를 발동하고 신호를 보냅니다.',
+      description: '이 스프라이트 자신이 화면(스크롤 영역) 안에 보이면 발동하고 신호를 보냅니다. 화면의 정해진 위치를 기준으로 하려면 "화면 트리거"를 쓰세요.',
       defaultParams: { condition: 'always', triggerOnce: false, signalName: 'visible' },
       paramLabels: { triggerOnce: '한 번만 발동', signalName: '진입 신호 이름' }
     },
@@ -480,7 +480,7 @@
     },
     math_calculate: {
       category: 'logic', name: '수학 계산 (Math)', icon: 'CALC',
-      description: '사칙연산, 삼각함수, 비교, 클램프 연산을 수행하여 변형 속성 또는 포토샵 필터(블러, 밝기, 대비, 알파 등)를 실시간 조작합니다.',
+      description: '계산 결과를 이 스프라이트의 속성(위치·회전·크기·필터 등)에 바로 적용합니다. 값을 다음 모듈로 넘기기만 하려면 "계산 및 설정 노드"를 쓰세요.',
       defaultParams: {
         condition: 'always',
         operation: 'add', // add, subtract, multiply, divide, sin, cos, min, max, clamp, lerp
@@ -498,7 +498,7 @@
     },
     screen_trigger: {
       category: 'sensor', name: '화면 트리거 (뷰포트)', icon: 'TRIG',
-      description: '화면 스크롤이 이 위치에 도달하거나 마우스가 진입했을 때 지정된 신호를 방출하거나 모듈/필터 애니메이션을 발동합니다.',
+      description: '스크롤이 화면의 정해진 위치에 닿거나 마우스가 들어오면 신호를 보내거나 모듈을 발동합니다. 스프라이트가 보이는지를 기준으로 하려면 "화면 가시성 감지"를 쓰세요.',
       defaultParams: {
         condition: 'always',
         triggerEvent: 'viewport_enter', // viewport_enter, viewport_exit, mouse_enter, mouse_move, scroll_reach, click
@@ -566,13 +566,34 @@
     value_remapper: {
       category: 'logic', name: '값 매핑기', icon: 'MAP',
       description: '입력 수치를 원하는 출력 범위로 비례 환산하여 속성이나 필터에 연결합니다.',
-      defaultParams: { condition: 'always', inputSource: 'mouse_x', varName: '', inMin: 0, inMax: 800, outMin: 0, outMax: 360, outputProperty: 'rotation', outputMode: 'absolute', clamp: true },
+      defaultParams: { condition: 'always', inputSource: 'mouse_x', varName: '', mapMode: 'range', inMin: 0, inMax: 800, matchValue: 0, nearWidth: 1,
+        outMin: 0, outMax: 360, outputProperty: 'rotation', outputMode: 'absolute', clamp: true,
+        outColorMin: '#ffffff', outColorMax: '#38bdf8', textDecimals: 0, textPrefix: '', textSuffix: '' },
       paramOptions: {
-        inputSource: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_distance', '마우스와의 거리'], ['mouse_speed', '마우스 속도'], ['time', '경과 시간 (초)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['variable', '전역 변수'], ['audio_level', '소리 크기 (0~1)'], ['stack', '이전 모듈 값']],
-        outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'], ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['none', '출력 없음 (값만 전달)']],
-        outputMode: [['absolute', '절댓값으로 설정'], ['offset', '원래 값에 더하기']]
+        inputSource: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
+          ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['clicked', '클릭한 순간 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
+          ['key_held', '키를 누르고 있음 (1/0)'], ['in_view', '화면에 조금이라도 보임 (1/0)'], ['wheel_delta', '이번 프레임의 휠 움직임'], ['constant', '고정값'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
+          ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
+          ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
+          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
+        outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'], ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['fill', '채우기 색 (두 색 사이)'], ['text', '글자 (숫자로 표시)'], ['none', '출력 없음 (값만 전달)']],
+        outputMode: [['absolute', '절댓값으로 설정'], ['offset', '원래 값에 더하기']],
+        mapMode: [['range', '범위를 비례로 바꾸기'], ['match', '같을 때만 (같으면 최대, 아니면 최소)'], ['near', '가까울수록 (기준에서 멀어지면 최소로)']]
       },
-      paramLabels: { inputSource: '입력 소스', varName: '변수 이름 (전역 변수 입력 시)', inMin: '입력 최소', inMax: '입력 최대', outMin: '출력 최소', outMax: '출력 최대', outputProperty: '출력 속성', outputMode: '출력 방식', clamp: '범위 제한' }
+      paramLabels: { inputSource: '입력 소스', varName: '변수 이름 (전역 변수 입력 시)', mapMode: '바꾸는 방법', inMin: '입력 최소', inMax: '입력 최대',
+        matchValue: '기준값', nearWidth: '이만큼 멀어지면 최소', outMin: '출력 최소', outMax: '출력 최대', outputProperty: '출력 속성', outputMode: '출력 방식', clamp: '범위 제한',
+        outColorMin: '최소일 때 색', outColorMax: '최대일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자' },
+      paramTypes: { outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text' },
+      paramShowIf: {
+        varName: ['inputSource', 'variable'],
+        inMin: ['mapMode', 'range'], inMax: ['mapMode', 'range'], clamp: ['mapMode', 'range'],
+        matchValue: ['mapMode', 'match', 'near'], nearWidth: ['mapMode', 'near'],
+        outMin: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale', 'text', 'none'],
+        outMax: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale', 'text', 'none'],
+        outputMode: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale'],
+        outColorMin: ['outputProperty', 'fill'], outColorMax: ['outputProperty', 'fill'],
+        textDecimals: ['outputProperty', 'text'], textPrefix: ['outputProperty', 'text'], textSuffix: ['outputProperty', 'text']
+      }
     },
     signal_relay: {
       category: 'logic', name: '신호 전달기 (Signal Relay)', icon: 'RLY',
@@ -616,7 +637,7 @@
     },
     node_math: {
       category: 'logic', name: '계산 및 설정 노드', icon: 'CALC',
-      description: '이전 모듈이 전달한 수치에 연산(값 = 연산(입력, 계수) + 오프셋)을 적용해 다음 모듈로 넘깁니다.',
+      description: '이전 모듈이 넘긴 숫자를 계산(값 = 연산(입력, 계수) + 오프셋)해 다음 모듈로 넘깁니다. 속성에 바로 적용하려면 "수학 계산"을 쓰세요.',
       defaultParams: { condition: 'always', op: 'multiply', factor: 1.5, offset: 0 },
       paramOptions: { op: [['add', '더하기'], ['subtract', '빼기'], ['multiply', '곱하기'], ['divide', '나누기'], ['power', '거듭제곱'], ['min', '최솟값'], ['max', '최댓값'], ['clamp', '0~계수 범위 제한'], ['modulo', '나머지']] },
       paramLabels: { op: '연산', factor: '계수', offset: '오프셋' }
@@ -652,30 +673,36 @@
     motion_wave: {
       category: 'motion', name: '부유 진동 (Wave)', icon: 'WAVE',
       description: '공중에 떠 있는 것처럼 위아래/좌우로 은은하게 부유 진동합니다.',
-      defaultParams: { condition: 'always', amplitude: 12, frequency: 1.5, axis: 'y' }
+      defaultParams: { condition: 'always', amplitude: 12, frequency: 1.5, axis: 'y', shape: 'sine', phase: 0, onStop: 'hold', returnTime: 0.4 },
+      paramOptions: { axis: [['y', '위아래 (Y)'], ['x', '좌우 (X)'], ['both', '원을 그리며 (XY)'], ['figure8', '8자로'], ['rotation', '좌우로 기울기 (회전)']],
+        shape: [['sine', '부드럽게 (사인)'], ['triangle', '일정한 속도 (삼각)'], ['bounce', '통통 튀듯이'], ['square', '딱딱 끊어서']] },
+      paramLabels: { amplitude: '진폭 (px, 회전이면 도)', frequency: '빠르기 (초당 횟수)', axis: '방향', shape: '움직임 모양', phase: '시작 위치 (도)' },
+      paramRanges: { amplitude: [0, 500, 0.5], frequency: [0, 20, 0.05], phase: [0, 360, 1] }
     },
     pulse_scale: {
       category: 'motion', name: '펄스 박동 효과', icon: 'PULS',
       description: '심장 박동처럼 크기가 주기적으로 커졌다 작아지는 효과입니다.',
-      defaultParams: { condition: 'always', minScale: 0.92, maxScale: 1.08, speed: 2.0 },
-      paramLabels: { minScale: '최소 크기', maxScale: '최대 크기', speed: '속도' },
-      paramRanges: { minScale: [0.1, 3, 0.01], maxScale: [0.1, 3, 0.01], speed: [0, 20, 0.1] }
+      defaultParams: { condition: 'always', minScale: 0.92, maxScale: 1.08, speed: 2.0, shape: 'sine', axis: 'both', phase: 0, onStop: 'reset', returnTime: 0.3 },
+      paramOptions: { shape: [['sine', '부드럽게 (사인)'], ['heartbeat', '심장 박동 (두 번 쿵쿵)'], ['triangle', '일정한 속도 (삼각)'], ['square', '딱딱 끊어서']],
+        axis: [['both', '가로·세로 함께'], ['x', '가로만'], ['y', '세로만']] },
+      paramLabels: { minScale: '최소 크기', maxScale: '최대 크기', speed: '빠르기 (초당 횟수)', shape: '박동 모양', axis: '커지는 방향', phase: '시작 위치 (도)' },
+      paramRanges: { minScale: [0.1, 3, 0.01], maxScale: [0.1, 3, 0.01], speed: [0, 20, 0.1], phase: [0, 360, 1] }
     },
     shake_vibrate: {
       category: 'motion', name: '흔들림 및 진동', icon: 'SHK',
       description: '타격감이나 지진처럼 무작위로 화면을 진동시킵니다.',
-      defaultParams: { condition: 'always', intensity: 8, decay: 0.9 },
-      paramLabels: { intensity: '세기 (px)' },
-      paramRanges: { intensity: [0, 100, 0.5] },
+      defaultParams: { condition: 'always', intensity: 8, decay: 0.9, axis: 'both', rate: 60, fadeTime: 0, onStop: 'reset', returnTime: 0.2 },
+      paramOptions: { axis: [['both', '사방으로'], ['x', '좌우로'], ['y', '위아래로'], ['rotation', '회전으로 (도)']] },
+      paramLabels: { intensity: '세기 (px, 회전이면 도)', axis: '방향', rate: '초당 흔들림 횟수', fadeTime: '점점 잦아드는 시간 (초, 0=계속)' },
+      paramRanges: { intensity: [0, 100, 0.5], rate: [1, 120, 1], fadeTime: [0, 30, 0.1] },
       paramHidden: ['decay']
     },
     orbit_spin: {
       category: 'motion', name: '공전 및 자전', icon: 'SPIN',
-      description: '자체 중심축으로 자전하거나 타겟 주위를 공전합니다.',
-      defaultParams: { condition: 'always', speedDegPerSec: 45, radius: 0 },
-      paramLabels: { speedDegPerSec: '회전 속도 (도/초)' },
-      paramRanges: { speedDegPerSec: [-1440, 1440, 1] },
-      paramHidden: ['radius']
+      description: '자체 중심축으로 자전하거나, 반지름을 주면 원래 자리 주위를 원을 그리며 공전합니다.',
+      defaultParams: { condition: 'always', speedDegPerSec: 45, radius: 0, selfRotate: true, startAngle: 0, onStop: 'hold', returnTime: 0.5 },
+      paramLabels: { speedDegPerSec: '회전 속도 (도/초, 음수=반대)', radius: '공전 반지름 (px, 0=제자리 자전)', selfRotate: '스스로도 돌기 (자전)', startAngle: '시작 각도 (도)' },
+      paramRanges: { speedDegPerSec: [-1440, 1440, 1], radius: [0, 2000, 1], startAngle: [0, 360, 1] }
     },
     wall_bounce: {
       category: 'motion', name: '벽면 튕기기 반사', icon: 'BOUN',
@@ -688,10 +715,93 @@
     rainbow_shift: {
       category: 'motion', name: '무지개 색상 순환', icon: 'RAIN',
       description: '시간 경과에 따라 색조(Hue)가 무지개색으로 부드럽게 순환합니다.',
-      defaultParams: { condition: 'always', speed: 60, cycleDuration: 3.0 },
+      defaultParams: { condition: 'always', speed: 60, cycleDuration: 3.0, onStop: 'hold', returnTime: 0.5 },
       paramLabels: { speed: '색 변화 속도 (도/초)' },
       paramRanges: { speed: [0, 720, 1] },
       paramHidden: ['cycleDuration']
+    },
+
+    marquee_loop: {
+      category: 'motion', name: '흐르는 이동 (무한 흐름)', icon: 'FLOW',
+      description: '한 방향으로 계속 흘러가다 캔버스 끝을 넘으면 반대편에서 다시 들어옵니다. 뉴스 띠, 로고 띠, 흘러가는 구름에 씁니다.',
+      defaultParams: { condition: 'always', direction: 'left', speed: 80, gap: 0, onStop: 'hold', returnTime: 0.5 },
+      paramOptions: { direction: [['left', '왼쪽으로'], ['right', '오른쪽으로'], ['up', '위로'], ['down', '아래로']] },
+      paramLabels: { direction: '방향', speed: '속도 (px/초)', gap: '다시 들어오기 전 여백 (px)' },
+      paramRanges: { speed: [0, 2000, 1], gap: [0, 2000, 1] }
+    },
+    sticky_scroll: {
+      category: 'motion', name: '스크롤 고정 (Sticky)', icon: 'STKY',
+      description: '페이지를 스크롤해도 화면의 같은 자리에 붙어 있습니다. 시작 지점부터 최대 거리만큼만 따라옵니다 (상단 메뉴, 따라오는 버튼).',
+      defaultParams: { condition: 'always', topOffset: 0, maxDistance: 0 },
+      paramLabels: { topOffset: '화면 위에서 띄울 거리 (px)', maxDistance: '따라올 최대 거리 (px, 0=끝까지)' },
+      paramRanges: { topOffset: [-2000, 2000, 1], maxDistance: [0, 20000, 10] }
+    },
+    blink_fade: {
+      category: 'motion', name: '깜빡임 / 페이드 반복', icon: 'BLNK',
+      description: '불투명도가 최소와 최대 사이를 반복합니다. 알림 점, 커서, "여기를 누르세요" 강조에 씁니다.',
+      defaultParams: { condition: 'always', minOpacity: 0.2, maxOpacity: 1, speed: 1, shape: 'sine', onStop: 'reset', returnTime: 0.3 },
+      paramOptions: { shape: [['sine', '부드럽게'], ['square', '깜빡깜빡 (켜고 끄기)'], ['triangle', '일정한 속도'], ['heartbeat', '두 번씩']] },
+      paramLabels: { minOpacity: '가장 흐릴 때 (0~1)', maxOpacity: '가장 진할 때 (0~1)', speed: '빠르기 (초당 횟수)', shape: '모양' },
+      paramRanges: { minOpacity: [0, 1, 0.01], maxOpacity: [0, 1, 0.01], speed: [0, 20, 0.05] }
+    },
+    squash_stretch: {
+      category: 'motion', name: '젤리 튕김 (찌그러졌다 펴지기)', icon: 'JELY',
+      description: '발동하면 젤리처럼 가로·세로가 번갈아 찌그러졌다가 점점 잦아듭니다. 조건을 "클릭했을 때"로 두면 누를 때마다 튕깁니다.',
+      defaultParams: { condition: 'always', amount: 0.25, frequency: 3, damping: 3, repeatEvery: 0 },
+      paramLabels: { amount: '세기 (0~1)', frequency: '흔들림 빠르기 (초당 횟수)', damping: '잦아드는 빠르기', repeatEvery: '자동 반복 간격 (초, 0=한 번)' },
+      paramRanges: { amount: [0, 1, 0.01], frequency: [0.1, 20, 0.1], damping: [0, 20, 0.1], repeatEvery: [0, 60, 0.1] }
+    },
+    random_wander: {
+      category: 'motion', name: '무작위 떠돌기', icon: 'WNDR',
+      description: '원래 자리 주변을 정해진 반경 안에서 부드럽고 불규칙하게 떠돕니다 (반딧불, 떠다니는 장식).',
+      defaultParams: { condition: 'always', radius: 30, speed: 0.4, rotate: 0, seed: 1, onStop: 'ease', returnTime: 0.6 },
+      paramLabels: { radius: '반경 (px)', speed: '빠르기', rotate: '함께 기울기 (최대 도)', seed: '움직임 번호 (바꾸면 다른 경로)' },
+      paramRanges: { radius: [0, 1000, 1], speed: [0, 10, 0.01], rotate: [0, 180, 1], seed: [1, 999, 1] }
+    },
+
+    carousel: {
+      category: 'web', name: '슬라이드 (캐러셀)', icon: 'SLDE',
+      description: '고른 레이어의 스프라이트들을 한 장씩 보여 줍니다 (레이어 목록 위에서부터 1, 2, 3…). 자동 넘김, 클릭, 신호로 넘기고 페이드·밀기로 전환합니다.',
+      defaultParams: { condition: 'always', slidesLayerId: '', startIndex: 1, interval: 3, transition: 'fade', duration: 0.5, loop: true, clickToAdvance: true,
+        nextSignal: '', prevSignal: '', changeSignal: '' },
+      paramOptions: { transition: [['fade', '서서히 바뀜'], ['slide', '옆으로 밀기'], ['slide_up', '위로 밀기'], ['none', '바로 바뀜']] },
+      paramTypes: { slidesLayerId: 'layer' },
+      paramLabels: { slidesLayerId: '슬라이드 레이어', startIndex: '처음 보일 번호', interval: '자동 넘김 (초, 0=안 함)', transition: '전환 효과',
+        duration: '전환 시간 (초)', loop: '끝에서 처음으로', clickToAdvance: '이 스프라이트를 누르면 다음' },
+      paramRanges: { startIndex: [1, 100, 1], interval: [0, 60, 0.1], duration: [0, 5, 0.05] }
+    },
+    tabs_switch: {
+      category: 'web', name: '탭 전환', icon: 'TABS',
+      description: '버튼 레이어의 n번째 버튼을 누르면 패널 레이어의 n번째 스프라이트만 보입니다 (레이어 목록 위에서부터 차례로). 고른 버튼은 색이 바뀝니다.',
+      defaultParams: { condition: 'always', buttonsLayerId: '', panelsLayerId: '', startIndex: 1, switchOn: 'click', activeFill: '#38bdf8', duration: 0.25, changeSignal: '' },
+      paramOptions: { switchOn: [['click', '눌렀을 때'], ['hover', '마우스를 올렸을 때']] },
+      paramTypes: { buttonsLayerId: 'layer', panelsLayerId: 'layer', activeFill: 'color' },
+      paramLabels: { buttonsLayerId: '버튼 레이어', panelsLayerId: '패널 레이어', startIndex: '처음 고른 번호', switchOn: '바꾸는 때',
+        activeFill: '고른 버튼 색', duration: '패널 나타나는 시간 (초)' },
+      paramRanges: { startIndex: [1, 100, 1], duration: [0, 3, 0.05] }
+    },
+    countdown: {
+      category: 'web', name: '카운트다운', icon: 'CNTD',
+      description: '정한 시간(또는 날짜·시각)까지 남은 시간을 글자로 보여 주고, 0이 되면 신호를 보내고 끝 문구로 바꿉니다. 이벤트 마감, 출시일에 씁니다.',
+      defaultParams: { condition: 'always', mode: 'duration', seconds: 600, targetDate: '2027-01-01 00:00', format: 'hms', prefix: '', suffix: '', endText: '마감되었습니다', endSignal: '', startOn: 'load' },
+      paramOptions: { mode: [['duration', '정한 시간 동안'], ['date', '날짜·시각까지']], format: [['hms', '01:02:03'], ['ms', '02:03 (분:초)'], ['dhms', '1일 02:03:04'], ['words', '1일 2시간 3분 4초'], ['seconds', '초 (숫자만)']],
+        startOn: [['load', '시작하자마자'], ['visible', '화면에 보일 때'], ['cond', '위의 발동 조건이 될 때']] },
+      paramLabels: { mode: '방식', seconds: '시간 (초)', targetDate: '날짜·시각 (예: 2027-01-01 18:00)', format: '표시 모양', prefix: '앞 글자', suffix: '뒤 글자',
+        endText: '0이 되면 보일 글자 (비우면 0)', startOn: '시작 시점' },
+      paramRanges: { seconds: [1, 864000, 1] },
+      paramShowIf: { seconds: ['mode', 'duration'], startOn: ['mode', 'duration'], targetDate: ['mode', 'date'] }
+    },
+    video_player: {
+      category: 'content', name: '영상 (Video)', icon: 'VID',
+      description: '사각형 안에 영상 파일(URL 또는 프로젝트 폴더의 상대 경로)을 재생합니다. 모서리 둥글기를 따릅니다. 내보낸 웹사이트에서는 진짜 <video>가 됩니다.',
+      defaultParams: { condition: 'always', videoUrl: '', fit: 'cover', playOn: 'load', listenSignal: '', signalAction: 'play', loop: true, muted: true, controls: false, rate: 1, startAt: 0 },
+      paramOptions: { fit: [['cover', '꽉 채우기 (잘림)'], ['contain', '전체 보이기'], ['fill', '늘려 맞추기']],
+        playOn: [['load', '시작하자마자'], ['visible', '화면에 보일 때만'], ['click', '누를 때마다 재생/정지'], ['signal', '신호를 받으면'], ['never', '재생 안 함 (첫 장면만)']],
+        signalAction: [['play', '처음부터 재생'], ['toggle', '재생/정지 전환'], ['pause', '정지']] },
+      paramLabels: { videoUrl: '영상 URL', fit: '맞춤', playOn: '재생 시점', signalAction: '신호를 받으면', loop: '반복 재생', muted: '소리 끄기 (자동 재생에 필요)',
+        controls: '재생 막대 보이기 (웹)', rate: '재생 속도 (배)', startAt: '시작 위치 (초)' },
+      paramRanges: { rate: [0.1, 4, 0.05], startAt: [0, 36000, 0.1] },
+      paramShowIf: { signalAction: ['playOn', 'signal'] }
     },
 
     // 4. Timing & Control
@@ -699,7 +809,10 @@
       category: 'timing', name: '타임라인 키프레임', icon: 'TL',
       description: '타임라인에 기록된 키프레임 보간 애니메이션을 모듈 단위로 실행하고 제어합니다.',
       defaultParams: { condition: 'always', playMode: 'timeline', speed: 1.0 },
-      paramHidden: ['playMode', 'speed']
+      paramOptions: { playMode: [['timeline', '타임라인 재생 위치를 따라'], ['once', '조건이 되면 처음부터 한 번'], ['loop', '조건이 되면 처음부터 반복'], ['pingpong', '조건이 되면 왕복 반복']] },
+      paramLabels: { playMode: '재생 방식', speed: '재생 속도 (배)' },
+      paramRanges: { speed: [0.05, 10, 0.05] },
+      paramShowIf: { speed: ['playMode', 'once', 'loop', 'pingpong'] }
     },
     duration_delay: {
       category: 'timing', name: '듀레이션 및 지연', icon: 'DUR',
@@ -739,14 +852,14 @@
       category: 'audio', name: '내장 신디사이저 SFX', icon: 'SFX',
       description: '외부 파일 없이 뾱, 찰칵, 딩동, 팝, 스위치 효과음을 합성 재생합니다.',
       defaultParams: { condition: 'always', sound: 'pop', trigger: 'click', listenSignal: '', volume: 0.6 },
-      paramOptions: { sound: [['pop', '팝'], ['click', '찰칵'], ['ding', '딩동'], ['switch', '스위치'], ['boop', '뾱'], ['whoosh', '휙']], trigger: [['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']] },
+      paramOptions: { sound: [['pop', '팝'], ['click', '찰칵'], ['ding', '딩동'], ['switch', '스위치'], ['boop', '뾱'], ['whoosh', '휙']], trigger: [['cond', '위의 발동 조건이 될 때'],['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']] },
       paramLabels: { sound: '효과음', trigger: '재생 시점', listenSignal: '수신 신호 (신호 수신 시)', volume: '볼륨 (0~1)' }
     },
     audio_clip: {
       category: 'audio', name: '오디오 파일 재생', icon: 'AUD',
       description: '오디오 파일(URL)을 클릭, 진입, 트리거, 신호 시점에 재생합니다.',
       defaultParams: { condition: 'always', audioUrl: '', volume: 0.8, trigger: 'click', listenSignal: '', loop: false },
-      paramOptions: { trigger: [['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']] },
+      paramOptions: { trigger: [['cond', '위의 발동 조건이 될 때'],['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']] },
       paramLabels: { audioUrl: '오디오 URL', volume: '볼륨 (0~1)', trigger: '재생 시점', listenSignal: '수신 신호 (신호 수신 시)', loop: '반복 재생' }
     },
     // ---------------- Web interaction modules ----------------
@@ -763,7 +876,7 @@
       defaultParams: { condition: 'always', effect: 'fade_up', distance: 40, duration: 0.7, delay: 0, easing: 'easeOutCubic', startOn: 'visible', once: true },
       paramOptions: {
         effect: [['fade_up', '페이드 업'], ['fade_down', '페이드 다운'], ['fade_in', '페이드 인'], ['slide_left', '왼쪽에서 슬라이드'], ['slide_right', '오른쪽에서 슬라이드'], ['zoom_in', '줌 인'], ['zoom_out', '줌 아웃'], ['rotate_in', '회전하며 등장']],
-        easing: [['linear','선형'],['easeOutQuad','감속 (Quad)'],['easeInOutQuad','가감속 (Quad)'],['easeOutCubic','감속 (Cubic)'],['easeInOutCubic','가감속 (Cubic)'],['easeOutBack','반동 (Back)'],['elasticOut','탄성'],['bounceOut','바운스'],['expoOut','지수 감속']], startOn: [['visible', '화면에 보일 때'], ['load', '시작하자마자']]
+        easing: [['linear','선형'],['easeOutQuad','감속 (Quad)'],['easeInOutQuad','가감속 (Quad)'],['easeOutCubic','감속 (Cubic)'],['easeInOutCubic','가감속 (Cubic)'],['easeOutBack','반동 (Back)'],['elasticOut','탄성'],['bounceOut','바운스'],['expoOut','지수 감속']], startOn: [['visible', '화면에 보일 때'], ['load', '시작하자마자'], ['cond', '위의 발동 조건이 될 때']]
       },
       paramLabels: { effect: '효과', distance: '이동 거리 (px)', duration: '시간 (초)', delay: '지연 (초)', easing: '이징', startOn: '시작 시점', once: '한 번만 재생' }
     },
@@ -779,14 +892,14 @@
       category: 'web', name: '숫자 카운트업', icon: '123',
       description: '화면에 들어오면 텍스트를 시작값에서 목표 숫자까지 올립니다. (예: 1,200+ 고객)',
       defaultParams: { condition: 'always', from: 0, to: 1200, duration: 1.6, decimals: 0, prefix: '', suffix: '+', separator: true, startOn: 'visible', easing: 'easeOutCubic' },
-      paramOptions: { startOn: [['visible', '화면에 보일 때'], ['load', '시작하자마자']], easing: [['linear','선형'],['easeOutQuad','감속 (Quad)'],['easeInOutQuad','가감속 (Quad)'],['easeOutCubic','감속 (Cubic)'],['easeInOutCubic','가감속 (Cubic)'],['easeOutBack','반동 (Back)'],['elasticOut','탄성'],['bounceOut','바운스'],['expoOut','지수 감속']] },
+      paramOptions: { startOn: [['visible', '화면에 보일 때'], ['load', '시작하자마자'], ['cond', '위의 발동 조건이 될 때']], easing: [['linear','선형'],['easeOutQuad','감속 (Quad)'],['easeInOutQuad','가감속 (Quad)'],['easeOutCubic','감속 (Cubic)'],['easeInOutCubic','가감속 (Cubic)'],['easeOutBack','반동 (Back)'],['elasticOut','탄성'],['bounceOut','바운스'],['expoOut','지수 감속']] },
       paramLabels: { from: '시작값', to: '목표값', duration: '시간 (초)', decimals: '소수 자릿수', prefix: '앞 글자', suffix: '뒤 글자', separator: '천 단위 쉼표', startOn: '시작 시점', easing: '이징' }
     },
     typewriter: {
       category: 'web', name: '타자기 텍스트', icon: 'TYPE',
       description: '텍스트를 한 글자씩 타이핑하듯 보여 주고 커서를 깜빡입니다. 반복 시 지웠다가 다시 씁니다.',
       defaultParams: { condition: 'always', charsPerSec: 14, startDelay: 0.3, cursor: '|', loop: false, holdSec: 1.5, startOn: 'visible' },
-      paramOptions: { startOn: [['visible', '화면에 보일 때'], ['load', '시작하자마자']] },
+      paramOptions: { startOn: [['visible', '화면에 보일 때'], ['load', '시작하자마자'], ['cond', '위의 발동 조건이 될 때']] },
       paramLabels: { charsPerSec: '초당 글자 수', startDelay: '시작 지연 (초)', cursor: '커서 문자 (비우면 없음)', loop: '반복 (지우고 다시 쓰기)', holdSec: '완성 후 유지 (초)', startOn: '시작 시점' }
     },
     magnetic: {
@@ -821,7 +934,7 @@
       category: 'logic', name: '전역 변수', icon: 'VAR',
       description: '문서 전체가 공유하는 변수를 설정·증감·토글하거나 읽습니다. 텍스트 스프라이트에 값을 표시할 수 있습니다.',
       defaultParams: { condition: 'always', varName: 'score', action: 'add', value: 1, fireOn: 'click', listenSignal: '', initialValue: 0, displayTemplate: '' },
-      paramOptions: { action: [['read', '읽기 (값 전달만)'], ['set', '값으로 설정'], ['add', '값만큼 더하기'], ['toggle', '0/1 토글']], fireOn: [['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시'],['always','항상 (매 프레임)']] },
+      paramOptions: { action: [['read', '읽기 (값 전달만)'], ['set', '값으로 설정'], ['add', '값만큼 더하기'], ['toggle', '0/1 토글']], fireOn: [['cond', '위의 발동 조건이 될 때'],['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시'],['always','항상 (매 프레임)']] },
       paramLabels: { varName: '변수 이름', action: '동작', value: '값', fireOn: '실행 시점', listenSignal: '수신 신호 (신호 수신 시)', initialValue: '초기값', displayTemplate: '텍스트 표시 (예: 점수: {value})' }
     },
     physics_body: {
@@ -837,9 +950,67 @@
       paramOptions: { source: [['microphone', '마이크'], ['document', '문서 효과음·오디오']], property: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],['filter_blur','필터: 흐림'],['filter_brightness','필터: 밝기'],['filter_hueRotate','필터: 색조 회전'],['filter_grayscale','필터: 흑백']] },
       paramLabels: { source: '소리 입력', sensitivity: '감도', smoothing: '부드러움 (0~1)', property: '속성', minValue: '조용할 때 값', maxValue: '최대 소리일 때 값' }
     },
+    action_rules: {
+      category: 'logic', name: '동작 블록 (언제 → 무엇을)', icon: 'DO',
+      description: '발동 조건(클릭, 신호, 키 등)이 되면 이동·색 바꾸기·신호 보내기 같은 동작을 위에서부터 차례로 실행합니다. 코드 없이 스크립트를 대신합니다.',
+      defaultParams: { condition: 'on_click', repeat: 'once', retrigger: 'restart',
+        steps: [{ type: 'move_by', spriteId: '', dx: 100, dy: 0, duration: 0.5, ease: 'easeOutCubic' }] },
+      paramOptions: { repeat: [['once', '한 번 실행'], ['loop', '계속 반복']], retrigger: [['restart', '처음부터 다시'], ['ignore', '끝날 때까지 무시']] },
+      paramLabels: { repeat: '반복', retrigger: '실행 중에 다시 발동하면' }
+    },
+    value_link: {
+      category: 'logic', name: '값 연결 (입력 → 가공 → 출력)', icon: 'VAL',
+      description: '입력 값(마우스, 스크롤, 시간, 변수, 다른 스프라이트…)을 가공 목록대로 바꿔 이 스프라이트나 다른 스프라이트들의 속성, 색, 글자, 변수로 보냅니다.',
+      defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x',
+        steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 800, outMin: 0, outMax: 1, clamp: true, ease: 'linear' }],
+        sourceWhen: 'always', sourceRadius: 120, sourceValue: 0,
+        target: 'self', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
+        outputProperty: 'opacity', outputMode: 'set', onStop: 'hold', returnTime: 0.4, outVar: '', outSignal: '', signalWhen: 'rise', outColorMin: '#ffffff', outColorMax: '#38bdf8',
+        textMode: 'number', textDecimals: 0, textSeparator: false, textPrefix: '', textSuffix: '', textCursor: '', sourceKey: 'Space' },
+      paramOptions: {
+        source: [['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_rel_x', '마우스 X (이 스프라이트 기준, -1~1)'], ['mouse_rel_y', '마우스 Y (이 스프라이트 기준, -1~1)'],
+          ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['hovered', '마우스가 올라와 있음 (1/0)'], ['pressed', '누르고 있음 (1/0)'], ['clicked', '클릭한 순간 (1/0)'], ['near_box', '마우스가 이 스프라이트 근처 (1/0, 여유 px)'],
+          ['key_held', '키를 누르고 있음 (1/0)'], ['in_view', '화면에 조금이라도 보임 (1/0)'], ['wheel_delta', '이번 프레임의 휠 움직임'], ['constant', '고정값'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
+          ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
+          ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
+          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
+        sourceProp: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
+          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백']],
+        target: [['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어의 모든 스프라이트'], ['name', '이름에 글자가 들어간 스프라이트 모두']],
+        outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
+          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['visible', '보이기 (0이면 숨김)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
+        outputMode: [['set', '그 값으로 정하기'], ['add', '원래 값에 더하기'], ['multiply', '원래 값에 곱하기']],
+        signalWhen: [['rise', '0에서 바뀔 때'], ['fall', '0으로 돌아갈 때'], ['while', '0이 아닌 동안 매 프레임'], ['change', '값이 바뀔 때마다']],
+        textMode: [['number', '숫자로'], ['reveal', '원래 글자의 앞에서부터 그 수만큼']],
+        sourceWhen: [['always', '항상'], ['hover', '마우스가 올라와 있을 때만 (아니면 0)'], ['near', '마우스가 가까울 때만 (아니면 0)']],
+        onStop: [['hold', '그 자리에 멈춤'], ['reset', '바로 원래대로'], ['ease', '부드럽게 원래대로']]
+      },
+      paramLabels: { sourceValue: '값', source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
+        onStop: '멈추면 (더하기·곱하기)', returnTime: '돌아가는 시간 (초)', target: '보낼 대상', targetSpriteId: '대상 스프라이트',
+        targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자', stagger: '대상마다 입력에 더할 값 (시차)', outputProperty: '출력', outputMode: '쓰는 방식', outVar: '넣을 변수',
+        outColorMin: '0일 때 색 (비우면 지금 색)', outColorMax: '1일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자',
+        outSignal: '보낼 신호 ({value} 자리에 값)', signalWhen: '보내는 때', textMode: '글자 모양', textSeparator: '천 단위 쉼표', textCursor: '커서 글자', sourceKey: '키' },
+      paramTypes: { outSignal: 'signal-out', sourceKey: 'key', textCursor: 'text', varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
+      paramEmpty: { outSignal: '고르세요', outColorMin: '지금 색', varName: '고르세요', outVar: '고르세요', sourceSpriteId: '이 스프라이트', targetSpriteId: '고르세요', targetLayerId: '이 레이어' },
+      paramShowIf: {
+        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'],
+        sourceRadius: ['sourceWhen', 'near'], sourceKey: ['source', 'key_held'], sourceValue: ['source', 'constant'],
+        outSignal: ['outputProperty', 'signal'], signalWhen: ['outputProperty', 'signal'], textMode: ['outputProperty', 'text'],
+        textSeparator: ['textMode', 'number'], textCursor: ['textMode', 'reveal'], onStop: ['outputMode', 'add', 'multiply'], returnTime: ['onStop', 'ease'],
+        targetSpriteId: ['target', 'sprite'], targetLayerId: ['target', 'layer'], targetName: ['target', 'name'], stagger: ['target', 'layer', 'name'],
+        outputMode: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale'],
+        outVar: ['outputProperty', 'var'], outColorMin: ['outputProperty', 'fill', 'stroke', 'textColor'], outColorMax: ['outputProperty', 'fill', 'stroke', 'textColor'],
+        textDecimals: ['textMode', 'number'], textPrefix: ['textMode', 'number'], textSuffix: ['textMode', 'number']
+      }
+    },
+    value_transform: {
+      category: 'logic', name: '값 가공 (이전 모듈 값)', icon: 'FX',
+      description: '위 모듈이 넘긴 값을 가공 목록대로 바꿔 아래 모듈로 넘깁니다. 값 매핑기·값 연결의 입력을 "이전 모듈 값"으로 하면 받습니다.',
+      defaultParams: { condition: 'always', steps: [{ type: 'math', op: 'multiply', k: 2 }] }
+    },
     custom_script: {
-      category: 'logic', name: '사용자 스크립트 (JS)', icon: 'JS',
-      description: '직접 작성한 자바스크립트를 매 프레임(또는 시작할 때 한 번) 실행합니다. api 객체로 스프라이트·입력·변수·신호를 다룹니다.',
+      category: 'logic', advanced: true, name: '사용자 스크립트 (JS)', icon: 'JS',
+      description: '(고급) 직접 작성한 자바스크립트를 매 프레임(또는 시작할 때 한 번) 실행합니다. api 객체로 스프라이트·입력·변수·신호를 다룹니다.',
       defaultParams: { condition: 'always', runOn: 'frame', code: "// api.self 로 이 스프라이트를, api.mouse / api.time 등으로 입력을 다룹니다.\n// 예: 마우스 쪽을 바라보며 천천히 커졌다 작아지기\nconst dx = api.mouse.x - api.self.x;\nconst dy = api.mouse.y - api.self.y;\napi.self.rotation = Math.atan2(dy, dx) * 180 / Math.PI;\napi.self.scale = 1 + Math.sin(api.time * 2) * 0.1;" },
       paramOptions: { runOn: [['frame', '매 프레임'], ['start', '시작할 때 한 번']] },
       paramLabels: { runOn: '실행 시점', code: '코드' },
@@ -864,10 +1035,62 @@
       category: 'web', name: '씬 전환 / 섹션 이동', icon: 'SCN',
       description: '클릭·신호 등에 반응해 다른 섹션(스프라이트)으로 부드럽게 이동하거나 페이지를 엽니다. 페이드 전환을 지원합니다.',
       defaultParams: { condition: 'always', fireOn: 'click', listenSignal: '', action: 'section', targetSpriteId: '', url: '', transition: 'smooth', duration: 0.6 },
-      paramOptions: { fireOn: [['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']], action: [['section', '섹션(스프라이트)으로 이동'], ['url', 'URL 열기']], transition: [['smooth', '부드러운 스크롤'], ['fade', '페이드 전환'], ['instant', '즉시']] },
+      paramOptions: { fireOn: [['cond', '위의 발동 조건이 될 때'],['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']], action: [['section', '섹션(스프라이트)으로 이동'], ['url', 'URL 열기']], transition: [['smooth', '부드러운 스크롤'], ['fade', '페이드 전환'], ['instant', '즉시']] },
       paramLabels: { fireOn: '실행 시점', listenSignal: '수신 신호 (신호 수신 시)', action: '동작', targetSpriteId: '이동할 섹션', url: 'URL', transition: '전환 효과', duration: '전환 시간 (초)' }
     }
   };
+
+  // Fields that connect modules by name. The inspector shows them as lists of
+  // the names the document already uses, with how many places send / receive
+  // each one, so a connection cannot silently break by a typo.
+  //   signal-out: the module sends it   signal-in: it waits for it   var: a variable
+  // paramShowIf: { field: [otherField, ...values] } - shown only for those values.
+  (() => {
+    const meta = (type, types, showIf, labels, empty) => {
+      const def = MODULE_REGISTRY[type];
+      def.paramTypes = Object.assign({}, def.paramTypes, types);
+      if (showIf) def.paramShowIf = Object.assign({}, def.paramShowIf, showIf);
+      if (labels) def.paramLabels = Object.assign({}, def.paramLabels, labels);
+      if (empty) def.paramEmpty = Object.assign({}, def.paramEmpty, empty);
+    };
+    const filterActions = ['action', 'animate_filter', 'set_filter'];
+    meta('hyperlink', { signalName: 'signal-in' }, { signalName: ['trigger', 'signal'] }, { signalName: '받을 신호' }, { signalName: '고르세요' });
+    meta('mouse_position', { signalName: 'signal-out' }, null, { signalName: '움직이면 보낼 신호' }, { signalName: '보내지 않음' });
+    meta('collision_detector', { signalName: 'signal-out' }, null, { signalName: '부딪히면 보낼 신호' }, { signalName: "기본: 'collision'" });
+    meta('viewport_visibility', { signalName: 'signal-out' }, null, { signalName: '화면에 들어오면 보낼 신호' }, { signalName: "기본: 'visible'" });
+    meta('timer_interval', { signalName: 'signal-out' }, null, { signalName: '주기마다 보낼 신호' }, { signalName: "기본: 'timer_tick'" });
+    meta('screen_trigger', { signalName: 'signal-out' }, { filterEffect: filterActions, filterValue: filterActions }, null, { signalName: '자동 이름' });
+    // The relay always sends its signal and triggers its target; the action adds to that.
+    meta('signal_relay', { inputSignal: 'signal-in', outputSignal: 'signal-out' }, { filterEffect: filterActions, filterValue: filterActions },
+      null, { inputSignal: '아무 신호나', outputSignal: "기본: 'signal_relayed'" });
+    meta('toggle_switch', { inputSignal: 'signal-in' }, null, { inputSignal: '받을 신호' }, { inputSignal: '없음: 클릭하면 전환' });
+    meta('counter_accumulator', { inputSignal: 'signal-in' }, null, { inputSignal: '받을 신호' }, { inputSignal: '없음: 클릭하면 증가' });
+    meta('synth_sfx', { listenSignal: 'signal-in' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
+    meta('audio_clip', { listenSignal: 'signal-in' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
+    meta('global_variable', { varName: 'var', listenSignal: 'signal-in', displayTemplate: 'template' },
+      { listenSignal: ['fireOn', 'signal'], value: ['action', 'set', 'add'], fireOn: ['action', 'set', 'add', 'toggle'] },
+      { varName: '변수', listenSignal: '받을 신호', displayTemplate: '값을 글자로 표시' }, { varName: '고르세요', listenSignal: '고르세요' });
+    meta('scene_transition', { listenSignal: 'signal-in' }, { listenSignal: ['fireOn', 'signal'], targetSpriteId: ['action', 'section'], url: ['action', 'url'] },
+      { listenSignal: '받을 신호' }, { listenSignal: '고르세요', targetSpriteId: '고르세요' });
+    meta('condition_branch', { varName: 'var', signalTrue: 'signal-out', signalFalse: 'signal-out' }, { varName: ['inputSource', 'variable'] },
+      { varName: '변수' }, { varName: '고르세요', signalTrue: '보내지 않음', signalFalse: '보내지 않음' });
+    meta('value_remapper', { varName: 'var' }, { varName: ['inputSource', 'variable'] }, { varName: '변수' }, { varName: '고르세요' });
+    meta('form_submit', { successSignal: 'signal-out', errorSignal: 'signal-out' }, { url: ['action', 'mailto', 'post'], subject: ['action', 'mailto'], encoding: ['action', 'post'] },
+      null, { successSignal: "기본: 'form_success'", errorSignal: "기본: 'form_error'" });
+    meta('step_sequencer', {}, null, { signalPrefix: '신호 이름 앞부분 (뒤에 단계 번호)' });
+    meta('carousel', { nextSignal: 'signal-in', prevSignal: 'signal-in', changeSignal: 'signal-out' }, null,
+      { nextSignal: '다음으로 넘길 신호', prevSignal: '이전으로 넘길 신호', changeSignal: '바뀌면 보낼 신호' }, { nextSignal: '없음', prevSignal: '없음', changeSignal: '보내지 않음' });
+    meta('tabs_switch', { changeSignal: 'signal-out' }, null, { changeSignal: '바뀌면 보낼 신호' }, { changeSignal: '보내지 않음', buttonsLayerId: '고르세요', panelsLayerId: '고르세요' });
+    meta('countdown', { endSignal: 'signal-out' }, null, { endSignal: '0이 되면 보낼 신호' }, { endSignal: "기본: 'countdown_end'" });
+    meta('video_player', { listenSignal: 'signal-in' }, { listenSignal: ['playOn', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
+    // "멈추면": what a motion does when its condition ends (or the gate above closes).
+    for (const type of ['pulse_scale', 'motion_wave', 'shake_vibrate', 'orbit_spin', 'rainbow_shift', 'marquee_loop', 'blink_fade', 'random_wander']) { // = ModuleEngine.stoppable()
+      const def = MODULE_REGISTRY[type];
+      def.paramOptions = Object.assign({}, def.paramOptions, { onStop: [['reset', '바로 원래대로'], ['ease', '부드럽게 원래대로'], ['hold', '그 상태로 멈춤']] });
+      meta(type, {}, { returnTime: ['onStop', 'ease'] }, { onStop: '멈추면', returnTime: '돌아가는 시간 (초)' });
+      def.paramRanges = Object.assign({}, def.paramRanges, { returnTime: [0.05, 10, 0.05] });
+    }
+  })();
 
   // ==========================================================================
   // 3. Sprite & Layer Models (Photoshop Layer Hierarchy)
@@ -877,7 +1100,7 @@
     // responsive overrides, form fields, accessibility, ...).
     static extraFields() {
       return ['textColor', 'isBrushCanvas', 'letterSpacing', 'lineHeight', 'fontStyle', 'textDecoration',
-        'valign', 'responsive', 'form', 'alt', 'headingLevel', 'imageFit', 'naturalWidth', 'naturalHeight'];
+        'valign', 'responsive', 'form', 'alt', 'headingLevel', 'imageFit', 'naturalWidth', 'naturalHeight', 'pin', 'layout'];
     }
 
     // Project files are untrusted: every field gets its expected type on load.
@@ -894,17 +1117,62 @@
     // Properties that can be animated. Any other keyframe track is dropped:
     // playback assigns `sprite[prop]`, so e.g. `modules` would inject modules.
     static animatableProps() {
-      return ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'opacity'];
+      return ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'opacity',
+        'fontSize', 'cornerRadius', 'strokeWidth', 'fill', 'stroke', 'textColor'];
+    }
+
+    static colorProps() { return ['fill', 'stroke', 'textColor']; }
+
+    // A module setting on the timeline: "mod:<module id>:<setting>".
+    static modTrack(prop) {
+      const m = /^mod:([^:]+):([A-Za-z0-9_]+)$/.exec(String(prop));
+      return m ? { modId: m[1], key: m[2] } : null;
+    }
+
+    static isHexColor(v) { return typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim()); }
+
+    // Timeline / toast name of a track.
+    trackLabel(prop) {
+      const t = Sprite.modTrack(prop);
+      if (!t) return Sprite.propLabels()[prop] || prop;
+      const mod = (this.modules || []).find(m => m.id === t.modId);
+      const def = mod && typeof MODULE_REGISTRY !== 'undefined' ? MODULE_REGISTRY[mod.type] : null;
+      const label = (def && def.paramLabels && def.paramLabels[t.key]) || t.key;
+      return `${mod ? mod.name : '모듈'} · ${label}`;
+    }
+
+    // Names for the timeline and the inspector's key buttons.
+    static propLabels() {
+      return { x: '위치 X', y: '위치 Y', rotation: '회전(°)', scaleX: '가로 비율', scaleY: '세로 비율', width: '폭', height: '높이',
+        opacity: '불투명도', fontSize: '글자 크기', cornerRadius: '모서리 둥글기', strokeWidth: '테두리 두께',
+        fill: '채우기 색', stroke: '테두리 색', textColor: '글자 색' };
+    }
+
+    // Between two #rrggbb colours (keyframed colours stay #rrggbb).
+    static mixHex(a, b, t) {
+      const rgb = c => {
+        let h = String(c || '').trim().replace('#', '');
+        if (h.length === 3 || h.length === 4) h = h.split('').map(x => x + x).join('');
+        return /^[0-9a-f]{6}/i.test(h) ? [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)) : null;
+      };
+      const ca = rgb(a), cb = rgb(b);
+      if (!ca || !cb) return t < 0.5 ? a : b;
+      return '#' + ca.map((v, i) => Math.round(v + (cb[i] - v) * t).toString(16).padStart(2, '0')).join('');
     }
 
     static cleanKeyframes(tracks) {
       const out = {};
       if (!tracks || typeof tracks !== 'object') return out;
       for (const prop of Object.keys(tracks)) {
-        if (!Sprite.animatableProps().includes(prop) || !Array.isArray(tracks[prop])) continue;
+        const isMod = !!Sprite.modTrack(prop);
+        if ((!isMod && !Sprite.animatableProps().includes(prop)) || !Array.isArray(tracks[prop])) continue;
         const list = [];
         for (const k of tracks[prop]) {
-          const frame = Sprite.num(k && k.frame), value = Sprite.num(k && k.value);
+          const frame = Sprite.num(k && k.frame);
+          const v = k && k.value;
+          const value = (Sprite.colorProps().includes(prop) || (isMod && Sprite.isHexColor(v)))
+            ? (Sprite.isHexColor(v) ? v.trim() : undefined)
+            : Sprite.num(v);
           if (frame !== undefined && value !== undefined) list.push(Object.assign({}, k, { frame, value }));
         }
         out[prop] = list;
@@ -974,6 +1242,10 @@
       }
       if (this.textColor !== undefined) this.textColor = str(this.textColor);
       if (this.responsive !== undefined) this.responsive = Sprite.cleanResponsive(this.responsive);
+      // Where it sticks when the width changes (unset: decided from the layout).
+      if (this.pin !== undefined && !Reflow.pins().includes(this.pin)) delete this.pin;
+      if (this.layout !== undefined) this.layout = Reflow.cleanLayout(this.layout);
+      if (this.layout === undefined) delete this.layout;
       this.id = str(options.id) || 'sprite_' + Math.random().toString(36).substr(2, 9);
       this.name = str(options.name) || '스프라이트';
       this.type = str(options.type) || 'rect'; // 'rect' | 'circle' | 'path' | 'brush' | 'text' | 'image' | 'empty'
@@ -1111,11 +1383,21 @@
               let t = (frame - k0.frame) / (k1.frame - k0.frame);
               if (k1.ease === 'ease' || !k1.ease) t = t * t * (3 - 2 * t);
               else if (k1.ease === 'step') t = 0;
-              val = k0.value + (k1.value - k0.value) * t;
+              else if (k1.ease === 'in') t = t * t;
+              else if (k1.ease === 'out') t = 1 - (1 - t) * (1 - t);
+              val = typeof k0.value === 'string' ? Sprite.mixHex(k0.value, k1.value, t) : k0.value + (k1.value - k0.value) * t;
               break;
             }
           }
         }
+        const t = Sprite.modTrack(prop);
+        if (t) {
+          // A module setting: the module reads it on its next run.
+          const mod = (this.modules || []).find(m => m.id === t.modId);
+          if (mod) { mod.params = mod.params || {}; mod.params[t.key] = val; }
+          continue;
+        }
+        if (prop === 'fontSize' && this[prop] !== val) this._wrapCache = null;
         this.runtime[prop] = val;
         this[prop] = val;
       }
@@ -1344,6 +1626,9 @@
             rigid: !!angle || sx !== 1 || sy !== 1 || ['path', 'brush', 'circle'].includes(sp.type) ||
               !!sp.isBrushCanvas || !!(sp.strokes && sp.strokes.length)
           };
+          if (sp.pin) item.pin = sp.pin;
+          item.layer = layer.id;
+          if (sp.layout) item.lay = Object.assign({}, sp.layout);
           const label = (sp.modules || []).find(m => m.type === 'text_label' && m.enabled !== false && m.params);
           if (sp.type === 'text') {
             if (sp.text) {
@@ -1362,6 +1647,90 @@
         }
       }
       return { width: doc.width, height: doc.height, items };
+    }
+
+    // Chosen "붙는 위치": keep the left / right margin, stay centred, or keep
+    // both margins and change the width.
+    static pins() { return ['left', 'center', 'right', 'stretch', 'ratio', 'fixed']; }
+
+    // More choices for "화면 폭이 바뀌면" (sprite.layout):
+    //   ref   '' (자동) | 'canvas' | 'layer' (같은 레이어의 다른 것들) | 'sprite' (refId)
+    //   v     '' (자동: 위의 내용을 따라) | 'top' | 'bottom' | 'ratio' | 'fixed'
+    //   size  '' (자동) | 'keep' (그대로) | 'scale' (화면 폭 비율로)
+    //   minW / maxW  폭의 최소·최대 (px)
+    static cleanLayout(o) {
+      if (!o || typeof o !== 'object') return undefined;
+      const out = {};
+      if (['canvas', 'layer', 'sprite'].includes(o.ref)) out.ref = o.ref;
+      if (out.ref === 'sprite') { if (typeof o.refId === 'string' && o.refId) out.refId = o.refId; else delete out.ref; }
+      if (['top', 'bottom', 'ratio', 'fixed'].includes(o.v)) out.v = o.v;
+      if (['keep', 'scale'].includes(o.size)) out.size = o.size;
+      for (const k of ['minW', 'maxW']) { const n = Number(o[k]); if (o[k] !== '' && o[k] !== null && isFinite(n) && n > 0) out[k] = n; }
+      return Object.keys(out).length ? out : undefined;
+    }
+
+    // Applies sprite.layout and the 'ratio' / 'fixed' pins on top of the
+    // automatic layout: each such sprite is placed in its reference frame
+    // (the canvas, its layer, or another sprite) as it was in the design.
+    adjust(T, height) {
+      const d = this.design, W = d.width, H = d.height, s = T / W;
+      const special = d.items.filter(it => it.lay || it.pin === 'ratio' || it.pin === 'fixed');
+      if (!special.length) return;
+      const rectOf = it => ({ x: it.x, y: it.y, w: it.w, h: it.h });
+      const outOf = it => { const r = this.out.get(it); return r ? { x: r.x, y: r.y, w: r.w, h: r.h } : rectOf(it); };
+      const union = rs => {
+        if (!rs.length) return null;
+        const x = Math.min(...rs.map(r => r.x)), y = Math.min(...rs.map(r => r.y));
+        return { x, y, w: Math.max(...rs.map(r => r.x + r.w)) - x, h: Math.max(...rs.map(r => r.y + r.h)) - y };
+      };
+      // Frames come from the automatic layout, before any adjustment.
+      const before = new Map(d.items.map(it => [it, outOf(it)]));
+      for (const it of special) {
+        const r = this.out.get(it);
+        if (!r) continue;
+        const lay = it.lay || {};
+        let P = { x: 0, y: 0, w: W, h: H }, Q = { x: 0, y: 0, w: T, h: height };
+        if (lay.ref === 'layer') {
+          const mates = d.items.filter(o => o !== it && o.layer === it.layer && !o.hidden);
+          if (mates.length) { P = union(mates.map(rectOf)); Q = union(mates.map(o => before.get(o))); }
+        } else if (lay.ref === 'sprite') {
+          const o = d.items.find(o => o.id === lay.refId && o !== it);
+          if (o) { P = rectOf(o); Q = before.get(o); }
+        }
+        const fx = P.w ? Q.w / P.w : 1;
+        // Size
+        let w = r.w, h = r.h, k = r.k, size = r.size;
+        if (lay.size === 'keep') { w = it.w; h = it.h; k = 1; size = undefined; }
+        else if (lay.size === 'scale') {
+          const f = lay.ref ? fx : s;
+          w = it.w * f; h = it.h * f; k = f; size = it.text ? it.text.size * f : undefined;
+        }
+        if (!it.rigid) {
+          if (lay.minW) w = Math.max(w, Math.min(lay.minW, Q.w));
+          if (lay.maxW) w = Math.min(w, lay.maxW);
+        }
+        if (it.rigid && w !== r.w && it.w) { k = w / it.w; h = it.h * k; }
+        // Horizontal: the pin, inside the frame
+        const pin = it.pin || (lay.ref ? 'ratio' : '');
+        const ml = it.x - P.x, mr = P.x + P.w - it.x - it.w;
+        let x = r.x + (r.w - w) / 2;
+        if (pin === 'fixed' || (pin === 'left' && lay.ref)) x = Q.x + ml;
+        else if (pin === 'right' && lay.ref) x = Q.x + Q.w - mr - w;
+        else if (pin === 'center' && lay.ref) x = Q.x + Q.w / 2 + (it.x + it.w / 2 - P.x - P.w / 2) - w / 2;
+        else if (pin === 'ratio') x = Q.x + (P.w ? (it.x + it.w / 2 - P.x) / P.w : 0.5) * Q.w - w / 2;
+        else if (pin === 'stretch' && lay.ref && !it.rigid) { x = Q.x + ml; w = Math.max(1, Q.w - ml - mr); }
+        else if (pin === 'left') x = r.x;
+        else if (pin === 'right') x = r.x + r.w - w;
+        // Vertical
+        const mt = it.y - P.y, mb = P.y + P.h - it.y - it.h;
+        let y = r.y;
+        const v = lay.v || (lay.ref ? 'top' : '');
+        if (v === 'fixed') y = it.y;
+        else if (v === 'top') y = Q.y + mt;
+        else if (v === 'bottom') y = Q.y + Q.h - mb - h;
+        else if (v === 'ratio') y = Q.y + (P.h ? (it.y + it.h / 2 - P.y) / P.h : 0.5) * Q.h - h / 2;
+        this.out.set(it, { x, y, w, h, k, size });
+      }
     }
 
     // An animated sprite is laid out where its animation ends. Animations hold
@@ -1534,7 +1903,11 @@
         const dy = above && this.out.has(above) ? this.out.get(above).y - above.y : 0;
         const right = W - it.x - it.w;
         let x, w = it.w, h = it.h;
-        if (spans) {
+        if (it.pin === 'stretch' && !it.rigid) { x = it.x; w = Math.max(1, T - it.x - right); }
+        else if (it.pin === 'left') x = it.x;
+        else if (it.pin === 'right') x = T - right - w;
+        else if (it.pin === 'center') x = T / 2 + (it.x + w / 2 - W / 2) * ratio - w / 2;
+        else if (spans) {
           x = it.x; w = Math.max(1, T - it.x - right);
           if (backdrop) h = Math.max(1, it.h + grown);
           if (it.rigid) { w = it.w; x = (T - w) / 2; h = it.h; }
@@ -1543,6 +1916,7 @@
         else x = T / 2 + (it.x + w / 2 - W / 2) * ratio - w / 2;
         this.out.set(it, { x, y: backdrop ? it.y : it.y + dy, w, h, k: 1 });
       }
+      this.adjust(T, height);
       for (const [it, r] of this.out) {
         boxes[it.id] = Reflow.result(it, r);
       }
@@ -1570,7 +1944,11 @@
       const ratio = Math.min(1, f.w / f.w0);
       const gl = Math.min(16, Math.max(0, left)), gr = Math.min(16, Math.max(0, right));
       let x;
-      if (node.w < f.w0 * 0.8 && left < f.w0 * 0.1 && left < right - 2) x = f.x + left * ratio;
+      const pin = node.item && node.item.pin;
+      if (pin === 'left') x = f.x + left * ratio;
+      else if (pin === 'right') x = f.x + f.w - right * ratio - width;
+      else if (pin === 'center') x = f.x + f.w / 2 + (node.x + node.w / 2 - f.x0 - f.w0 / 2) * ratio - width / 2;
+      else if (node.w < f.w0 * 0.8 && left < f.w0 * 0.1 && left < right - 2) x = f.x + left * ratio;
       else if (node.w < f.w0 * 0.8 && right < f.w0 * 0.1 && right < left - 2) x = f.x + f.w - right * ratio - width;
       else x = f.x + f.w / 2 + (node.x + node.w / 2 - f.x0 - f.w0 / 2) * ratio - width / 2;
       return Math.max(f.x + gl, Math.min(x, f.x + f.w - gr - width));
@@ -1621,9 +1999,13 @@
 
     placeBox(node, f, top) {
       const it = node.item;
-      const fills = Reflow.fills(node, f) && !it.rigid;
-      const w = fills ? Math.max(1, f.w - (node.x - f.x0) - (f.x0 + f.w0 - node.x - node.w)) : Math.min(node.w, this.available(node, f));
-      const x = fills ? f.x + node.x - f.x0 : this.align(node, f, w);
+      const pin = it.rigid ? '' : it.pin;
+      const fills = pin === 'stretch' || (!pin && Reflow.fills(node, f) && !it.rigid);
+      // "폭 채우기" keeps both margins (narrowed with the frame).
+      const k0 = pin === 'stretch' ? Math.min(1, f.w / f.w0) : 1;
+      const ml = (node.x - f.x0) * k0, mr = (f.x0 + f.w0 - node.x - node.w) * k0;
+      const w = fills ? Math.max(1, f.w - ml - mr) : Math.min(node.w, this.available(node, f));
+      const x = fills ? f.x + ml : this.align(node, f, w);
       let h = node.h, k = 1, size;
       if (it.rigid) {
         k = w / node.w;
@@ -1866,8 +2248,19 @@
       }
     }
 
+    // The multi-selection only counts while it still contains the primary
+    // selection: drawing or clicking a new sprite moves selectedSpriteId
+    // without clearing the set, and a stale set must never act on sprites
+    // the user can no longer see as selected.
+    getMultiSelection() {
+      const multi = this.selectedSpriteIds;
+      if (!multi || multi.size === 0) return new Set();
+      if (this.selectedSpriteId && !multi.has(this.selectedSpriteId)) return new Set();
+      return multi;
+    }
+
     deleteSelected() {
-      const idsToDelete = new Set(this.selectedSpriteIds);
+      const idsToDelete = new Set(this.getMultiSelection());
       if (this.selectedSpriteId) idsToDelete.add(this.selectedSpriteId);
       if (idsToDelete.size === 0) return false;
 
@@ -1886,7 +2279,6 @@
       const curLayer = this.getSelectedLayer();
       if (curLayer && curLayer.sprites.length > 0) {
         this.selectedSpriteId = curLayer.sprites[curLayer.sprites.length - 1].id;
-        this.selectedSpriteIds.add(this.selectedSpriteId);
       }
 
       if (deleted) {
@@ -1993,6 +2385,12 @@
           const hw = Math.max(8, (sprite.width || 20) / 2);
           const hh = Math.max(8, (sprite.height || 20) / 2);
           if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) {
+            // A brush canvas covers the whole artboard; only its painted
+            // strokes should catch clicks, or it hides everything below it.
+            if (sprite.type === 'brush' && Array.isArray(sprite.strokes)) {
+              if (DocumentModel.hitsBrushStroke(sprite, lx, ly)) return sprite;
+              continue;
+            }
             return sprite;
           }
         }
@@ -2000,11 +2398,32 @@
       return null;
     }
 
+    // True when (lx, ly), in the sprite's local space, lies within a painted
+    // stroke (half its width plus `slop`).
+    static hitsBrushStroke(sprite, lx, ly, slop = 6) {
+      for (const st of sprite.strokes) {
+        const pts = st && st.points;
+        if (!pts || !pts.length) continue;
+        const r = (st.size || 6) / 2 + slop;
+        const r2 = r * r;
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[i + 1] || a;
+          const vx = b.x - a.x, vy = b.y - a.y;
+          const len2 = vx * vx + vy * vy;
+          const t = len2 ? Math.max(0, Math.min(1, ((lx - a.x) * vx + (ly - a.y) * vy) / len2)) : 0;
+          const dx = lx - (a.x + t * vx), dy = ly - (a.y + t * vy);
+          if (dx * dx + dy * dy <= r2) return true;
+        }
+      }
+      return false;
+    }
+
     sortLayers() {
       this.layers.forEach((l, i) => { l.zIndex = i; });
     }
 
     saveState() {
+      this.syncViews();
       const snapshot = JSON.stringify(this.historySnapshot());
       // Clicking without changing anything must not add an undo step.
       if (this.historyIndex >= 0 && this.history[this.historyIndex] === snapshot) return;
@@ -2098,10 +2517,13 @@
       }
       this.activeView = 'desktop';
       this._desktopSize = null;
+      this.linkViews = data.linkViews !== false;
+      this._viewBase = null;
       if (data.activeView && data.activeView !== 'desktop' && DocumentModel.viewNames().includes(data.activeView)) {
         this.switchView(data.activeView);
       }
 
+      this.captureViewBase();
       if (recordHistory) {
         this.history = [];
         this.historyIndex = -1;
@@ -2240,6 +2662,23 @@
       return source;
     }
 
+    setPin(sp, pin) {
+      if (Reflow.pins().includes(pin)) sp.pin = pin; else delete sp.pin;
+      for (const { source } of (this._reflowed || new Map()).values()) {
+        const it = source.flow.design.items.find(i => i.id === sp.id);
+        if (it) { if (sp.pin) it.pin = sp.pin; else delete it.pin; }
+      }
+    }
+
+    setLayout(sp, layout) {
+      const clean = Reflow.cleanLayout(layout);
+      if (clean) sp.layout = clean; else delete sp.layout;
+      for (const { source } of (this._reflowed || new Map()).values()) {
+        const it = source.flow.design.items.find(i => i.id === sp.id);
+        if (it) { if (clean) it.lay = Object.assign({}, clean); else delete it.lay; }
+      }
+    }
+
     rememberLayout(source, height = this.height) {
       this._reflowed = this._reflowed || new Map();
       this._reflowed.set(this.layoutKey(), { source, height });
@@ -2289,7 +2728,62 @@
         this.width = this.views[name].width; this.height = this.views[name].height;
       }
       this.activeView = name;
+      this.captureViewBase();
       return true;
+    }
+
+    // Edits in one view carry over to the other views in proportion: moving a
+    // sprite 100px on a 1440px desktop moves it 27px on a 390px phone, making
+    // it 20% bigger makes it 20% bigger there. Each view keeps its own layout.
+    viewWidthOf(name) {
+      if (name === (this.activeView || 'desktop')) return this.width;
+      if (name === 'desktop') return (this._desktopSize || { width: this.width }).width;
+      return this.views[name] ? this.views[name].width : DocumentModel.viewWidths()[name];
+    }
+
+    captureViewBase() {
+      const all = this.layers.flatMap(l => l.sprites);
+      this._viewBase = { view: this.activeView || 'desktop', width: this.width, sprites: new Map(all.map(sp => [sp.id, DocumentModel.captureView(sp)])) };
+    }
+
+    syncViews() {
+      const view = this.activeView || 'desktop';
+      const all = this.layers.flatMap(l => l.sprites);
+      const others = DocumentModel.viewNames().filter(v => v !== view && this.hasView(v));
+      const base = this._viewBase;
+      // A new base after a view switch, an undo, or a change of the canvas
+      // itself (reflow, canvas size), which each view sets on its own.
+      const fresh = () => this.captureViewBase();
+      if (!others.length || this.linkViews === false || !base || base.view !== view || base.width !== this.width) { fresh(); return; }
+      for (const sp of all) {
+        const was = base.sprites.get(sp.id);
+        if (!was) continue;
+        const now = DocumentModel.captureView(sp);
+        const changed = Object.keys(now).some(k => k !== 'visible' && now[k] !== was[k]); // showing/hiding stays per view
+        if (!changed) continue;
+        for (const v of others) {
+          const k = this.viewWidthOf(v) / this.width;
+          let target;
+          if (v === 'desktop') target = sp._desktop;
+          else {
+            sp.responsive = sp.responsive || {};
+            // A view never laid out for this sprite follows the desktop already.
+            target = sp.responsive[v];
+          }
+          if (!target) continue;
+          const ratio = (a, b) => (isFinite(a) && isFinite(b) && b) ? a / b : 1;
+          if (now.x !== was.x && isFinite(target.x)) target.x = Math.round((target.x + (now.x - was.x) * k) * 100) / 100;
+          if (now.y !== was.y && isFinite(target.y)) target.y = Math.round((target.y + (now.y - was.y) * k) * 100) / 100;
+          for (const key of ['width', 'height', 'fontSize', 'labelFontSize', 'scaleX', 'scaleY']) {
+            if (now[key] !== was[key] && isFinite(target[key])) {
+              const r = ratio(now[key], was[key]);
+              target[key] = key === 'fontSize' || key === 'labelFontSize' ? Math.max(1, Math.round(target[key] * r)) : Math.max(key.startsWith('scale') ? 0.01 : 1, target[key] * r);
+            }
+          }
+          if (now.rotation !== was.rotation && isFinite(target.rotation)) target.rotation = (target.rotation || 0) + (now.rotation - was.rotation);
+        }
+      }
+      fresh();
     }
 
     // Change the canvas (current view) size. mode: 'fit' scales the content
@@ -2370,6 +2864,7 @@
         selectedSpriteId: this.selectedSpriteId,
         fonts: (this.fonts || []).map(f => ({ family: f.family, src: f.src })),
         views: JSON.parse(JSON.stringify(this.views || {})),
+        linkViews: this.linkViews !== false,
         layers: this.layers.map(l => l.toJSON())
       };
     }
@@ -2440,7 +2935,13 @@
       const hw = (target.width * target.scaleX) / 2;
       const hh = (target.height * target.scaleY) / 2;
 
-      if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) return 'body';
+      if (Math.abs(lx) <= hw && Math.abs(ly) <= hh) {
+        // A selected brush canvas is dragged by its strokes only, so the
+        // sprites under the rest of the artboard stay clickable.
+        if (target.type === 'brush' && Array.isArray(target.strokes) &&
+            !DocumentModel.hitsBrushStroke(target, lx / (target.scaleX || 1), ly / (target.scaleY || 1))) return null;
+        return 'body';
+      }
       return null;
     }
 
@@ -2685,8 +3186,17 @@
       }
 
       if (this.doc.autoKey && this.doc.isPlaying === false) {
+        const frame = this.doc.currentFrame;
+        const tracks = target.keyframes || {};
         ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height'].forEach(p => {
-          if (target[p] !== this.origLayer[p]) target.addKeyframe(p, this.doc.currentFrame, target[p]);
+          if (target[p] === this.origLayer[p]) return;
+          const animated = Array.isArray(tracks[p]) && tracks[p].length > 0;
+          // Arranging things at frame 0 is layout, not animation: no keys
+          // until a property is animated or the playhead is elsewhere.
+          if (!animated && frame === 0) return;
+          // First key away from frame 0: keep where it started as the start key.
+          if (!animated) target.addKeyframe(p, 0, this.origLayer[p]);
+          target.addKeyframe(p, frame, target[p]);
         });
       }
 
@@ -2885,8 +3395,9 @@
         }
 
         // Draw selection outlines for all other selected sprites (e.g. from Ctrl+A / multi-selection)
-        if (this.doc.selectedSpriteIds && this.doc.selectedSpriteIds.size > 1 && (activeTool === 'move' || activeTool === 'direct')) {
-          for (const spId of this.doc.selectedSpriteIds) {
+        const multiSel = this.doc.getMultiSelection ? this.doc.getMultiSelection() : (this.doc.selectedSpriteIds || new Set());
+        if (multiSel.size > 1 && (activeTool === 'move' || activeTool === 'direct')) {
+          for (const spId of multiSel) {
             if (selSprite && spId === selSprite.id) continue;
             let otherSp = null;
             for (const layer of this.doc.layers) {
@@ -2910,7 +3421,7 @@
           // Visual Feedback HUD Badge
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);
-          const badgeText = `선택된 스프라이트: ${this.doc.selectedSpriteIds.size}개`;
+          const badgeText = `선택된 스프라이트: ${multiSel.size}개`;
           ctx.font = 'bold 11px sans-serif';
           const tw = ctx.measureText(badgeText).width;
           ctx.fillStyle = 'rgba(24, 24, 27, 0.9)';
@@ -3206,6 +3717,52 @@
       ctx.restore();
     }
 
+    // A video module: its current frame, clipped to the shape just drawn.
+    drawVideo(ctx, sprite, hw, hh) {
+      const mod = (sprite.modules || []).find(m => m.enabled !== false && m.type === 'video_player' && m.params && m.params.videoUrl);
+      if (!mod || typeof document === 'undefined') return;
+      const p = mod.params, url = safeUrl(String(p.videoUrl), true);
+      if (!url) return;
+      let v = sprite._video;
+      if (!v || sprite._videoSrc !== url) {
+        v = document.createElement('video');
+        v.playsInline = true; v.preload = 'auto'; v.muted = true;
+        v.src = url;
+        v.addEventListener('loadeddata', () => { if (window.jspenApp?.renderCanvas) window.jspenApp.renderCanvas(); });
+        sprite._video = v; sprite._videoSrc = url; sprite._videoMode = null;
+      }
+      v.loop = p.loop !== false && p.loop !== 'false';
+      v.muted = p.muted !== false && p.muted !== 'false';
+      const rate = parseFloat(p.rate);
+      if (isFinite(rate) && rate > 0 && v.playbackRate !== rate) v.playbackRate = rate;
+      const preview = this.mode === 'preview', rt = sprite.runtime || {};
+      if (sprite._videoMode !== this.mode) {
+        // Entering or leaving the preview: back to the start.
+        sprite._videoMode = this.mode;
+        try { v.currentTime = parseFloat(p.startAt) || 0; } catch (e) { /* not loaded yet */ }
+      }
+      if (preview && rt._videoSeek !== undefined) { try { v.currentTime = rt._videoSeek; } catch (e) { /* not loaded */ } delete rt._videoSeek; }
+      const play = preview && !!rt._videoPlay;
+      if (play && v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
+      else if (!play && !v.paused) v.pause();
+      ctx.save();
+      ctx.clip();
+      if (v.readyState >= 2 && v.videoWidth) {
+        const fit = p.fit || 'cover', W = hw * 2, H = hh * 2, iw = v.videoWidth, ih = v.videoHeight;
+        if (fit === 'fill') ctx.drawImage(v, -hw, -hh, W, H);
+        else if (fit === 'contain') { const k = Math.min(W / iw, H / ih); ctx.drawImage(v, -iw * k / 2, -ih * k / 2, iw * k, ih * k); }
+        else { const k = Math.max(W / iw, H / ih), sw = W / k, sh = H / k; ctx.drawImage(v, (iw - sw) / 2, (ih - sh) / 2, sw, sh, -hw, -hh, W, H); }
+      } else {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(-hw, -hh, hw * 2, hh * 2);
+        ctx.fillStyle = '#e4e4e7';
+        ctx.font = '13px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(v.error ? '영상 오류' : '▶ 영상', 0, 0);
+      }
+      ctx.restore();
+    }
+
     drawSprite(ctx, sprite) {
       // Sprites hidden at runtime by a trigger (hide_sprite) are skipped in preview.
       if (this.mode === 'preview' && sprite.runtime && sprite.runtime.visible === false) return;
@@ -3359,6 +3916,7 @@
           ctx.stroke();
           ctx.restore();
         }
+        this.drawVideo(ctx, sprite, hw, hh);
         const textMod = (sprite.modules || []).find(m => m.enabled !== false && m.type === 'text_label');
         if (textMod && textMod.params && textMod.params.text) {
           this.drawSpriteLabelText(ctx, sprite, hw, hh, lop, textMod.params);
@@ -3627,19 +4185,44 @@
           resultLines.push('');
           continue;
         }
+        // Break between words, like CSS `word-break: keep-all` (Korean words
+        // stay whole too); a single word wider than the box is split by
+        // character so it never overflows.
+        const fits = s => ctx.measureText(s).width <= maxWidth;
         let curLine = '';
-        for (let i = 0; i < para.length; i++) {
-          const char = para[i];
-          const testLine = curLine + char;
-          const testW = ctx.measureText(testLine).width;
-          if (testW <= maxWidth || curLine === '') {
-            curLine = testLine;
+        const tokens = para.split(/(\s+)/).filter(t => t !== '');
+        for (let ti = 0; ti < tokens.length; ti++) {
+          const tok = tokens[ti];
+          if (/^\s+$/.test(tok)) {
+            // Keep indentation at the start of a paragraph; drop the spaces
+            // a wrap lands on, as CSS does.
+            if (curLine !== '' || ti === 0) curLine += tok;
+            continue;
+          }
+          const testLine = curLine + tok;
+          if (curLine === '' || fits(testLine)) {
+            if (curLine === '' && !fits(tok)) {
+              // Overlong word: fill lines character by character.
+              for (const ch of tok) {
+                if (curLine === '' || fits(curLine + ch)) curLine += ch;
+                else { resultLines.push(curLine); curLine = ch; }
+              }
+            } else {
+              curLine = testLine;
+            }
           } else {
-            resultLines.push(curLine);
-            curLine = char;
+            resultLines.push(curLine.replace(/\s+$/, ''));
+            curLine = '';
+            if (fits(tok)) curLine = tok;
+            else {
+              for (const ch of tok) {
+                if (curLine === '' || fits(curLine + ch)) curLine += ch;
+                else { resultLines.push(curLine); curLine = ch; }
+              }
+            }
           }
         }
-        if (curLine) resultLines.push(curLine);
+        if (curLine) resultLines.push(curLine.replace(/\s+$/, ''));
       }
       if (sprite) {
         sprite._wrapCache = { text, maxWidth, font: fontKey, lines: resultLines };
@@ -3817,7 +4400,10 @@
 
       ctx.fillStyle = '#71717a';
       ctx.font = '9px monospace';
-      for (let wx = 0; wx <= this.doc.width; wx += 50) {
+      // Label spacing follows the zoom so the numbers never run together.
+      const steps = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+      const step = steps.find(s => s * this.zoom >= 48) || steps[steps.length - 1];
+      for (let wx = 0; wx <= this.doc.width; wx += step) {
         const sx = this.worldToScreen(wx, 0).x;
         if (sx >= rSize && sx <= cw) {
           ctx.beginPath(); ctx.moveTo(sx, rSize - 5); ctx.lineTo(sx, rSize); ctx.stroke();
@@ -3965,10 +4551,12 @@
           this.renderer.zoom = 1;
           this.renderer.centerArtboard();
         } else {
-          const factor = e.shiftKey ? 0.8 : 1.25;
-          this.zoomAt(sx, sy, factor);
+          // Left click zooms in; right click (or Shift+click) zooms out.
+          const zoomOut = (e && e.button === 2) || (e && e.shiftKey);
+          this.zoomAt(sx, sy, zoomOut ? 0.8 : 1.25);
         }
         if (this.onCanvasRender) this.onCanvasRender();
+        if (this.onZoomChange) this.onZoomChange();
         return;
       }
 
@@ -3990,13 +4578,14 @@
       if (this.activeTool === 'text') {
         const text = '텍스트';
         const sp = activeLayer.addSprite({
-          name: '텍스트: ' + text,
+          name: text,
           type: 'text',
           text: text,
           x: wx, y: wy,
           fontSize: 24,
           fill: '#ffffff'
         });
+        DrawingTools.fitTextBox(sp);
         this.doc.selectedSpriteId = sp.id;
         this.doc.saveState();
         if (this.onCommit) this.onCommit();
@@ -4004,6 +4593,26 @@
         if (typeof this.onTextCreated === 'function') this.onTextCreated(sp, true);
         return;
       }
+    }
+
+    // Size a text sprite's box to its text (one line per paragraph), so the
+    // selection frame and W/H match what is drawn. Returns false (and leaves
+    // the box alone) once the user has resized it by hand.
+    static fitTextBox(sp, force = false) {
+      if (!sp || sp.type !== 'text') return false;
+      if (!DrawingTools._textFit) DrawingTools._textFit = new WeakMap(); // sizes we set (not saved)
+      const last = DrawingTools._textFit.get(sp);
+      if (!force && last && (last.w !== sp.width || last.h !== sp.height)) return false;
+      const c = DrawingTools._measureCtx || (DrawingTools._measureCtx = document.createElement('canvas').getContext('2d'));
+      const fs = sp.fontSize || 16;
+      c.font = `${sp.fontWeight || 'normal'} ${fs}px ${PhotoshopCanvas.fontStack(sp.fontFamily)}`;
+      const lines = String(sp.text || ' ').split('\n');
+      const w = Math.max(...lines.map(l => c.measureText(l || ' ').width));
+      sp.width = Math.max(24, Math.ceil(w + 12));
+      sp.height = Math.max(fs + 8, Math.ceil(lines.length * fs * 1.35 + 8));
+      sp._wrapCache = null;
+      DrawingTools._textFit.set(sp, { w: sp.width, h: sp.height });
+      return true;
     }
 
     handleMouseMove(wx, wy) {
@@ -4587,9 +5196,9 @@
         key: (k) => !!bus.keyState[k],
         scroll: { y: bus.scroll?.scrollY || 0, progress: eng.scrollProgress() },
         vars: {
-          get: (n) => bus.vars.get(String(n)),
-          set: (n, v) => { bus.vars.set(String(n), v); },
-          add: (n, d = 1) => { const v = (Number(bus.vars.get(String(n))) || 0) + Number(d); bus.vars.set(String(n), v); return v; }
+          get: (n) => eng.getVar(n, sprite),
+          set: (n, v) => { eng.varsFor(sprite).set(n, v); },
+          add: (n, d = 1) => { const v = (Number(eng.getVar(n, sprite)) || 0) + Number(d); eng.varsFor(sprite).set(n, v); return v; }
         },
         emit: (name, payload) => bus.emitSignal(String(name), sprite.id, payload),
         hasSignal: (name) => bus.hasSignal(String(name)),
@@ -4605,15 +5214,922 @@
       try { compiled.fn(api); } catch (e) { fail(e); }
     }
 
+    // ---------------- Action blocks (action_rules) ----------------
+    // "언제 → 무엇을": when the module's trigger condition fires, its steps run
+    // from the top. A step with a duration animates over that time and the next
+    // one starts after it; instant steps run in the same frame. Steps are plain
+    // data, so a file can never run code through them.
+    static actionTakesTime(step) {
+      if (!step) return false;
+      if (step.type === 'wait') return (Number(step.seconds) || 0) > 0;
+      return ['move_by', 'move_to', 'rotate_by', 'scale_to', 'fade_to', 'color_to', 'reset', 'animate_var'].includes(step.type) && (Number(step.duration) || 0) > 0;
+    }
+
+    // Did the module's condition fire on this frame? "Always" fires once at the start.
+    actionFired(mod, sprite) {
+      const cond = (mod.params && mod.params.condition) || 'always';
+      const rt = sprite.runtime;
+      if (cond === 'always') {
+        rt._actStarted = rt._actStarted || {};
+        if (rt._actStarted[mod.id]) return false;
+        rt._actStarted[mod.id] = true;
+        return true;
+      }
+      this.evaluateCondition(mod, sprite, this.bus);
+      const st = rt._cond && rt._cond[mod.id];
+      return !!(st && st.lastFired === this.bus.time);
+    }
+
+    runActions(sprite, mod, p, fired, dt) {
+      const rt = sprite.runtime;
+      rt._acts = rt._acts || {};
+      let st = rt._acts[mod.id];
+      const steps = Array.isArray(p.steps) ? p.steps : [];
+      if (fired && steps.length && !(st && st.running && p.retrigger === 'ignore')) {
+        st = rt._acts[mod.id] = { running: true, i: 0, t: 0, from: null, holds: st ? st.holds : {} };
+      }
+      if (!st) return;
+      if (st.running) {
+        let left = dt;
+        for (let guard = 0; st.running && guard <= steps.length + 1; guard++) {
+          if (st.i >= steps.length) {
+            if (p.repeat === 'loop' && steps.some(s => ModuleEngine.actionTakesTime(s))) { st.i = 0; st.t = 0; st.from = null; continue; }
+            st.running = false;
+            break;
+          }
+          const done = this.runActionStep(sprite, steps[st.i] || {}, st, left);
+          if (!done) break;
+          if (ModuleEngine.actionTakesTime(steps[st.i])) left = 0; // the next timed step starts on the next frame
+          st.i++; st.t = 0; st.from = null;
+        }
+      }
+      this.applyActionHolds(st);
+    }
+
+    // Scale and "show a variable" have to be applied every frame (scale is reset
+    // each frame, a variable can change at any time).
+    applyActionHolds(st) {
+      for (const [id, h] of Object.entries(st.holds || {})) {
+        const sp = this.doc.findSpriteById(id);
+        if (!sp) continue;
+        if (h.scale !== undefined) { sp.runtime.scaleX *= h.scale; sp.runtime.scaleY *= h.scale; }
+        if (h.showVar) {
+          const v = Number(this.getVar(h.showVar.name, h.showVar.owner ? this.doc.findSpriteById(h.showVar.owner) : null)) || 0;
+          ModuleEngine.setText(sp, (h.showVar.prefix || '') + (Number.isInteger(v) ? String(v) : v.toFixed(2)) + (h.showVar.suffix || ''));
+        }
+      }
+    }
+
+    // Runs one step for this frame; true when it has finished.
+    runActionStep(sprite, step, st, dt) {
+      const tgt = step.spriteId ? this.doc.findSpriteById(step.spriteId) : sprite;
+      if (!tgt) return true;
+      const rt = tgt.runtime, num = (v, d = 0) => { const n = Number(v); return isFinite(n) ? n : d; };
+      const hold = () => (st.holds[tgt.id] = st.holds[tgt.id] || {});
+      // Timed steps: progress 0..1 with easing; the start values are read once.
+      const timed = (capture, apply) => {
+        if (st.from === null) {
+          st.from = capture();
+          if (step.fromStart) { apply(st.from, ModuleEngine.ease(step.ease || 'easeOutCubic', 0)); return false; }
+        }
+        const d = Math.max(0, num(step.duration));
+        st.t += dt;
+        const k = d > 0 ? Math.min(1, st.t / d) : 1;
+        apply(st.from, ModuleEngine.ease(step.ease || 'easeOutCubic', k));
+        return k >= 1;
+      };
+      switch (step.type) {
+        case 'move_by':
+          return timed(() => ({ x: rt.x, y: rt.y }), (f, e) => { rt.x = f.x + num(step.dx) * e; rt.y = f.y + num(step.dy) * e; });
+        case 'move_to':
+          return timed(() => ({ x: rt.x, y: rt.y }), (f, e) => { rt.x = f.x + (num(step.x, tgt.x) - f.x) * e; rt.y = f.y + (num(step.y, tgt.y) - f.y) * e; });
+        case 'rotate_by':
+          return timed(() => ({ r: rt.rotation || 0 }), (f, e) => { rt.rotation = f.r + num(step.deg) * e; });
+        case 'scale_to':
+          return timed(() => ({ s: hold().scale !== undefined ? hold().scale : 1 }), (f, e) => { hold().scale = f.s + (num(step.scale, 1) - f.s) * e; });
+        case 'fade_to':
+          return timed(() => ({ o: rt.opacity }), (f, e) => { rt.opacity = Math.max(0, Math.min(1, f.o + (num(step.opacity, 1) - f.o) * e)); });
+        case 'color_to':
+          return timed(() => {
+            if (rt._origFill === undefined) rt._origFill = tgt.fill;
+            return { c: tgt.fill };
+          }, (f, e) => { tgt.fill = e >= 1 ? String(step.color || f.c) : ModuleEngine.mixColor(f.c, String(step.color || f.c), e); });
+        case 'reset':
+          return timed(() => ({ x: rt.x, y: rt.y, r: rt.rotation || 0, o: rt.opacity, s: hold().scale !== undefined ? hold().scale : 1, c: tgt.fill }), (f, e) => {
+            rt.x = f.x + (tgt.x - f.x) * e; rt.y = f.y + (tgt.y - f.y) * e;
+            rt.rotation = f.r + ((tgt.rotation || 0) - f.r) * e;
+            rt.opacity = f.o + ((tgt.opacity ?? 1) - f.o) * e;
+            hold().scale = f.s + (1 - f.s) * e;
+            if (rt._origFill !== undefined) tgt.fill = e >= 1 ? rt._origFill : ModuleEngine.mixColor(f.c, rt._origFill, e);
+          });
+        case 'show': tgt.visible = true; rt.visible = true; return true;
+        case 'hide': rt.visible = false; return true;
+        case 'toggle_visible': {
+          const shown = tgt.visible !== false && rt.visible !== false;
+          if (shown) rt.visible = false; else { tgt.visible = true; rt.visible = true; }
+          return true;
+        }
+        case 'set_text': ModuleEngine.setText(tgt, String(step.text ?? '')); return true;
+        case 'show_var':
+          if (step.varName) hold().showVar = { name: String(step.varName), prefix: step.prefix, suffix: step.suffix, owner: sprite.id };
+          return true;
+        case 'emit': if (step.signal) this.bus.emitSignal(this.fillVars(step.signal, sprite), sprite.id); return true;
+        case 'set_var':
+        case 'add_var': {
+          if (!step.varName) return true;
+          const name = String(step.varName), vars = this.varsFor(sprite);
+          let v = step.type === 'set_var' ? num(step.value) : (Number(vars.get(name)) || 0) + num(step.value, 1);
+          if (step.limit) {
+            const lo = num(step.min), hi = num(step.max, lo);
+            // Wrap: past the top starts again at the bottom (and back), e.g. slide 4 -> 0.
+            if (step.wrap) v = v > hi ? lo : (v < lo ? hi : v);
+            else v = Math.max(lo, Math.min(hi, v));
+          }
+          vars.set(name, v);
+          if (!name.includes('~')) this.bus.emitSignal('var_' + name, sprite.id, v);
+          return true;
+        }
+        case 'animate_var': {
+          if (!step.varName) return true;
+          const name = String(step.varName), vars = this.varsFor(sprite);
+          return timed(() => ({ v: Number(vars.get(name)) || 0, to: step.toVar ? Number(vars.get(String(step.toVar))) || 0 : num(step.to) }), (f, e) => {
+            vars.set(name, e >= 1 ? f.to : f.v + (f.to - f.v) * e);
+            if (e >= 1 && !name.includes('~')) this.bus.emitSignal('var_' + name, sprite.id, f.to);
+          });
+        }
+        case 'if_var': {
+          const v = Number(this.getVar(step.varName, sprite)) || 0;
+          const k = step.valueVar ? Number(this.getVar(step.valueVar, sprite)) || 0 : num(step.value);
+          const ok = { '>': v > k, '>=': v >= k, '<': v < k, '<=': v <= k, '==': v === k, '!=': v !== k }[step.compare || '>='];
+          if (!ok) {
+            // Default: stop here. 'skip': jump over the next steps and go on.
+            if (step.onFail === 'skip') st.i += Math.max(1, Math.round(num(step.skip, 1)));
+            else st.running = false;
+          }
+          return true;
+        }
+        case 'wait':
+          st.t += dt;
+          return st.t >= Math.max(0, num(step.seconds));
+        case 'sound': ModuleEngine.playSynth(step.sound || 'pop', Math.max(0, Math.min(1, num(step.volume, 0.6)))); return true;
+        case 'open_link': if (step.url) this.navigateHyperlink(String(step.url), step.newTab === false ? '_self' : '_blank'); return true;
+        case 'go_to': {
+          if (!step.spriteId) return true;
+          const dur = Math.max(0.05, num(step.duration, 0.6));
+          if (step.transition === 'fade') {
+            this.bus.fade = { start: this.bus.time, duration: dur };
+            this.queueNavigation(this.bus.time + dur / 2, tgt, { smooth: false });
+          } else if (typeof this.onNavigateAnchor === 'function') this.onNavigateAnchor(tgt, { smooth: step.transition !== 'instant', duration: dur });
+          return true;
+        }
+        case 'trigger': tgt.runtime.isTriggered = true; this.bus.activeTriggerTargets.add(tgt.id); return true;
+        case 'toggle_state': sprite.runtime.toggleState = !!num(step.value); return true;
+        case 'counter_state': sprite.runtime.counterValue = Number(this.getVar(step.varName, sprite)) || 0; return true;
+        case 'toggle_layer': { const l = step.layerId ? this.doc.getLayer(step.layerId) : null; if (l) l.visible = !l.visible; return true; }
+        case 'set_filter': {
+          if (!step.filter) return true;
+          const holder = step.layerId ? this.doc.getLayer(step.layerId) : tgt;
+          if (!holder) return true;
+          if (!holder.filters) holder.filters = {};
+          holder.filters[String(step.filter)] = num(step.value, 100);
+          return true;
+        }
+        default: return true;
+      }
+    }
+
+    // ---------------- Value links ----------------
+    linkTargets(sprite, layer, p) {
+      const all = () => this.doc.layers.flatMap(l => l.sprites);
+      switch (p.target) {
+        case 'sprite': { const t = p.targetSpriteId && this.doc.findSpriteById(p.targetSpriteId); return t ? [t] : []; }
+        case 'layer': {
+          const l = p.targetLayerId ? this.doc.layers.find(x => x.id === p.targetLayerId) : layer;
+          return l ? l.sprites.filter(x => x.runtime) : [];
+        }
+        case 'name': {
+          const part = String(p.targetName || '').trim();
+          return part ? all().filter(x => x.runtime && String(x.name || '').includes(part)) : [];
+        }
+        default: return [sprite];
+      }
+    }
+
+    // A list of transforms, in order. State (smoothing) is kept per module,
+    // per target and per step.
+    runTransforms(steps, v, sprite, mod, key, dt, clock, ctx = {}) {
+      if (!Array.isArray(steps)) return v;
+      const rt = sprite.runtime;
+      rt._tf = rt._tf || {};
+      const num = (x, d = 0) => { const n = parseFloat(x); return isFinite(n) ? n : d; };
+      steps.forEach((st, i) => {
+        if (!st || st.enabled === false) return;
+        switch (st.type) {
+          case 'map': {
+            const ref = num(st.ref);
+            let t;
+            if (st.mode === 'match') t = Math.abs(v - ref) < 1e-4 ? 1 : 0;
+            else if (st.mode === 'near') t = Math.max(0, 1 - Math.abs(v - ref) / Math.max(1e-6, num(st.width, 1)));
+            else {
+              const a = num(st.inMin), b = num(st.inMax, 1);
+              t = b !== a ? (v - a) / (b - a) : 0;
+              if (st.clamp !== false) t = Math.max(0, Math.min(1, t));
+              if (st.ease && st.ease !== 'linear' && t >= 0 && t <= 1) t = ModuleEngine.ease(st.ease, t);
+            }
+            v = num(st.outMin) + t * (num(st.outMax, 1) - num(st.outMin));
+            break;
+          }
+          case 'math': {
+            const k = num(st.k, 1);
+            v = { add: v + k, subtract: v - k, multiply: v * k, divide: k !== 0 ? v / k : 0, mod: k !== 0 ? ((v % k) + k) % k : 0,
+              min: Math.min(v, k), max: Math.max(v, k), pow: Math.pow(v, k), abs: Math.abs(v), round: Math.round(v), floor: Math.floor(v),
+              negate: -v, sin: Math.sin(v * Math.PI / 180) * k, cos: Math.cos(v * Math.PI / 180) * k }[st.op || 'multiply'];
+            if (!isFinite(v)) v = 0;
+            break;
+          }
+          case 'clamp': v = Math.max(num(st.min), Math.min(num(st.max, 1), v)); break;
+          case 'latch': {
+            // Once not 0, stays (the value it had then).
+            const lk = mod.id + ':' + key + ':' + i;
+            const S = rt._tf[lk] || (rt._tf[lk] = { on: false, v: 0 });
+            if (!S.on && v !== 0) { S.on = true; S.v = v; }
+            if (S.on) v = S.v;
+            break;
+          }
+          case 'pulse': {
+            // 1 on the frame the value changed, else 0 (the first frame is not a change).
+            const pk = mod.id + ':' + key + ':' + i;
+            const had = Object.prototype.hasOwnProperty.call(rt._tf, pk), prevV = rt._tf[pk];
+            rt._tf[pk] = v;
+            v = had && prevV !== v ? 1 : 0;
+            break;
+          }
+          case 'sum': {
+            // Adds the value every frame (no time factor), kept between min and max.
+            const sk = mod.id + ':' + key + ':' + i;
+            const lo = num(st.min, -Infinity), hi = num(st.max, Infinity);
+            const S = rt._tf[sk] || (rt._tf[sk] = { v: Math.max(lo, Math.min(hi, num(st.start, 0))) });
+            S.v = Math.max(lo, Math.min(hi, S.v + v));
+            v = S.v;
+            break;
+          }
+          case 'rem': { const k = num(st.k, 1); v = k !== 0 ? v % k : 0; break; }
+          case 'sequence': {
+            const n = Math.max(1, Math.round(num(st.count, 1))), raw = Math.max(0, Math.floor(v));
+            const mode = ctx.loopMode || 'infinite';
+            if (mode === 'once') v = Math.min(n - 1, raw);
+            else if (mode === 'pingpong' && n > 1) { const f = raw % (2 * n - 2); v = f < n ? f : 2 * n - 2 - f; }
+            else v = raw % n;
+            break;
+          }
+          case 'accumulate': {
+            // Adds value × seconds every frame (speed -> distance).
+            const ak = mod.id + ':' + key + ':' + i;
+            const A = rt._tf[ak] || (rt._tf[ak] = { v: 0 });
+            A.v += v * dt;
+            v = A.v;
+            break;
+          }
+          case 'smooth': {
+            const sk = mod.id + ':' + key + ':' + i;
+            const S = rt._tf[sk] || (rt._tf[sk] = { v: st.start === 'zero' ? 0 : v, vel: 0 });
+            if (st.mode === 'spring') {
+              const k = num(st.stiffness, 120), c = num(st.damping, 14), h = Math.min(dt, 0.05);
+              for (let t = 0; t < dt - 1e-9; t += h) {
+                const step = Math.min(h, dt - t);
+                S.vel += ((v - S.v) * k - S.vel * c) * step;
+                S.v += S.vel * step;
+              }
+            } else {
+              const spd = parseFloat(st.speed);
+              S.v += (v - S.v) * (spd === Infinity ? 1 : 1 - Math.exp(-num(st.speed, 8) * dt));
+            }
+            v = S.v;
+            break;
+          }
+          case 'wave': {
+            const shape = st.shape || 'sine';
+            let w = shape === 'noise' ? ModuleEngine.noise1(v * num(st.freq, 1) + num(st.phase) / 360) : ModuleEngine.waveShape(shape, v * num(st.freq, 1) + num(st.phase) / 360);
+            // Dying away (e.g. a jelly wobble) and fading out over the input (time).
+            if (num(st.decay) > 0) w *= Math.exp(-num(st.decay) * Math.max(0, v));
+            if (num(st.fadeOut) > 0) w *= Math.max(0, 1 - Math.max(0, v) / num(st.fadeOut));
+            v = num(st.center) + w * num(st.amp, 1);
+            break;
+          }
+          case 'combine': {
+            let o = this.readInput(st.with || 'variable', st, sprite, ctx, clock);
+            if (!isFinite(o)) o = 0;
+            v = { multiply: v * o, add: v + o, subtract: v - o, min: Math.min(v, o), max: Math.max(v, o), mix: v + (o - v) * Math.max(0, Math.min(1, num(st.amount, 0.5))) }[st.op || 'multiply'];
+            if (!isFinite(v)) v = 0;
+            break;
+          }
+          case 'step': {
+            const size = num(st.size, 1);
+            if (size > 0) v = Math.round(v / size) * size;
+            break;
+          }
+          case 'wrap': {
+            const a = num(st.min), b = num(st.max, 1), span = b - a;
+            if (span > 0) v = a + (((v - a) % span) + span) % span;
+            break;
+          }
+          default: break;
+        }
+      });
+      return v;
+    }
+
+    // Smooth 1D value noise in -1..1 (random but continuous).
+    static noise1(x) {
+      const i = Math.floor(x), fr = x - i, h = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+      const u = fr * fr * (3 - 2 * fr);
+      return h(i) * (1 - u) + h(i + 1) * u;
+    }
+
+    // One value link may write several props of a target in a frame: they are
+    // gathered into one effect (applyFx), flushed after the module ran.
+    addFx(tgt, mod, key, v) {
+      const pend = this._fxPending || (this._fxPending = new Map());
+      const k = tgt.id;
+      if (!pend.has(k)) pend.set(k, { tgt, mod, fx: {} });
+      pend.get(k).fx[key] = v;
+    }
+
+    flushFx() {
+      if (!this._fxPending || !this._fxPending.size) return;
+      for (const { tgt, mod, fx } of this._fxPending.values()) this.applyFx(tgt, mod, fx);
+      this._fxPending.clear();
+    }
+
+    writeLinkOutput(tgt, owner, mod, p, v) {
+      const prop = p.outputProperty || 'none';
+      if (prop === 'none') return;
+      if (prop === 'signal') {
+        // Rising (0 -> not 0), falling, or every frame while not 0.
+        const rt = tgt.runtime, k = '_sig_' + mod.id, was = !!rt[k], on = v !== 0;
+        rt[k] = on;
+        const when = p.signalWhen || 'rise', kv = '_sigv_' + mod.id, changed = rt[kv] !== v;
+        rt[kv] = v;
+        if ((when === 'rise' && on && !was) || (when === 'fall' && !on && was) || (when === 'while' && on) || (when === 'change' && changed)) {
+          const fmt = x => Number.isInteger(x) ? String(x) : String(+x.toFixed(2));
+          const name = String(p.outSignal || '').replace(/\{value\}/g, fmt(v)).replace(/\{value-1\}/g, fmt(v - 1));
+          if (name) this.bus.emitSignal(this.fillVars(name, owner), owner.id, v);
+        }
+        return;
+      }
+      if (prop === 'trigger') { if (v !== 0) { tgt.runtime.isTriggered = true; this.bus.activeTriggerTargets.add(tgt.id); } return; }
+      if (prop === 'toggle') { tgt.runtime.toggleState = v !== 0; return; }
+      if (prop === 'counter') { tgt.runtime.counterValue = v; return; }
+      if (prop === 'step') { tgt.runtime.step = v; return; }
+      if (prop === 'presetParam') { if (mod._presetMod && p.outParam) { mod._presetMod.params = mod._presetMod.params || {}; mod._presetMod.params[p.outParam] = v; } return; }
+      if (prop === 'runtime') { if (p.outParam) tgt.runtime[p.outParam] = v; return; }
+      if (prop === 'visible') { tgt.runtime.visible = v !== 0; return; }
+      if (prop === 'stroke' || prop === 'textColor') {
+        const rt = tgt.runtime, t = Math.max(0, Math.min(1, v));
+        const lbl = (tgt.modules || []).find(x => x.type === 'text_label' && x.enabled !== false);
+        if (rt._ssBase === undefined) rt._ssBase = { stroke: tgt.stroke, label: lbl ? lbl.params?.color : undefined, fill: tgt.fill, textColor: tgt.textColor };
+        const from = p.outColorMin || null;
+        if (prop === 'stroke') { tgt.stroke = ModuleEngine.mixColor(from || rt._ssBase.stroke, String(p.outColorMax || '#ffffff'), t); return; }
+        if (lbl) lbl.params.color = ModuleEngine.mixColor(from || rt._ssBase.label || '#ffffff', String(p.outColorMax || '#ffffff'), t);
+        else if (tgt.type === 'text') tgt.fill = ModuleEngine.mixColor(from || rt._ssBase.fill, String(p.outColorMax || '#ffffff'), t);
+        else tgt.textColor = ModuleEngine.mixColor(from || rt._ssBase.textColor || '#ffffff', String(p.outColorMax || '#ffffff'), t);
+        return;
+      }
+      if (prop === 'var') { if (p.outVar) this.varsFor(owner).set(p.outVar, v); return; }
+      if (prop === 'fill') {
+        const rt = tgt.runtime;
+        if (rt._origFill === undefined) rt._origFill = tgt.fill;
+        const col = c => c === '' ? tgt.fill : c === '$base' ? rt._origFill : String(c || '#ffffff');
+        tgt.fill = ModuleEngine.mixColor(col(p.outColorMin), p.outColorMax === '$base' ? rt._origFill : String(p.outColorMax || '#38bdf8'), Math.max(0, Math.min(1, v)));
+        return;
+      }
+      if (prop === 'text') {
+        const rt = tgt.runtime;
+        if (p.textMode === 'reveal') {
+          // The first n characters of the sprite's own text (+ a blinking cursor).
+          if (rt._revealFull === undefined) rt._revealFull = ModuleEngine.getText(tgt);
+          const chars = Array.from(rt._revealFull), n = Math.max(0, Math.min(chars.length, Math.floor(v)));
+          const typing = n > 0 && n < chars.length;
+          const cur = p.textCursor && (typing || Math.floor(this.bus.time * 2) % 2 === 0) ? String(p.textCursor) : '';
+          ModuleEngine.setText(tgt, chars.slice(0, n).join('') + cur);
+          return;
+        }
+        ModuleEngine.setText(tgt, String(p.textPrefix || '') + ModuleEngine.formatNumber(v, parseFloat(p.textDecimals) || 0, !!p.textSeparator) + String(p.textSuffix || ''));
+        return;
+      }
+      if (prop === 'tilt') {
+        const rt = tgt.runtime;
+        rt.tiltAngle = p.outputMode === 'add' ? (rt.tiltAngle || 0) + v : (p.outputMode === 'multiply' ? (rt.tiltAngle || 0) * v : v);
+        return;
+      }
+      const add = p.outputMode === 'add' || p.outputMode === 'offset', mul = p.outputMode === 'multiply';
+      if (add && ['x', 'y', 'rotation', 'opacity'].includes(prop)) { this.addFx(tgt, mod, prop, v); return; }
+      if (add && prop === 'filter_hueRotate') { this.addFx(tgt, mod, 'hue', v); return; }
+      if (mul && (prop === 'scale' || prop === 'scaleX' || prop === 'scaleY')) {
+        if (prop !== 'scaleY') this.addFx(tgt, mod, 'sx', v);
+        if (prop !== 'scaleX') this.addFx(tgt, mod, 'sy', v);
+        return;
+      }
+      if (mul && prop === 'opacity') { const base = tgt.opacity ?? 1; this.addFx(tgt, mod, 'opacity', base * v - base); return; }
+      if (add || p.outputMode === 'offset') { this.offsetProp(tgt, mod, prop, v); return; }
+      if (mul) {
+        const rt = tgt.runtime;
+        if (prop === 'scale') { rt.scaleX *= v; rt.scaleY *= v; }
+        else if (prop.startsWith('filter_')) ModuleEngine.setProp(tgt, prop, (Number(ModuleEngine.getProp(tgt, prop)) || 0) * v);
+        else ModuleEngine.setProp(tgt, prop, (Number(ModuleEngine.getProp(tgt, prop)) || 0) * v);
+        return;
+      }
+      ModuleEngine.setProp(tgt, prop, v);
+    }
+
+    // ---------------- Presets ----------------
+    // Narrow modules run as basic blocks: each preset expands its settings
+    // into value links / action blocks (the file keeps the preset). Off: the
+    // old implementations (kept while the presets are compared with them).
+    static get presetsOn() { return ModuleEngine._presetsOn !== false; }
+    static set presetsOn(v) { ModuleEngine._presetsOn = !!v; }
+
+    static presetDefs() {
+      const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+      // A value link with the preset's own "멈추면".
+      const L = (o) => Object.assign({ steps: [], target: 'self', outputMode: 'set', sourceWhen: 'always' }, o, { type: 'value_link' });
+      const wave = (o) => Object.assign({ type: 'wave', shape: 'sine', freq: 1, amp: 1, center: 0, phase: 0 }, o);
+      // An action block; condition '$module' = the preset's own condition.
+      const A = (when, steps) => Object.assign({ type: 'action_rules', repeat: 'once', retrigger: 'restart', steps }, when);
+      // The old modules eased a share of the way per frame; same speed at 60 fps.
+      const perFrame = share => share >= 1 ? Infinity : -Math.log(Math.max(0.0001, 1 - Math.min(0.9999, share))) * 60;
+      // "startOn": load = at the start, visible = when on screen, cond = the preset's condition.
+      const startOn = (p) => p.startOn === 'load' ? { condition: 'always' } : p.startOn === 'cond' ? { condition: '$module' } : { condition: 'on_view_enter' };
+      const math = (op, k) => ({ type: 'math', op, k });
+      return {
+        motion_wave: (p) => {
+          const amp = num(p.amplitude, 12), freq = num(p.frequency, 1.5), shape = p.shape || 'sine', ph = num(p.phase, 0);
+          const w = (prop, o = {}) => L({ source: 'doc_time', steps: [wave(Object.assign({ shape, freq, amp, phase: ph }, o))], outputProperty: prop, outputMode: 'add' });
+          if (p.axis === 'x') return [w('x')];
+          if (p.axis === 'rotation') return [w('rotation')];
+          if (p.axis === 'both') return [w('x', { phase: ph + 90 }), w('y')];
+          if (p.axis === 'figure8') return [w('x'), w('y', { freq: freq * 2, phase: ph * 2, amp: amp * 0.5 })];
+          return [w('y')];
+        },
+        pulse_scale: (p) => {
+          const lo = num(p.minScale, 0.9), hi = num(p.maxScale, 1.1);
+          return [L({ source: 'doc_time', steps: [wave({ shape: p.shape || 'sine', freq: num(p.speed, 2), amp: (hi - lo) / 2, center: (hi + lo) / 2, phase: num(p.phase, 0) })],
+            outputProperty: p.axis === 'x' ? 'scaleX' : p.axis === 'y' ? 'scaleY' : 'scale', outputMode: 'multiply' })];
+        },
+        blink_fade: (p) => {
+          const c = v => Math.max(0, Math.min(1, v));
+          const lo = c(num(p.minOpacity, 0.2)), hi = c(num(p.maxOpacity, 1));
+          return [L({ source: 'doc_time', steps: [wave({ shape: p.shape || 'sine', freq: num(p.speed, 1), amp: (hi - lo) / 2, center: (hi + lo) / 2 })], outputProperty: 'opacity', outputMode: 'multiply' })];
+        },
+        rainbow_shift: (p) => [L({ source: 'active_time', steps: [math('multiply', num(p.speed, 60)), { type: 'wrap', min: 0, max: 360 }], outputProperty: 'filter_hueRotate', outputMode: 'add' })],
+        shake_vibrate: (p) => {
+          const I = num(p.intensity, 8), rate = Math.max(1, num(p.rate, 60)), fade = num(p.fadeTime, 0);
+          const j = (prop, ph) => L({ source: 'time', steps: [wave({ shape: 'noise', freq: rate, amp: I / 2, phase: ph, fadeOut: fade })], outputProperty: prop, outputMode: 'add' });
+          if (p.axis === 'x') return [j('x', 0)];
+          if (p.axis === 'y') return [j('y', 0)];
+          if (p.axis === 'rotation') return [j('rotation', 0)];
+          return [j('x', 0), j('y', 9000)];
+        },
+        random_wander: (p) => {
+          const spd = num(p.speed, 0.4), r = num(p.radius, 30), seed = num(p.seed, 1) * 3600;
+          const n = (prop, amp, ph) => L({ source: 'doc_time', steps: [wave({ shape: 'noise', freq: spd * 1.2, amp, phase: seed + ph })], outputProperty: prop, outputMode: 'add' });
+          const out = [n('x', r, 0), n('y', r, 7777)];
+          if (num(p.rotate, 0)) out.push(n('rotation', num(p.rotate, 0), 0));
+          return out;
+        },
+        squash_stretch: (p) => {
+          const every = num(p.repeatEvery, 0), amt = num(p.amount, 0.25);
+          const pre = every > 0 ? [{ type: 'wrap', min: 0, max: every }] : [];
+          const w = (prop, a) => L({ source: 'time', steps: [...pre, wave({ freq: num(p.frequency, 3), amp: a, center: 1, decay: num(p.damping, 3) })], outputProperty: prop, outputMode: 'multiply' });
+          return [w('scaleX', amt), w('scaleY', -amt)];
+        },
+        orbit_spin: (p) => {
+          const spd = num(p.speedDegPerSec, 45), start = num(p.startAngle, 0), radius = num(p.radius, 0);
+          const ang = [math('multiply', spd), math('add', start)];
+          const out = [];
+          if (p.selfRotate !== false && p.selfRotate !== 'false') out.push(L({ source: 'active_time', steps: [...ang, { type: 'wrap', min: -360, max: 360 }], outputProperty: 'rotation', outputMode: 'add' }));
+          if (radius > 0) {
+            out.push(L({ source: 'active_time', steps: [...ang, math('cos', radius)], outputProperty: 'x', outputMode: 'add' }));
+            out.push(L({ source: 'active_time', steps: [...ang, math('sin', radius)], outputProperty: 'y', outputMode: 'add' }));
+          }
+          return out;
+        },
+        marquee_loop: (p, sprite, doc) => {
+          const dir = p.direction || 'left', horiz = dir === 'left' || dir === 'right';
+          const size = horiz ? sprite.width * Math.abs(sprite.scaleX || 1) : sprite.height * Math.abs(sprite.scaleY || 1);
+          const edge = horiz ? doc.width : doc.height, span = edge + size + Math.max(0, num(p.gap, 0));
+          const pos = horiz ? sprite.x : sprite.y, half = size / 2, sign = dir === 'left' || dir === 'up' ? -1 : 1;
+          const top = sign < 0 ? pos + half : edge + half - pos;
+          return [L({ source: 'active_time', steps: [math('multiply', num(p.speed, 80)), { type: 'wrap', min: top - span, max: top }, math('multiply', sign)],
+            outputProperty: horiz ? 'x' : 'y', outputMode: 'add' })];
+        },
+        mouse_tilt_3d: (p, sprite, doc, mod) => {
+          const maxTilt = num(p.maxTilt, 20) || 20, strength = 800 / Math.max(100, num(p.perspective, 800) || 800), squash = maxTilt / 300 * strength;
+          const vx = 'self.~tiltx:' + mod.id, vy = 'self.~tilty:' + mod.id;
+          const follow = (src, v) => L({ source: src, sourceWhen: 'hover', steps: [{ type: 'clamp', min: -1, max: 1 }, { type: 'smooth', mode: 'lerp', speed: 10 }], outputProperty: 'var', outVar: v });
+          const sq = (v, prop) => L({ source: 'variable', varName: v, steps: [math('abs'), math('multiply', -squash), math('add', 1)], outputProperty: prop, outputMode: 'multiply', onStop: 'reset' });
+          return [follow('mouse_rel_x', vx), follow('mouse_rel_y', vy),
+            L({ source: 'variable', varName: vx, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: vy }, math('multiply', maxTilt * 0.25 * strength)], outputProperty: 'tilt' }),
+            sq(vx, 'scaleX'), sq(vy, 'scaleY')];
+        },
+        look_at: (p, sprite, doc) => {
+          const t = p.targetLayerId && doc.getLayer ? doc.getLayer(p.targetLayerId)?.primarySprite : null;
+          return [L({ source: t ? 'target_angle' : 'mouse_angle', sourceSpriteId: t ? t.id : '', steps: [math('add', num(p.rotationOffset, 0))], outputProperty: 'rotation' })];
+        },
+        // ---- text, state and events ----
+        count_up: (p) => {
+          const v = 'self.~count', from = num(p.from, 0), to = num(p.to, from);
+          return [
+            A({ condition: 'always' }, [{ type: 'set_var', varName: v, value: from }]),
+            A(startOn(p), [{ type: 'set_var', varName: v, value: from }, { type: 'animate_var', varName: v, to, duration: Math.max(0.01, num(p.duration, 1.6)), ease: p.easing || 'easeOutCubic', fromStart: true }]),
+            L({ source: 'variable', varName: v, outputProperty: 'text', textMode: 'number', textDecimals: num(p.decimals, 0), textSeparator: p.separator !== false, textPrefix: p.prefix || '', textSuffix: p.suffix || '' })];
+        },
+        typewriter: (p, sprite) => {
+          const v = 'self.~typed', len = Array.from(ModuleEngine.getText(sprite)).length, cps = Math.max(1, num(p.charsPerSec, 14));
+          const typeT = len / cps, delay = Math.max(0, num(p.startDelay, 0.3));
+          const steps = [{ type: 'set_var', varName: v, value: 0 }, { type: 'wait', seconds: delay }, { type: 'animate_var', varName: v, to: len + 0.0001, duration: typeT, ease: 'linear', fromStart: true }];
+          let run;
+          if (p.loop) {
+            // n(u) = min(len, u·cps) − max(0, (u − type − hold)·2cps), u = time in the cycle.
+            const hold = Math.max(0, num(p.holdSec, 1.5)), cyc = typeT + hold + typeT / 2 + 0.4;
+            const clk = 'self.~twclock', u = 'self.~twu', a = 'self.~twa', b = 'self.~twb';
+            run = [A(startOn(p), [{ type: 'set_var', varName: clk, value: 0 }, { type: 'wait', seconds: delay },
+                { type: 'animate_var', varName: clk, to: 1e6, duration: 1e6, ease: 'linear', fromStart: true }]),
+              L({ source: 'variable', varName: clk, steps: [{ type: 'wrap', min: 0, max: cyc }], outputProperty: 'var', outVar: u }),
+              L({ source: 'variable', varName: u, steps: [math('multiply', cps), math('min', len)], outputProperty: 'var', outVar: a }),
+              L({ source: 'variable', varName: u, steps: [math('subtract', typeT + hold), math('multiply', cps * 2), math('max', 0)], outputProperty: 'var', outVar: b }),
+              L({ source: 'variable', varName: a, steps: [{ type: 'combine', op: 'subtract', with: 'variable', varName: b }, math('max', 0), math('floor'),
+                ...(true ? [] : [])], outputProperty: 'var', outVar: v })];
+          } else run = [A(startOn(p), steps)];
+          return [A({ condition: 'always' }, [{ type: 'set_var', varName: v, value: 0 }]), ...run,
+            L({ source: 'variable', varName: v, outputProperty: 'text', textMode: 'reveal', textCursor: p.cursor || '' })];
+        },
+        entrance_animation: (p) => {
+          const v = 'self.~enter', d = isFinite(parseFloat(p.distance)) ? parseFloat(p.distance) : 40;
+          const go = [{ type: 'set_var', varName: v, value: 0 }, { type: 'wait', seconds: Math.max(0, num(p.delay, 0)) },
+            { type: 'animate_var', varName: v, to: 1, duration: Math.max(0.01, num(p.duration, 0.7)), ease: p.easing || 'easeOutCubic', fromStart: true }];
+          const once = p.once !== false;
+          const start = startOn(p);
+          const blocks = [A(Object.assign(start, { retrigger: once ? 'ignore' : 'restart' }), once ? [{ type: 'if_var', varName: 'self.~enterDone', compare: '==', value: 0 }, { type: 'set_var', varName: 'self.~enterDone', value: 1 }, ...go] : go)];
+          if (!once) blocks.push(A({ condition: 'on_view_exit', condViewRatio: 0.0001 }, [{ type: 'set_var', varName: v, value: 0 }]));
+          const inv = (prop, k, mode = 'add') => L({ source: 'variable', varName: v, steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: k, outMax: 0, clamp: true }], outputProperty: prop, outputMode: mode, onStop: 'hold' });
+          const eff = p.effect || 'fade_up';
+          if (eff === 'fade_down') blocks.push(inv('y', -d));
+          else if (eff === 'slide_left') blocks.push(inv('x', -d));
+          else if (eff === 'slide_right') blocks.push(inv('x', d));
+          else if (eff === 'zoom_in' || eff === 'zoom_out') blocks.push(L({ source: 'variable', varName: v, steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: eff === 'zoom_in' ? 0.6 : 1.4, outMax: 1, clamp: true }], outputProperty: 'scale', outputMode: 'multiply', onStop: 'hold' }));
+          else if (eff === 'rotate_in') blocks.push(inv('rotation', -15), inv('y', d * 0.5));
+          else if (eff !== 'fade_in') blocks.push(inv('y', d));
+          blocks.push(L({ source: 'variable', varName: v, steps: [{ type: 'clamp', min: 0, max: 1 }], outputProperty: 'opacity', outputMode: 'multiply', onStop: 'hold' }));
+          return blocks;
+        },
+        state_style: (p, sprite) => {
+          const T = Math.max(0.01, num(p.transition, 0.15)), speed = perFrame(1 / 60 / T);
+          const h = 'self.~ssh', pr = 'self.~ssp';
+          const out = [
+            L({ source: 'hovered', steps: [{ type: 'smooth', mode: 'lerp', speed, start: 'zero' }], outputProperty: 'var', outVar: h }),
+            L({ source: 'pressed', steps: [{ type: 'smooth', mode: 'lerp', speed, start: 'zero' }], outputProperty: 'var', outVar: pr })];
+          if (p.hoverFill || p.pressFill) {
+            out.push(L({ source: p.hoverFill ? 'variable' : 'doc_time', varName: h, steps: p.hoverFill ? [] : [math('multiply', 0)], outputProperty: 'fill', outColorMin: '$base', outColorMax: p.hoverFill || '$base' }));
+            if (p.pressFill) out.push(L({ source: 'variable', varName: pr, outputProperty: 'fill', outColorMin: '', outColorMax: p.pressFill }));
+          }
+          if (p.hoverStroke) out.push(L({ source: 'variable', varName: h, outputProperty: 'stroke', outColorMax: p.hoverStroke }));
+          if (p.hoverTextColor) out.push(L({ source: 'variable', varName: h, outputProperty: 'textColor', outColorMax: p.hoverTextColor }));
+          const hs = num(p.hoverScale, 1), ps = parseFloat(p.pressScale);
+          // scale = lerp(lerp(1, hoverScale, h), pressScale, p)
+          out.push(L({ source: 'variable', varName: pr, steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: 1, outMax: 0, clamp: false }], outputProperty: 'var', outVar: 'self.~ssnp' }));
+          out.push(L({ source: 'variable', varName: pr, steps: [math('multiply', isFinite(ps) ? ps : 0)], outputProperty: 'var', outVar: 'self.~ssps' }));
+          out.push(L({ source: 'variable', varName: h, steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: 1, outMax: hs, clamp: false },
+            ...(isFinite(ps) ? [{ type: 'combine', op: 'multiply', with: 'variable', varName: 'self.~ssnp' }, { type: 'combine', op: 'add', with: 'variable', varName: 'self.~ssps' }] : [])],
+            outputProperty: 'scale', outputMode: 'multiply', onStop: 'reset' }));
+          return out;
+        },
+        keyboard_trigger: (p) => {
+          const step = num(p.moveSpeed, 5) * 60;
+          return [
+            L({ source: 'key_axis_x', steps: [math('multiply', step), { type: 'accumulate' }], outputProperty: 'x', outputMode: 'add', onStop: 'hold' }),
+            L({ source: 'key_axis_y', steps: [math('multiply', step), { type: 'accumulate' }], outputProperty: 'y', outputMode: 'add', onStop: 'hold' }),
+            L({ source: 'key_held', sourceKey: p.targetKey || 'ArrowRight', outputProperty: 'signal', signalWhen: 'while', outSignal: 'key_' + (p.targetKey || 'ArrowRight') })];
+        },
+        hover_proximity: (p) => {
+          const r = Math.max(0, num(p.detectionRadius, 0));
+          const near = (o) => L(Object.assign({ source: 'near_box', sourceRadius: r }, o));
+          return [
+            near({ steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: 1, outMax: num(p.scaleOnHover, 1) || 1, clamp: true }, { type: 'smooth', mode: 'lerp', speed: perFrame(12 / 60) }],
+              outputProperty: 'scale', outputMode: 'multiply', onStop: 'reset' }),
+            near({ outputProperty: 'signal', signalWhen: 'rise', outSignal: 'hover_enter' }),
+            near({ outputProperty: 'signal', signalWhen: 'fall', outSignal: 'hover_exit' }),
+            near({ outputProperty: 'trigger' })];
+        },
+        toggle_switch: (p) => {
+          const v = 'self.~toggle', init = p.initialValue ? 1 : 0;
+          // on -> off (then wait and stop) / off -> on; 0.2 s before the next flip either way.
+          const flip = [{ type: 'if_var', varName: v, compare: '==', value: 1, onFail: 'skip', skip: 5 },
+            { type: 'set_var', varName: v, value: 0 }, { type: 'toggle_state', value: 0 }, { type: 'emit', signal: 'toggle_off' }, { type: 'wait', seconds: 0.2 }, { type: 'if_var', varName: v, compare: '==', value: 99 },
+            { type: 'set_var', varName: v, value: 1 }, { type: 'toggle_state', value: 1 }, { type: 'emit', signal: 'toggle_on' }, { type: 'wait', seconds: 0.2 }];
+          const out = [A({ condition: 'always' }, [{ type: 'set_var', varName: v, value: init }]), A({ condition: 'on_click', retrigger: 'ignore' }, flip)];
+          if (p.inputSignal) out.push(A({ condition: 'on_signal', condSignal: p.inputSignal, retrigger: 'ignore' }, flip));
+          return out;
+        },
+        counter_accumulator: (p, sprite) => {
+          const v = 'self.~count', start = num(p.startVal, 0), stepV = num(p.stepVal, 1) || 1, max = num(p.maxVal, 9999);
+          const tick = [{ type: 'add_var', varName: v, value: stepV },
+            { type: 'if_var', varName: v, compare: '>', value: max, onFail: 'skip', skip: 2 }, { type: 'set_var', varName: v, value: start }, { type: 'emit', signal: 'counter_max' },
+            { type: 'counter_state', varName: v }, { type: 'emit', signal: 'counter_tick' }, ...(sprite.type === 'text' ? [{ type: 'show_var', varName: v }] : []), { type: 'wait', seconds: 0.15 }];
+          const out = [A({ condition: 'always' }, [{ type: 'set_var', varName: v, value: start }]),
+            A({ condition: 'on_click', retrigger: 'ignore' }, tick), A({ condition: 'on_trigger', retrigger: 'ignore' }, tick)];
+          if (p.inputSignal) out.push(A({ condition: 'on_signal', condSignal: p.inputSignal, retrigger: 'ignore' }, tick));
+          return out;
+        },
+        signal_relay: (p) => {
+          const steps = [{ type: 'wait', seconds: Math.max(0, num(p.delaySec, 0.3)) }, { type: 'emit', signal: p.outputSignal || 'signal_relayed' }];
+          const act = p.action || 'emit_signal';
+          for (const [key, isLayer] of [['targetSpriteId', false], ['targetLayerId', true]]) {
+            if (!p[key]) continue;
+            if (!isLayer) steps.push({ type: 'trigger', spriteId: p[key] });
+            if (act === 'animate_filter' || act === 'set_filter') steps.push(Object.assign({ type: 'set_filter', filter: p.filterEffect || 'invert', value: num(p.filterValue, 100) }, isLayer ? { layerId: p[key] } : { spriteId: p[key] }));
+            else if (act === 'toggle_active') steps.push(isLayer ? { type: 'toggle_layer', layerId: p[key] } : { type: 'toggle_visible', spriteId: p[key] });
+          }
+          return [A({ condition: 'on_signal', condSignal: p.inputSignal || '*', retrigger: 'restart' }, steps)];
+        },
+        step_sequencer: (p) => {
+          const n = Math.max(1, Math.round(num(p.stepCount, 1))), iv = Math.max(0.05, num(p.stepInterval, 0.5));
+          // 'sequence' follows a loop_mode module above it (once / pingpong / repeat), like before.
+          const steps = [math('divide', iv), math('floor'), { type: 'sequence', count: n }];
+          return [L({ source: 'time', steps, outputProperty: 'step' }),
+            L({ source: 'time', steps, outputProperty: 'signal', signalWhen: 'change', outSignal: (p.signalPrefix || 'step_') + '{value}' })];
+        },
+        scene_transition: (p) => {
+          const when = { click: { condition: 'on_click' }, hover: { condition: 'on_hover' }, trigger: { condition: 'on_trigger' }, signal: { condition: 'on_signal', condSignal: p.listenSignal || '*' } }[p.fireOn || 'click'] || { condition: '$module' };
+          const steps = p.action === 'url' ? [{ type: 'open_link', url: String(p.url || ''), newTab: true }]
+            : p.targetSpriteId ? [{ type: 'go_to', spriteId: p.targetSpriteId, transition: p.transition || 'smooth', duration: Math.max(0.05, num(p.duration, 0.6)) }, { type: 'emit', signal: 'scene_change' }] : [];
+          return steps.length ? [A(Object.assign({}, when, { retrigger: 'restart' }), steps)] : [];
+        },
+        // ---- widgets ----
+        carousel: (p, sprite, doc, mod) => {
+          const layer = p.slidesLayerId && doc.getLayer ? doc.getLayer(p.slidesLayerId) : null;
+          const slides = layer ? [...layer.sprites].reverse().filter(o => o !== sprite) : [];
+          const n = slides.length;
+          if (!n) return [];
+          const id = mod.id, idx = 'self.~car', prev = 'self.~carPrev', e = 'self.~carE', r = 'self.~carR', nd = 'self.~carMoving', dir = 'self.~carDir', since = 'self.~carSince';
+          const changed = '~carousel:' + id;
+          const loop = p.loop !== false && p.loop !== 'false';
+          const dur = Math.max(0, num(p.duration, 0.5)), every = num(p.interval, 3);
+          const tr = p.transition || 'fade';
+          const W = sprite.width * Math.abs(sprite.scaleX || 1), H = sprite.height * Math.abs(sprite.scaleY || 1);
+          const move = (d) => [
+            ...(loop ? [] : [{ type: 'if_var', varName: idx, compare: d > 0 ? '<' : '>', value: d > 0 ? n - 1 : 0 }]),
+            { type: 'animate_var', varName: prev, toVar: idx, duration: 0 },
+            { type: 'add_var', varName: idx, value: d, limit: true, min: 0, max: n - 1, wrap: loop },
+            { type: 'set_var', varName: dir, value: d },
+            { type: 'emit', signal: changed },
+            ...(p.changeSignal ? [{ type: 'emit', signal: p.changeSignal }] : [])];
+          // Order matters: the moves first, then what follows a change in the same frame.
+          const blocks = [
+            A({ condition: 'always' }, [{ type: 'set_var', varName: idx, value: Math.max(0, Math.min(n - 1, Math.round(num(p.startIndex, 1)) - 1)) },
+              { type: 'set_var', varName: prev, value: -1 }, { type: 'set_var', varName: e, value: 1 }, { type: 'set_var', varName: dir, value: 1 }, { type: 'emit', signal: changed + ':clock' }])];
+          if (every > 0) blocks.push(A({ condition: 'on_var', condVar: since, condCompare: '>=', condValue: every }, move(1)));
+          if (p.clickToAdvance !== false && p.clickToAdvance !== 'false') blocks.push(A({ condition: 'on_click' }, move(1)));
+          if (p.nextSignal) blocks.push(A({ condition: 'on_signal', condSignal: p.nextSignal }, move(1)));
+          if (p.prevSignal) blocks.push(A({ condition: 'on_signal', condSignal: p.prevSignal }, move(-1)));
+          // after every change: the transition (e 0 -> 1) and the time since the change
+          blocks.push(A({ condition: 'on_signal', condSignal: changed, retrigger: 'restart' }, [{ type: 'set_var', varName: e, value: 0 },
+              { type: 'animate_var', varName: e, to: 1, duration: dur, ease: 'easeInOutCubic', fromStart: true }]),
+            A({ condition: 'on_signal', condSignal: changed }, [{ type: 'emit', signal: changed + ':clock' }]),
+            A({ condition: 'on_signal', condSignal: changed + ':clock', retrigger: 'restart' }, [{ type: 'set_var', varName: since, value: 0 },
+              { type: 'animate_var', varName: since, to: 1e6, duration: 1e6, ease: 'linear', fromStart: true }]));
+          // shared: r = 1 - e, moving = e < 1
+          blocks.push(L({ source: 'variable', varName: e, steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: 1, outMax: 0, clamp: false }], outputProperty: 'var', outVar: r }));
+          blocks.push(L({ source: 'variable', varName: e, steps: [{ type: 'map', mode: 'range', inMin: 0.99999, inMax: 1, outMin: 1, outMax: 0, clamp: true }, math('round')], outputProperty: 'var', outVar: nd }));
+          slides.forEach((sl, i) => {
+            const c = 'self.~carC' + i, o = 'self.~carO' + i, oe = 'self.~carOE' + i;
+            const T = { target: 'sprite', targetSpriteId: sl.id };
+            blocks.push(L({ source: 'variable', varName: idx, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }], outputProperty: 'var', outVar: c }));
+            blocks.push(L({ source: 'variable', varName: prev, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }, { type: 'combine', op: 'multiply', with: 'variable', varName: nd }], outputProperty: 'var', outVar: o }));
+            blocks.push(L({ source: 'variable', varName: o, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: e }], outputProperty: 'var', outVar: oe }));
+            blocks.push(L(Object.assign({ source: 'variable', varName: c, steps: [{ type: 'combine', op: 'add', with: 'variable', varName: o }], outputProperty: 'visible' }, T)));
+            if (tr === 'fade') {
+              // opacity × (1 − c·(1−e) − o·e)
+              blocks.push(L(Object.assign({ source: 'variable', varName: c, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: r }, { type: 'combine', op: 'add', with: 'variable', varName: oe },
+                math('multiply', -1), math('add', 1)], outputProperty: 'opacity', outputMode: 'multiply', onStop: 'hold' }, T)));
+            } else if (tr === 'slide' || tr === 'slide_up') {
+              // offset = dir × size × (c·(1−e) − o·e)
+              blocks.push(L(Object.assign({ source: 'variable', varName: c, steps: [{ type: 'combine', op: 'multiply', with: 'variable', varName: r }, { type: 'combine', op: 'subtract', with: 'variable', varName: oe },
+                { type: 'combine', op: 'multiply', with: 'variable', varName: dir }, math('multiply', tr === 'slide' ? W : H)], outputProperty: tr === 'slide' ? 'x' : 'y', outputMode: 'add', onStop: 'hold' }, T)));
+            }
+          });
+          return blocks;
+        },
+        tabs_switch: (p, sprite, doc, mod) => {
+          const bl = p.buttonsLayerId && doc.getLayer ? doc.getLayer(p.buttonsLayerId) : null, pl = p.panelsLayerId && doc.getLayer ? doc.getLayer(p.panelsLayerId) : null;
+          if (!bl || !pl) return [];
+          const btns = [...bl.sprites].reverse(), panels = [...pl.sprites].reverse();
+          const idx = 'self.~tab', e = 'self.~tabE', pick = '~tabs:' + mod.id + ':';
+          const blocks = [A({ condition: 'always' }, [{ type: 'set_var', varName: idx, value: Math.max(0, Math.round(num(p.startIndex, 1)) - 1) }, { type: 'set_var', varName: e, value: 1 }])];
+          btns.forEach((b, i) => {
+            blocks.push(L({ source: p.switchOn === 'hover' ? 'hovered' : 'clicked', sourceSpriteId: b.id, outputProperty: 'signal', signalWhen: 'rise', outSignal: pick + i }));
+            blocks.push(A({ condition: 'on_signal', condSignal: pick + i }, [{ type: 'if_var', varName: idx, compare: '!=', value: i }, { type: 'set_var', varName: idx, value: i },
+              ...(p.changeSignal ? [{ type: 'emit', signal: p.changeSignal }] : []), { type: 'set_var', varName: e, value: 0 },
+              { type: 'animate_var', varName: e, to: 1, duration: Math.max(0.001, num(p.duration, 0.25)), ease: 'linear', fromStart: true }]));
+            if (p.activeFill) blocks.push(L({ source: 'variable', varName: idx, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }], target: 'sprite', targetSpriteId: b.id, outputProperty: 'fill', outColorMin: '$base', outColorMax: p.activeFill }));
+          });
+          panels.forEach((pn, i) => {
+            blocks.push(L({ source: 'variable', varName: idx, steps: [{ type: 'map', mode: 'match', ref: i, outMin: 0, outMax: 1 }], target: 'sprite', targetSpriteId: pn.id, outputProperty: 'visible' }));
+            blocks.push(L({ source: 'variable', varName: e, target: 'sprite', targetSpriteId: pn.id, outputProperty: 'opacity', outputMode: 'multiply', onStop: 'hold' }));
+          });
+          return blocks;
+        },
+        // ---- absorbed modules ----
+        node_math: (p) => {
+          const k = num(p.factor, 1), op = p.op || 'multiply';
+          const step = { add: math('add', k), subtract: math('subtract', k), divide: math('divide', k), power: math('pow', k), min: math('min', k), max: math('max', k),
+            clamp: { type: 'clamp', min: 0, max: k }, modulo: { type: 'rem', k } }[op] || math('multiply', k);
+          return [{ type: 'value_transform', steps: [step, math('add', num(p.offset, 0))] }, L({ source: 'stack', outputProperty: 'presetParam', outParam: 'outputResult' })];
+        },
+        viewport_visibility: (p) => {
+          const steps = p.triggerOnce ? [{ type: 'latch' }] : [];
+          return [L({ source: 'in_view', steps, outputProperty: 'signal', signalWhen: 'rise', outSignal: p.signalName || 'visible' }),
+            L({ source: 'in_view', steps, outputProperty: 'trigger' })];
+        },
+        timer_interval: (p) => {
+          const iv = Math.max(0.05, num(p.intervalSec, 1));
+          const ticks = [math('divide', iv), math('floor')];
+          const src = p.autoStart === false ? 'time' : 'doc_time';
+          return [L({ source: src, steps: [...ticks, { type: 'pulse' }], outputProperty: 'signal', signalWhen: 'while', outSignal: p.signalName || 'timer_tick' }),
+            L({ source: src, steps: [...ticks, { type: 'pulse' }], outputProperty: 'trigger' }),
+            L({ source: src, steps: [...ticks, { type: 'pulse' }, { type: 'sum', start: 0, min: 0, max: 1e12 }], outputProperty: 'none' })];
+        },
+        scroll_wheel: (p) => {
+          const lo = num(p.minVal, 0), hi = p.maxVal !== undefined ? num(p.maxVal, 100) : 100;
+          const start = Math.max(lo, Math.min(hi, num(p.startVal, lo) || lo));
+          const over = { source: 'wheel_delta', sourceWhen: 'hover' };
+          return [L(Object.assign({ steps: [math('max', 0)], outputProperty: 'signal', signalWhen: 'while', outSignal: 'wheel_down' }, over)),
+            L(Object.assign({ steps: [math('min', 0), math('negate')], outputProperty: 'signal', signalWhen: 'while', outSignal: 'wheel_up' }, over)),
+            L(Object.assign({ steps: [math('multiply', -0.05 * (num(p.sensitivity, 1) || 1)), { type: 'sum', start, min: lo, max: hi }], outputProperty: 'var', outVar: 'self.~wheel' }, over)),
+            L({ source: 'variable', varName: 'self.~wheel', outputProperty: 'presetParam', outParam: 'outputValue' })];
+        },
+        math_calculate: (p) => {
+          const out = p.targetParam && p.targetParam !== 'none' ? p.targetParam : 'none';
+          const map = { x: 'x', y: 'y', rotation: 'rotation', scaleX: 'scaleX', scaleY: 'scaleY', opacity: 'opacity' };
+          const res = ModuleEngine.mathResult(p);
+          return [L({ source: 'constant', sourceValue: res, outputProperty: 'presetParam', outParam: 'outputResult' }),
+            L({ source: 'constant', sourceValue: res, outputProperty: map[out] || (out.startsWith('filter_') ? out : 'none') })];
+        },
+        mouse_position: (p) => {
+          const k = Math.max(0.01, Math.min(1, num(p.smoothFactor, 0.15)));
+          const out = [];
+          if (p.signalName) out.push(L({ source: 'mouse_speed', steps: [{ type: 'map', mode: 'range', inMin: 20, inMax: 20.0001, outMin: 0, outMax: 1, clamp: true }],
+            outputProperty: 'signal', signalWhen: 'while', outSignal: p.signalName }));
+          const rel = p.coordinateMode !== 'absolute';
+          for (const [axis, src] of [['X', 'mouse_x'], ['Y', 'mouse_y']]) {
+            const steps = [{ type: 'smooth', mode: 'lerp', speed: perFrame(k) }, ...(rel ? [{ type: 'combine', op: 'subtract', with: 'sprite_prop', sourceProp: axis.toLowerCase() }] : [])];
+            out.push(L({ source: src, steps, outputProperty: 'runtime', outParam: 'mouse' + axis }));
+            out.push(L({ source: src, steps, outputProperty: 'presetParam', outParam: 'output' + axis }));
+          }
+          out.push(L({ source: 'mouse_speed', steps: [{ type: 'smooth', mode: 'lerp', start: 'zero', speed: perFrame(k) }], outputProperty: 'presetParam', outParam: 'outputSpeed' }));
+          return out;
+        },
+        sticky_scroll: (p, sprite) => {
+          const steps = [math('add', num(p.topOffset, 0) - (sprite.y - sprite.height / 2)), math('max', 0)];
+          if (num(p.maxDistance, 0) > 0) steps.push(math('min', num(p.maxDistance, 0)));
+          return [L({ source: 'scroll', steps, outputProperty: 'y', outputMode: 'add' })];
+        },
+        scroll_progress: (p) => {
+          const from = num(p.fromValue, 0), to = num(p.toValue, from);
+          return [L({ source: p.range === 'element' ? 'element_progress' : 'scroll_progress',
+            steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: from, outMax: to, clamp: true, ease: p.easing || 'linear' }],
+            outputProperty: p.property || 'y', outputMode: p.outputMode === 'absolute' ? 'set' : 'add', onStop: 'hold' })];
+        },
+        audio_reactive: (p) => {
+          const k = 1 - Math.max(0, Math.min(0.98, num(p.smoothing, 0)));
+          const lo = num(p.minValue, 0), hi = num(p.maxValue, 1), prop = p.property || 'scale';
+          return [L({ source: p.source === 'document' ? 'audio_doc' : 'audio_mic',
+            steps: [math('multiply', num(p.sensitivity, 1) || 1), { type: 'clamp', min: -1e9, max: 1 }, { type: 'smooth', mode: 'lerp', start: 'zero', speed: -Math.log(Math.max(0.0001, 1 - Math.min(0.9999, k))) * 60 },
+              { type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: lo, outMax: hi, clamp: false, ease: 'linear' }],
+            outputProperty: prop, outputMode: prop === 'x' || prop === 'y' ? 'add' : 'set', onStop: 'hold' })];
+        },
+        property_binding: (p, sprite) => {
+          if (!p.targetSpriteId || p.targetSpriteId === sprite.id) return [];
+          const fct = num(p.factor, 1);
+          return [L({ source: 'sprite_prop', sourceSpriteId: p.targetSpriteId, sourceProp: p.sourceProperty || 'x',
+            steps: [math('multiply', fct), math('add', num(p.offset, 0))], outputProperty: p.targetProperty || 'x' })];
+        },
+        magnetic: (p) => {
+          const str = Math.max(0, Math.min(1, num(p.strength, 0))), k = Math.max(0.01, Math.min(1, num(p.smoothing, 0.18)));
+          const speed = -Math.log(1 - Math.min(0.99, k)) * 60;
+          const m = (src, prop) => L({ source: src, sourceWhen: 'near', sourceRadius: Math.max(1, num(p.radius, 120)),
+            steps: [math('multiply', str), { type: 'smooth', mode: 'lerp', speed }], outputProperty: prop, outputMode: 'add', onStop: 'ease', returnTime: 0.3 });
+          return [m('mouse_dx', 'x'), m('mouse_dy', 'y')];
+        }
+      };
+    }
+
+    // The basic blocks a preset module runs as (cached while its settings and
+    // the sprite's size and place stay the same).
+    expandPreset(mod, sprite) {
+      const defs = ModuleEngine._presetDefs || (ModuleEngine._presetDefs = ModuleEngine.presetDefs());
+      const make = defs[mod.type];
+      if (!make) return null;
+      const p = mod.params || {};
+      const layers = Object.keys(p).filter(k => /LayerId$/.test(k) && p[k]).map(k => { const l = this.doc.getLayer ? this.doc.getLayer(p[k]) : null; return l ? l.sprites.map(x => x.id + ':' + x.width + 'x' + x.height).join(';') : ''; });
+      const key = JSON.stringify(p) + '|' + [sprite.x, sprite.y, sprite.width, sprite.height, sprite.scaleX, sprite.scaleY, this.doc.width, this.doc.height].join(',') + '|' + layers.join('|');
+      this._presetCache = this._presetCache || new WeakMap();
+      const hit = this._presetCache.get(mod);
+      if (hit && hit.key === key && hit.sprite === sprite) return hit.mods;
+      const keep = {};
+      for (const k of Object.keys(p)) if (k === 'condition' || /^cond/.test(k)) keep[k] = p[k];
+      const onStop = p.onStop || ModuleEngine.stopDefault(mod.type), returnTime = p.returnTime;
+      const mods = make(p, sprite, this.doc, mod).map((b, i) => {
+        const { type, ...params } = b;
+        if (params.onStop === undefined) params.onStop = onStop;
+        if (params.returnTime === undefined && returnTime !== undefined) params.returnTime = returnTime;
+        // A block with its own trigger keeps it; the others run under the preset's condition.
+        const own = params.condition !== undefined && params.condition !== '$module';
+        if (params.condition === '$module') delete params.condition;
+        const block = { id: mod.id + '~' + i, type, name: mod.name, enabled: true, _presetOf: mod.id, _presetType: mod.type, params: own ? params : Object.assign({}, params, keep) };
+        Object.defineProperty(block, '_presetMod', { value: mod, enumerable: false });
+        return block;
+      });
+      this._presetCache.set(mod, { key, sprite, mods });
+      return mods;
+    }
+
+    // The modules everything else is built from.
+    static basicBlocks() { return ['action_rules', 'value_link', 'value_transform', 'value_remapper', 'global_variable', 'photoshop_filter']; }
+
+    static isPreset(type) {
+      const defs = ModuleEngine._presetDefs || (ModuleEngine._presetDefs = ModuleEngine.presetDefs());
+      return !!defs[type];
+    }
+
+    // The blocks a preset module becomes when the user expands it: plain
+    // modules with new ids (the ones that only mirror the preset's own
+    // "current value" fields are left out).
+    static expandForEditing(doc, mod, sprite) {
+      const eng = new ModuleEngine(doc);
+      const blocks = eng.expandPreset(mod, sprite) || [];
+      const rid = () => 'mod_' + Math.random().toString(36).slice(2, 11);
+      return blocks.filter(b => !(b.type === 'value_link' && b.params && b.params.outputProperty === 'presetParam')).map((b, i, all) => ({
+        id: rid(), type: b.type, name: `${mod.name || b.type} · ${i + 1}/${all.length}`, enabled: mod.enabled !== false,
+        params: JSON.parse(JSON.stringify(b.params))
+      }));
+    }
+
+    expandStack(stack, sprite) {
+      if (!ModuleEngine.presetsOn) return stack;
+      let out = null;
+      stack.forEach((mod, i) => {
+        const ex = mod.enabled !== false && this.expandPreset(mod, sprite);
+        if (ex) { if (!out) out = stack.slice(0, i); out.push(...ex); }
+        else if (out) out.push(mod);
+      });
+      return out || stack;
+    }
+
+    // Variables. A name starting with "self." belongs to the sprite (each
+    // sprite that uses it has its own); every other name is shared.
+    static isOwnVar(name) { return String(name || '').startsWith('self.'); }
+
+    varsFor(sprite) {
+      const bus = this.bus;
+      const pick = n => {
+        if (!ModuleEngine.isOwnVar(n) || !sprite || !sprite.runtime) return bus.vars;
+        return sprite.runtime._vars || (sprite.runtime._vars = new Map());
+      };
+      return { get: n => pick(n).get(String(n)), set: (n, v) => { pick(n).set(String(n), v); }, has: n => pick(n).has(String(n)) };
+    }
+
+    getVar(name, sprite) { return this.varsFor(sprite).get(String(name || '')); }
+
+    fillVars(text, sprite) {
+      return String(text).replace(/\{([^{}]+)\}/g, (m, name) => {
+        const v = Number(this.getVar(name.trim(), sprite)) || 0;
+        return Number.isInteger(v) ? String(v) : String(+v.toFixed(2));
+      });
+    }
+
     // Host -> engine wheel input (consumed on the next update).
     addWheel(deltaY) {
       this._pendingWheel = (this._pendingWheel || 0) + deltaY;
     }
 
-    // True when a sprite under the pointer listens to the wheel.
+    // True when the wheel should go to the engine (and not scroll the page):
+    // the sprite under the pointer has a wheel module, or any module waits
+    // for the wheel - anywhere, or over a sprite under the pointer.
     wantsWheel(wx, wy) {
       const sp = this.pickSprite(wx, wy);
-      return !!(sp && (sp.modules || []).some(m => m.enabled !== false && m.type === 'scroll_wheel'));
+      if (sp && (sp.modules || []).some(m => m.enabled !== false && m.type === 'scroll_wheel')) return true;
+      for (const layer of this.doc.layers) {
+        if (layer.visible === false) continue;
+        for (const s of layer.sprites) {
+          const mods = [...(layer.modules || []), ...(s.modules || [])];
+          for (const m of mods) {
+            if (m.enabled === false || !m.params || m.params.condition !== 'on_wheel') continue;
+            if (m.params.condWheelArea !== 'over' || this.isPointInside(wx, wy, s)) return true;
+          }
+        }
+      }
+      return false;
     }
 
     // ---------------- Forms ----------------
@@ -4776,7 +6292,51 @@
         case 'time': return clock;
         case 'scroll': return this.bus.scroll?.scrollY || 0;
         case 'scroll_progress': return this.scrollProgress();
-        case 'variable': return Number(this.bus.vars.get(p.varName || '')) || 0;
+        case 'variable': return Number(this.getVar(p.varName, sprite)) || 0;
+        case 'doc_time': return this.bus.time;
+        case 'active_time': return ctx.activeTime || 0;
+        case 'hovered': case 'pressed': case 'clicked': {
+          const who = p.sourceSpriteId ? this.doc.findSpriteById(p.sourceSpriteId) : sprite;
+          if (!who || !who.runtime) return 0;
+          if (source === 'clicked') return this.clickedOn(who) ? 1 : 0;
+          const over = who.runtime.isHovered && !this.draggedSprite;
+          return source === 'hovered' ? (over ? 1 : 0) : (over && m.isDown && this.isPointInside(m.pressX, m.pressY, who) ? 1 : 0);
+        }
+        case 'near_box': {
+          const r = Math.max(0, parseFloat(p.sourceRadius) || 0);
+          const hw = (sprite.width * (sprite.scaleX || 1)) / 2 + r, hh = (sprite.height * (sprite.scaleY || 1)) / 2 + r;
+          return rt.isHovered || (Math.abs(m.x - rt.x) <= hw && Math.abs(m.y - rt.y) <= hh) ? 1 : 0;
+        }
+        case 'key_held': return this.bus.keyState[p.sourceKey || 'Space'] ? 1 : 0;
+        case 'in_view': {
+          // Any part of the sprite inside the viewport.
+          const top = this.bus.scroll?.scrollY || 0, vh = this.doc.viewportHeight || this.doc.height || 900;
+          const hh = Math.abs(sprite.height * (rt.scaleY || 1)) / 2;
+          return (rt.y + hh >= top) && (rt.y - hh <= top + vh) ? 1 : 0;
+        }
+        case 'wheel_delta': return this.bus.scroll.deltaY || 0;
+        case 'constant': return parseFloat(p.sourceValue) || 0;
+        case 'key_axis_x': { const k = this.bus.keyState; return ((k.ArrowRight || k.KeyD) ? 1 : 0) - ((k.ArrowLeft || k.KeyA) ? 1 : 0); }
+        case 'key_axis_y': { const k = this.bus.keyState; return ((k.ArrowDown || k.KeyS) ? 1 : 0) - ((k.ArrowUp || k.KeyW) ? 1 : 0); }
+        case 'audio_mic': ModuleEngine.requestMicrophone(); return ModuleEngine.audioLevel('microphone');
+        case 'audio_doc': ModuleEngine.audioContext(); return ModuleEngine.audioLevel('document');
+        case 'mouse_dx': return m.x - sprite.x;
+        case 'mouse_dy': return m.y - sprite.y;
+        case 'target_angle': {
+          const t = p.sourceSpriteId ? this.doc.findSpriteById(p.sourceSpriteId) : null;
+          const tx = t && t.runtime ? t.runtime.x : m.x, ty = t && t.runtime ? t.runtime.y : m.y;
+          return Math.atan2(ty - rt.y, tx - rt.x) * 180 / Math.PI;
+        }
+        case 'mouse_rel_x': return (m.x - rt.x) / Math.max(1, Math.abs(sprite.width * (rt.scaleX || 1)) / 2);
+        case 'mouse_rel_y': return (m.y - rt.y) / Math.max(1, Math.abs(sprite.height * (rt.scaleY || 1)) / 2);
+        case 'mouse_angle': return Math.atan2(m.y - rt.y, m.x - rt.x) * 180 / Math.PI;
+        case 'wheel_total': return this.bus.wheelTotal || 0;
+        case 'element_progress': return this.elementProgress(sprite);
+        case 'sprite_prop': {
+          const src = p.sourceSpriteId ? this.doc.findSpriteById(p.sourceSpriteId) : sprite;
+          return src && src.runtime ? Number(ModuleEngine.getProp(src, p.sourceProp || 'x')) || 0 : 0;
+        }
+        case 'index': return ctx.targetIndex !== undefined ? ctx.targetIndex : (ctx.index || 0);
         case 'audio_level': return Math.max(ModuleEngine.audioLevel('microphone'), ModuleEngine.audioLevel('document'));
         case 'stack': return ctx.value;
         default: return m.x;
@@ -4814,7 +6374,8 @@
     // Start time for "startOn: visible | load" modules; null while waiting.
     startTime(sprite, mod, p, resetWhenHidden = false) {
       const rt = sprite.runtime, key = '_start_' + mod.id;
-      const ready = p.startOn === 'load' || this.isInView(sprite);
+      const cst = rt._cond && rt._cond[mod.id];
+      const ready = p.startOn === 'load' || (p.startOn === 'cond' ? !!(cst && cst.lastFired !== undefined) || (p.condition || 'always') === 'always' : this.isInView(sprite));
       if (ready && rt[key] === undefined) rt[key] = this.bus.time;
       if (!ready && resetWhenHidden && !this.isInView(sprite, 0)) delete rt[key];
       return rt[key] === undefined ? null : rt[key];
@@ -4847,6 +6408,27 @@
       if (!ca || !cb) return t < 0.5 ? a : b;
       const r = ca.map((v, i) => v + (cb[i] - v) * t);
       return `rgba(${Math.round(r[0])},${Math.round(r[1])},${Math.round(r[2])},${+r[3].toFixed(3)})`;
+    }
+
+    // Seconds left, as the countdown shows them.
+    static formatDuration(sec, format) {
+      const t = Math.max(0, Math.ceil(sec - 1e-6));
+      const d = Math.floor(t / 86400), h = Math.floor(t % 86400 / 3600), m = Math.floor(t % 3600 / 60), s2 = t % 60;
+      const two = v => String(v).padStart(2, '0');
+      switch (format) {
+        case 'seconds': return String(t);
+        case 'ms': return `${two(Math.floor(t / 60))}:${two(s2)}`;
+        case 'dhms': return `${d}일 ${two(h)}:${two(m)}:${two(s2)}`;
+        case 'words': {
+          const parts = [];
+          if (d) parts.push(d + '일');
+          if (d || h) parts.push(h + '시간');
+          if (d || h || m) parts.push(m + '분');
+          parts.push(s2 + '초');
+          return parts.join(' ');
+        }
+        default: return `${two(Math.floor(t / 3600))}:${two(m)}:${two(s2)}`;
+      }
     }
 
     // Text shown by a sprite: a text sprite's text, else its text_label module.
@@ -4895,6 +6477,67 @@
       const prev = rt._offs[key] || 0;
       rt[prop] = (rt[prop] || 0) + offset - prev; // opacity is clamped by the renderer
       rt._offs[key] = offset;
+    }
+
+    // Motions with a "멈추면" setting (onStop). Kept as a list: exports do not ship the registry.
+    static stoppable() { return ['pulse_scale', 'motion_wave', 'shake_vibrate', 'orbit_spin', 'rainbow_shift', 'marquee_loop', 'blink_fade', 'random_wander']; }
+
+    // Older files have no onStop: keep what those modules used to do.
+    static stopDefault(type) { return ['pulse_scale', 'sticky_scroll', 'squash_stretch'].includes(type) ? 'reset' : 'hold'; }
+
+    // A motion's effect, as offsets from where the sprite rests: x / y /
+    // rotation (added), sx / sy (scale factors), hue (degrees). Remembered so
+    // that "멈추면" can hold it, undo it, or let it ease back.
+    applyFx(sprite, mod, fx) {
+      const rt = sprite.runtime;
+      rt._fx = rt._fx || {};
+      const st = rt._fx[mod.id] || (rt._fx[mod.id] = { baseHue: sprite.filters ? (sprite.filters.hueRotate || 0) : 0 });
+      st.fx = fx;
+      st.stopped = 0;
+      this.putFx(sprite, mod, st, 1);
+    }
+
+    putFx(sprite, mod, st, f) {
+      const rt = sprite.runtime, fx = st.fx || {};
+      for (const k of ['x', 'y', 'rotation', 'opacity']) if (fx[k] !== undefined || (rt._offs && rt._offs[mod.id + ':' + k])) this.offsetProp(sprite, mod, k, (fx[k] || 0) * f);
+      if (fx.sx !== undefined) rt.scaleX *= 1 + (fx.sx - 1) * f;
+      if (fx.sy !== undefined) rt.scaleY *= 1 + (fx.sy - 1) * f;
+      if (fx.hue !== undefined) {
+        if (!sprite.filters) sprite.filters = {};
+        sprite.filters.hueRotate = (st.baseHue + fx.hue * f) % 360;
+      }
+    }
+
+    // The module is not running this frame.
+    stopFx(sprite, mod, p, dt) {
+      const rt = sprite.runtime, st = rt._fx && rt._fx[mod.id];
+      if (!st || !st.fx) return;
+      const mode = p.onStop || ModuleEngine.stopDefault(mod.type);
+      let f = 0;
+      if (mode === 'hold') f = 1;
+      else if (mode === 'ease') {
+        st.stopped += dt;
+        const t = Math.min(1, st.stopped / Math.max(0.01, parseFloat(p.returnTime) || 0.3));
+        f = 1 - ModuleEngine.ease('easeOutCubic', t);
+      }
+      this.putFx(sprite, mod, st, f);
+      if (f === 0) delete rt._fx[mod.id];
+    }
+
+    // Repeating shapes over one cycle (t in 0..1) -> -1..1.
+    static waveShape(shape, t) {
+      t = t - Math.floor(t);
+      switch (shape) {
+        case 'triangle': return t < 0.5 ? 4 * t - 1 : 3 - 4 * t;
+        case 'square': return t < 0.5 ? 1 : -1;
+        case 'bounce': return 1 - 2 * Math.abs(Math.sin(Math.PI * t));
+        case 'heartbeat': {
+          // two quick beats, then rest
+          const beat = (c, w) => Math.exp(-Math.pow((t - c) / w, 2));
+          return Math.min(1, beat(0.12, 0.06) + 0.75 * beat(0.32, 0.07)) * 2 - 1;
+        }
+        default: return Math.sin(t * Math.PI * 2);
+      }
     }
 
     // Queue a navigation (used to switch sections in the middle of a fade).
@@ -5005,6 +6648,15 @@
       let fire = false;
       if (trig === 'always') {
         fire = true;
+      } else if (trig === 'cond') {
+        // "위의 발동 조건이 될 때": the moment the module's condition fires
+        // ("항상" = once at the start).
+        const cond = (p.condition || 'always');
+        if (cond === 'always') { const k = '_sndStart_' + mod.id; fire = !rt[k]; rt[k] = true; }
+        else {
+          if (!(rt._cond && rt._cond[mod.id])) this.evaluateCondition(mod, sprite, this.bus);
+          fire = !!(rt._cond && rt._cond[mod.id] && rt._cond[mod.id].lastFired === this.bus.time);
+        }
       } else if (trig === 'click') {
         fire = this.clickedOn(sprite);
       } else if (trig === 'hover') {
@@ -5056,7 +6708,21 @@
     //   auto     - latch for animations started by an instant event
     //              (click / signal), otherwise while (a trigger already
     //              lasts for its own active window)
-    static instantCondition(cond) { return cond === 'on_click' || cond === 'on_signal'; }
+    static instantCondition(cond) {
+      return ['on_click', 'on_signal', 'on_wheel', 'on_swipe', 'on_view_enter', 'on_view_exit', 'on_hover_exit', 'on_release'].includes(cond);
+    }
+
+    // Conditions that are already true at the start (nothing has left yet).
+    static leavingCondition(cond) { return cond === 'on_view_exit' || cond === 'on_hover_exit' || cond === 'on_release'; }
+
+    // How much of the sprite has to be on screen for "화면에 들어올 때".
+    static viewRatio(mod) {
+      const r = Number(mod.params && mod.params.condViewRatio);
+      return isFinite(r) && r > 0 ? Math.min(1, r / 100) : 0.15;
+    }
+
+    // Seconds without wheel input that end a wheel gesture.
+    static get WHEEL_GAP() { return 0.3; }
 
     // Modules that animate over time (vs. one-shot actions such as sounds,
     // signals or counters). Kept as a list: exports do not ship the registry.
@@ -5064,7 +6730,35 @@
       return ['photoshop_filter', 'substance_mask', 'tween_interpolator', 'path_follower', 'mouse_tilt_3d', 'particle_emitter',
         'motion_wave', 'pulse_scale', 'shake_vibrate', 'orbit_spin', 'wall_bounce', 'rainbow_shift', 'timeline_keyframes',
         'duration_delay', 'step_sequencer', 'stagger_domino', 'scroll_progress', 'entrance_animation', 'typewriter',
-        'count_up', 'magnetic', 'cursor_fx', 'physics_body', 'audio_reactive', 'follow_target', 'look_at'].includes(type);
+        'count_up', 'magnetic', 'cursor_fx', 'physics_body', 'audio_reactive', 'follow_target', 'look_at', 'value_link', 'value_transform',
+        'marquee_loop', 'sticky_scroll', 'blink_fade', 'squash_stretch', 'random_wander',
+        'carousel', 'tabs_switch', 'countdown', 'video_player'].includes(type);
+    }
+
+    // math_calculate's result (also shown on its node in the node editor).
+    static mathResult(p) {
+      const valA = parseFloat(p.inputA !== undefined ? p.inputA : (p.valA || 0)) || 0;
+      const valB = parseFloat(p.inputB !== undefined ? p.inputB : (p.valB || 0)) || 0;
+      switch (p.operation || 'add') {
+        case 'add': return valA + valB;
+        case 'subtract': return valA - valB;
+        case 'multiply': return valA * valB;
+        case 'divide': return valB !== 0 ? valA / valB : 0;
+        case 'sin': return Math.sin(valA);
+        case 'cos': return Math.cos(valA);
+        case 'min': return Math.min(valA, valB);
+        case 'max': return Math.max(valA, valB);
+        case 'clamp': {
+          const cMin = parseFloat(p.clampMin || 0);
+          const cMax = parseFloat(p.clampMax !== undefined ? p.clampMax : 1);
+          return Math.max(cMin, Math.min(cMax, valA));
+        }
+        case 'lerp': return valA + (parseFloat(p.targetVal || 0) - valA) * Math.max(0, Math.min(1, valB));
+        case 'modulo': return valB !== 0 ? valA % valB : 0;
+        case 'abs': return Math.abs(valA);
+        case 'round': return Math.round(valA);
+        default: return valA + valB;
+      }
     }
 
     static conditionSignal(mod) {
@@ -5076,7 +6770,7 @@
       const p = mod.params || {};
       const m = p.conditionMode || 'auto';
       if (m !== 'auto') return m;
-      return ModuleEngine.instantCondition(p.condition) && ModuleEngine.continuousModule(mod.type) ? 'latch' : 'while';
+      return ModuleEngine.instantCondition(p.condition) && ModuleEngine.continuousModule(mod._presetType || mod.type) ? 'latch' : 'while';
     }
 
     evaluateCondition(mod, sprite, bus) {
@@ -5086,9 +6780,13 @@
       const mode = ModuleEngine.resolveConditionMode(mod);
       const rt = sprite.runtime;
       rt._cond = rt._cond || {};
+      const fresh = !rt._cond[mod.id];
       const st = rt._cond[mod.id] || (rt._cond[mod.id] = { on: false, prev: false, until: -1, sig: null });
+      if (fresh && ModuleEngine.leavingCondition(cond)) st.prev = raw;
       // Rising edge; for signals a new emission counts even while still fresh.
       let fired = raw && !st.prev;
+      // "휠이 움직이는 동안 매번": every frame with wheel input fires.
+      if (cond === 'on_wheel' && mod.params && mod.params.condWheelEach) fired = raw;
       if (cond === 'on_signal') {
         const t = bus.signalTime ? bus.signalTime(ModuleEngine.conditionSignal(mod)) : null;
         fired = t !== null && t !== st.sig;
@@ -5133,8 +6831,39 @@
         return false;
       }
       if (cond === 'on_signal') return bus.hasSignal(ModuleEngine.conditionSignal(mod));
+      if (cond === 'on_wheel') {
+        const p = mod.params || {};
+        if (p.condWheelArea === 'over' && !sprite.runtime.isHovered) return false;
+        // Grouped (default): once per gesture. Otherwise on every wheel frame.
+        const dir = p.condWheelEach ? Math.sign(bus.scroll.deltaY || 0) : (bus.wheelGesture ? bus.wheelGesture.started : 0);
+        const want = p.condWheelDir || 'down';
+        return dir !== 0 && (want === 'any' || (want === 'down') === (dir > 0));
+      }
+      if (cond === 'on_swipe') {
+        const p = mod.params || {}, sw = bus.mouse.swipe;
+        if (!sw) return false;
+        const ax = Math.abs(sw.dx), ay = Math.abs(sw.dy);
+        if (Math.max(ax, ay) < Math.max(5, Number(p.condSwipeMin) || 50)) return false;
+        if (p.condSwipeArea === 'over' && !this.isPointInside(sw.x0, sw.y0, sprite)) return false;
+        const dir = ax > ay ? (sw.dx > 0 ? 'right' : 'left') : (sw.dy > 0 ? 'down' : 'up');
+        const want = p.condSwipeDir || 'up';
+        return want === 'any' || want === dir;
+      }
       if (cond === 'on_toggle') {
         return sprite.runtime && sprite.runtime.toggleState !== false;
+      }
+      if (cond === 'on_view_enter') return this.isInView(sprite, ModuleEngine.viewRatio(mod));
+      if (cond === 'on_view_exit') return !this.isInView(sprite, ModuleEngine.viewRatio(mod));
+      if (cond === 'on_hover_exit') return !sprite.runtime.isHovered;
+      if (cond === 'on_press' || cond === 'on_release') {
+        const m = bus.mouse, held = !!m.isDown && this.isPointInside(m.pressX, m.pressY, sprite);
+        return cond === 'on_press' ? held : !held;
+      }
+      if (cond === 'on_var') {
+        const p = mod.params || {};
+        const v = Number(this.getVar(p.condVar || '', sprite)) || 0;
+        const k = p.condValueVar ? Number(this.getVar(p.condValueVar, sprite)) || 0 : (Number(p.condValue) || 0);
+        return !!{ '>': v > k, '>=': v >= k, '<': v < k, '<=': v <= k, '==': v === k, '!=': v !== k }[p.condCompare || '>='];
       }
       return true;
     }
@@ -5172,8 +6901,30 @@
       this.bus.mouse.rawX = ms.x; this.bus.mouse.rawY = ms.y;
       this.bus.mouse.vx = (this.bus.mouse.x - prevX) / (dt || 0.016);
       this.bus.mouse.vy = (this.bus.mouse.y - prevY) / (dt || 0.016);
+      // Swipe: where the pointer went down and, on release, how far it moved.
+      const ms_ = this.bus.mouse;
+      ms_.swipe = null;
+      if (isDown && !ms_.isDown) ms_._swipeFrom = { x: mw.x, y: mw.y };
+      if (!isDown && ms_.isDown && ms_._swipeFrom) {
+        ms_.swipe = { x0: ms_._swipeFrom.x, y0: ms_._swipeFrom.y, dx: mw.x - ms_._swipeFrom.x, dy: mw.y - ms_._swipeFrom.y };
+        ms_._swipeFrom = null;
+      }
       this.bus.mouse.isDown = isDown;
       this.bus.mouse.clicked = clicked;
+
+      // Wheel gestures: one trackpad swipe sends dozens of wheel events and a
+      // fast mouse wheel several; a gesture starts after a pause of
+      // ModuleEngine.WHEEL_GAP seconds or when the direction changes.
+      const wg = this.bus.wheelGesture || (this.bus.wheelGesture = { last: -Infinity, dir: 0, started: 0 });
+      wg.started = 0;
+      const wd = this.bus.scroll.deltaY || 0;
+      this.bus.wheelTotal = (this.bus.wheelTotal || 0) + wd;
+      if (wd) {
+        const dir = wd > 0 ? 1 : -1;
+        if (this.bus.time - wg.last > ModuleEngine.WHEEL_GAP || dir !== wg.dir) wg.started = dir;
+        wg.dir = dir;
+        wg.last = this.bus.time;
+      }
 
       // Clean up stale signals (> 0.6s)
       for (const [sigName, sigData] of this.bus.signals.entries()) {
@@ -5300,16 +7051,29 @@
 
           // Layer modules (added with the layer's +fx) apply to every sprite of
           // the layer, before the sprite's own modules.
-          const stack = (layer.modules && layer.modules.length) ? [...layer.modules, ...(sprite.modules || [])] : (sprite.modules || []);
+          const stack = this.expandStack((layer.modules && layer.modules.length) ? [...layer.modules, ...(sprite.modules || [])] : (sprite.modules || []), sprite);
           for (const mod of stack) {
             if (!mod.enabled) continue;
-            if (this.disabledModuleIds && this.disabledModuleIds.has(mod.id)) continue;
-            if (!ctx.gateOpen) continue;
-            if (!this.evaluateCondition(mod, sprite, this.bus)) continue;
+            if (this.disabledModuleIds && this.disabledModuleIds.has(mod._presetOf || mod.id)) continue;
+            // Action blocks keep running after their trigger (a move takes time).
+            if (mod.type === 'action_rules') { this.runActions(sprite, mod, mod.params || {}, ctx.gateOpen && this.actionFired(mod, sprite), dt); continue; }
+            const open = ctx.gateOpen && this.evaluateCondition(mod, sprite, this.bus);
+            // A preset's blocks report as the preset (module status panel).
+            if (mod._presetOf && sprite.runtime._cond && sprite.runtime._cond[mod.id]) sprite.runtime._cond[mod._presetOf] = sprite.runtime._cond[mod.id];
+            if (!open) {
+              if (sprite.runtime._fx && sprite.runtime._fx[mod.id]) this.stopFx(sprite, mod, mod.params || {}, dt);
+              continue;
+            }
 
             const p = mod.params || {};
             const clock = this.moduleClock(sprite, mod);
 
+            // Preset modules run as basic blocks (expandStack). Their old code is in
+            // tests/legacy-modules.js, for the comparison tests only.
+            if (!ModuleEngine.presetsOn && typeof this.runLegacy === 'function' && ModuleEngine.isPreset(mod.type)) {
+              this.runLegacy(mod.type, sprite, mod, p, ctx, clock, dt, layer);
+              continue;
+            }
             switch (mod.type) {
               case 'path_follower': {
                 let pathSp = null;
@@ -5410,26 +7174,6 @@
                 }
                 break;
 
-              case 'hover_proximity': {
-                // Hover or within detectionRadius of the sprite edge: scale up and signal.
-                const radius = Math.max(0, parseFloat(p.detectionRadius) || 0);
-                const hw = (sprite.width * (sprite.scaleX || 1)) / 2 + radius;
-                const hh = (sprite.height * (sprite.scaleY || 1)) / 2 + radius;
-                const near = sprite.runtime.isHovered ||
-                  (Math.abs(this.bus.mouse.x - sprite.runtime.x) <= hw && Math.abs(this.bus.mouse.y - sprite.runtime.y) <= hh);
-                const target = near ? (parseFloat(p.scaleOnHover) || 1) : 1;
-                const cur = sprite.runtime._hoverScale || 1;
-                const next = cur + (target - cur) * Math.min(1, dt * 12);
-                sprite.runtime._hoverScale = next;
-                sprite.runtime.scaleX *= next;
-                sprite.runtime.scaleY *= next;
-                if (near && !sprite.runtime._wasNear) this.bus.emitSignal('hover_enter', sprite.id);
-                if (!near && sprite.runtime._wasNear) this.bus.emitSignal('hover_exit', sprite.id);
-                sprite.runtime._wasNear = near;
-                sprite.runtime.isTriggered = sprite.runtime.isTriggered || near;
-                break;
-              }
-
               case 'click_gesture': {
                 // click / double_click / long_press on the sprite -> signal + short trigger pulse.
                 const rt = sprite.runtime;
@@ -5462,115 +7206,9 @@
                 break;
               }
 
-              case 'keyboard_trigger': {
-                // Arrow keys / WASD move the sprite; any configured key emits a signal.
-                const speed = parseFloat(p.moveSpeed) || 5;
-                const k = this.bus.keyState;
-                const step = speed * 60 * dt;
-                if (k.ArrowLeft || k.KeyA) sprite.runtime.x -= step;
-                if (k.ArrowRight || k.KeyD) sprite.runtime.x += step;
-                if (k.ArrowUp || k.KeyW) sprite.runtime.y -= step;
-                if (k.ArrowDown || k.KeyS) sprite.runtime.y += step;
-                const tk = p.targetKey || 'ArrowRight';
-                if (k[tk]) this.bus.emitSignal('key_' + tk, sprite.id);
-                break;
-              }
-
               case 'screen_trigger':
                 // Already evaluated in Phase 1
                 break;
-
-              case 'signal_relay': {
-                const inSig = p.inputSignal || '*';
-                const outSig = p.outputSignal || 'signal_relayed';
-                const delay = parseFloat(p.delaySec !== undefined ? p.delaySec : 0.3);
-
-                sprite.runtime._relayQueue = sprite.runtime._relayQueue || [];
-
-                if (this.bus.hasSignal(inSig)) {
-                  const sObj = this.bus.signals.get(inSig) || { time: this.bus.time };
-                  if (!sprite.runtime._lastHandledSigTime || (sObj.time - sprite.runtime._lastHandledSigTime > 0.15)) {
-                    sprite.runtime._lastHandledSigTime = sObj.time;
-                    sprite.runtime._relayQueue.push({
-                      timer: delay,
-                      outputSignal: outSig,
-                      action: p.action || 'emit_signal',
-                      targetSpriteId: p.targetSpriteId,
-                      targetModuleId: p.targetModuleId,
-                      targetLayerId: p.targetLayerId,
-                      filterEffect: p.filterEffect || 'invert',
-                      filterValue: parseFloat(p.filterValue !== undefined ? p.filterValue : 100)
-                    });
-                  }
-                }
-
-                if (sprite.runtime._relayQueue.length > 0) {
-                  for (let qIdx = sprite.runtime._relayQueue.length - 1; qIdx >= 0; qIdx--) {
-                    const item = sprite.runtime._relayQueue[qIdx];
-                    item.timer -= dt;
-                    if (item.timer <= 0) {
-                      this.bus.emitSignal(item.outputSignal, sprite.id);
-                      if (item.targetSpriteId) {
-                        const tgt = this.doc.findSpriteById(item.targetSpriteId);
-                        if (tgt) {
-                          tgt.runtime.isTriggered = true;
-                          this.bus.activeTriggerTargets.add(tgt.id);
-                          if (item.action === 'animate_filter' || item.action === 'set_filter') {
-                            if (!tgt.filters) tgt.filters = {};
-                            tgt.filters[item.filterEffect] = item.filterValue;
-                          } else if (item.action === 'toggle_active') {
-                            tgt.visible = !tgt.visible;
-                          }
-                        }
-                      }
-                      if (item.targetLayerId) {
-                        const tgtL = this.doc.getLayer(item.targetLayerId);
-                        if (tgtL) {
-                          if (item.action === 'animate_filter' || item.action === 'set_filter') {
-                            if (!tgtL.filters) tgtL.filters = {};
-                            tgtL.filters[item.filterEffect] = item.filterValue;
-                          } else if (item.action === 'toggle_active') {
-                            tgtL.visible = !tgtL.visible;
-                          }
-                        }
-                      }
-                      sprite.runtime._relayQueue.splice(qIdx, 1);
-                    }
-                  }
-                }
-                break;
-              }
-
-              case 'toggle_switch': {
-                const inSig = p.inputSignal || '';
-                const shouldToggle = (inSig && this.bus.hasSignal(inSig)) || this.clickedOn(sprite);
-                if (shouldToggle) {
-                  if (!sprite.runtime._lastToggleTime || (this.bus.time - sprite.runtime._lastToggleTime > 0.2)) {
-                    sprite.runtime._lastToggleTime = this.bus.time;
-                    sprite.runtime.toggleState = (sprite.runtime.toggleState === undefined ? !(p.initialValue || false) : !sprite.runtime.toggleState);
-                    this.bus.emitSignal(sprite.runtime.toggleState ? 'toggle_on' : 'toggle_off', sprite.id);
-                  }
-                }
-                break;
-              }
-
-              case 'counter_accumulator': {
-                const inSig = p.inputSignal || '';
-                const shouldCount = (inSig && this.bus.hasSignal(inSig)) || this.clickedOn(sprite) || sprite.runtime.isTriggered;
-                if (shouldCount) {
-                  if (!sprite.runtime._lastCountTime || (this.bus.time - sprite.runtime._lastCountTime > 0.15)) {
-                    sprite.runtime._lastCountTime = this.bus.time;
-                    sprite.runtime.counterValue = (sprite.runtime.counterValue !== undefined ? sprite.runtime.counterValue : (p.startVal || 0)) + (p.stepVal || 1);
-                    if (p.maxVal !== undefined && sprite.runtime.counterValue > p.maxVal) {
-                      sprite.runtime.counterValue = p.startVal || 0;
-                      this.bus.emitSignal('counter_max', sprite.id);
-                    }
-                    if (sprite.type === 'text') { sprite.text = String(sprite.runtime.counterValue); sprite._wrapCache = null; }
-                    this.bus.emitSignal('counter_tick', sprite.id, sprite.runtime.counterValue);
-                  }
-                }
-                break;
-              }
 
               case 'follow_target': {
                 let tx = this.bus.mouse.x, ty = this.bus.mouse.y;
@@ -5630,55 +7268,6 @@
                 break;
               }
 
-              case 'math_calculate': {
-                const valA = parseFloat(p.inputA !== undefined ? p.inputA : (p.valA || 0));
-                const valB = parseFloat(p.inputB !== undefined ? p.inputB : (p.valB || 0));
-                let res = 0;
-                const op = p.operation || 'add';
-                switch (op) {
-                  case 'add': res = valA + valB; break;
-                  case 'subtract': res = valA - valB; break;
-                  case 'multiply': res = valA * valB; break;
-                  case 'divide': res = valB !== 0 ? valA / valB : 0; break;
-                  case 'sin': res = Math.sin(valA); break;
-                  case 'cos': res = Math.cos(valA); break;
-                  case 'min': res = Math.min(valA, valB); break;
-                  case 'max': res = Math.max(valA, valB); break;
-                  case 'clamp': {
-                    const cMin = parseFloat(p.clampMin || 0);
-                    const cMax = parseFloat(p.clampMax !== undefined ? p.clampMax : 1);
-                    res = Math.max(cMin, Math.min(cMax, valA));
-                    break;
-                  }
-                  case 'lerp': {
-                    const f = Math.max(0, Math.min(1, valB));
-                    res = valA + (parseFloat(p.targetVal || 0) - valA) * f;
-                    break;
-                  }
-                  case 'modulo': res = valB !== 0 ? valA % valB : 0; break;
-                  case 'abs': res = Math.abs(valA); break;
-                  case 'round': res = Math.round(valA); break;
-                  default: res = valA + valB; break;
-                }
-                p.outputResult = res;
-                ctx.value = res;
-
-                const tgt = p.targetParam || 'none';
-                if (tgt === 'x') sprite.runtime.x = res;
-                else if (tgt === 'y') sprite.runtime.y = res;
-                else if (tgt === 'rotation') sprite.runtime.rotation = res;
-                else if (tgt === 'scaleX') sprite.runtime.scaleX = res;
-                else if (tgt === 'scaleY') sprite.runtime.scaleY = res;
-                else if (tgt === 'opacity') sprite.runtime.opacity = Math.max(0, Math.min(1, res));
-                else if (tgt.startsWith('filter_')) {
-                  if (!sprite.filters) sprite.filters = {};
-                  const fltrKey = tgt.replace('filter_', '');
-                  if (fltrKey === 'opacity') sprite.filters.opacity = Math.max(0, Math.min(100, res));
-                  else sprite.filters[fltrKey] = res;
-                }
-                break;
-              }
-
               case 'photoshop_filter': {
                 if (!sprite.filters) sprite.filters = {};
                 const fMode = p.mode || 'static';
@@ -5711,45 +7300,6 @@
                 break;
               }
 
-              case 'look_at': {
-                let tx = this.bus.mouse.x, ty = this.bus.mouse.y;
-                if (p.targetLayerId) {
-                  const target = this.doc.getLayer(p.targetLayerId)?.primarySprite;
-                  if (target) { tx = target.runtime.x; ty = target.runtime.y; }
-                }
-                sprite.runtime.rotation = (Math.atan2(ty - sprite.runtime.y, tx - sprite.runtime.x) * 180 / Math.PI) + (p.rotationOffset || 0);
-                break;
-              }
-
-              case 'motion_wave': {
-                const amp = parseFloat(p.amplitude || 12);
-                const freq = parseFloat(p.frequency || 1.5);
-                const off = Math.sin(this.bus.time * freq * Math.PI * 2) * amp;
-                if (p.axis === 'x') sprite.runtime.x = sprite.x + off;
-                else sprite.runtime.y = sprite.y + off;
-                break;
-              }
-
-              case 'pulse_scale': {
-                const minS = parseFloat(p.minScale || 0.9), maxS = parseFloat(p.maxScale || 1.1);
-                const spd = parseFloat(p.speed || 2.0);
-                const s = minS + ((Math.sin(this.bus.time * spd * Math.PI * 2) + 1) / 2) * (maxS - minS);
-                sprite.runtime.scaleX = sprite.scaleX * s;
-                sprite.runtime.scaleY = sprite.scaleY * s;
-                break;
-              }
-
-              case 'shake_vibrate': {
-                // Jitter around the current position without accumulating drift.
-                const intensity = parseFloat(p.intensity || 8);
-                const prev = sprite.runtime._shake || { x: 0, y: 0 };
-                const next = { x: (Math.random() - 0.5) * intensity, y: (Math.random() - 0.5) * intensity };
-                sprite.runtime.x += next.x - prev.x;
-                sprite.runtime.y += next.y - prev.y;
-                sprite.runtime._shake = next;
-                break;
-              }
-
               case 'wall_bounce': {
                 sprite.runtime.vx = sprite.runtime.vx || parseFloat(p.speedX || 120);
                 sprite.runtime.vy = sprite.runtime.vy || parseFloat(p.speedY || 80);
@@ -5767,154 +7317,63 @@
                 break;
               }
 
-              case 'rainbow_shift': {
-                if (!sprite.filters) sprite.filters = {};
-                const spd = parseFloat(p.speed || 60);
-                sprite.filters.hueRotate = ((sprite.filters.hueRotate || 0) + spd * dt) % 360;
+              case 'countdown': {
+                const rt = sprite.runtime, doneKey = '_cdDone_' + mod.id;
+                let remain;
+                if (p.mode === 'date') {
+                  const target = Date.parse(String(p.targetDate || '').trim().replace(' ', 'T'));
+                  remain = isFinite(target) ? (target - Date.now()) / 1000 : 0;
+                } else {
+                  const total = Math.max(0, parseFloat(p.seconds) || 0);
+                  const start = this.startTime(sprite, mod, p);
+                  remain = start === null ? total : total - (this.bus.time - start);
+                }
+                remain = Math.max(0, remain);
+                if (remain <= 0 && !rt[doneKey]) { rt[doneKey] = true; this.bus.emitSignal(p.endSignal || 'countdown_end', sprite.id); }
+                ModuleEngine.setText(sprite, remain <= 0 && p.endText
+                  ? String(p.endText) : (p.prefix || '') + ModuleEngine.formatDuration(remain, p.format || 'hms') + (p.suffix || ''));
+                ctx.value = remain;
                 break;
               }
 
-              case 'orbit_spin': {
-                const spd = parseFloat(p.speedDegPerSec || 45);
-                sprite.runtime.rotation = (sprite.runtime.rotation + spd * dt) % 360;
+              case 'video_player': {
+                // The renderer / web page plays the actual video; this decides when.
+                const rt = sprite.runtime, on = p.playOn || 'load';
+                const st = rt._vid || (rt._vid = { playing: on === 'load', seen: -1 });
+                if (on === 'visible') st.playing = this.isInView(sprite);
+                else if (on === 'never') st.playing = false;
+                else if (on === 'click' && this.clickedOn(sprite)) st.playing = !st.playing;
+                else if (on === 'signal' && p.listenSignal) {
+                  const t = this.bus.signalTime(p.listenSignal);
+                  if (t !== null && t > st.seen) {
+                    st.seen = t;
+                    if (p.signalAction === 'toggle') st.playing = !st.playing;
+                    else if (p.signalAction === 'pause') st.playing = false;
+                    else { st.playing = true; rt._videoSeek = parseFloat(p.startAt) || 0; }
+                  }
+                }
+                rt._videoPlay = st.playing;
+                ctx.value = st.playing ? 1 : 0;
                 break;
               }
 
               case 'timeline_keyframes': {
-                sprite.evaluateKeyframes(this.doc.currentFrame);
+                // Its own playhead: e.g. "click → play the animation once".
+                const mode = p.playMode || 'timeline';
+                if (mode === 'timeline') { sprite.evaluateKeyframes(this.doc.currentFrame); break; }
+                const total = Math.max(1, this.doc.totalFrames || 100);
+                const spd = parseFloat(p.speed);
+                const f = clock * (this.doc.fps || 30) * (isFinite(spd) && spd > 0 ? spd : 1);
+                let frame;
+                if (mode === 'once') frame = Math.min(total, f);
+                else if (mode === 'pingpong') { const c = f % (total * 2); frame = c > total ? total * 2 - c : c; }
+                else frame = f % total;
+                sprite.evaluateKeyframes(frame);
+                ctx.value = frame / total;
                 break;
               }
 
               // ---------------- Web interaction modules ----------------
-              case 'scroll_progress': {
-                const prog = p.range === 'element' ? this.elementProgress(sprite) : this.scrollProgress();
-                const e = ModuleEngine.ease(p.easing || 'linear', prog);
-                const from = parseFloat(p.fromValue) || 0;
-                const to = parseFloat(p.toValue);
-                const val = from + ((isFinite(to) ? to : from) - from) * e;
-                const prop = p.property || 'y';
-                if (p.outputMode === 'absolute') ModuleEngine.setProp(sprite, prop, val);
-                else this.offsetProp(sprite, mod, prop, val);
-                ctx.value = prog;
-                break;
-              }
-
-              case 'entrance_animation': {
-                const rt = sprite.runtime;
-                const start = this.startTime(sprite, mod, p, p.once === false);
-                const dur = Math.max(0.01, parseFloat(p.duration) || 0.7);
-                const t = start === null ? -1 : this.bus.time - start - (parseFloat(p.delay) || 0);
-                const prog = t < 0 ? 0 : ModuleEngine.ease(p.easing || 'easeOutCubic', Math.min(1, t / dur));
-                const inv = 1 - prog;
-                const dist = parseFloat(p.distance);
-                const d = isFinite(dist) ? dist : 40;
-                let ox = 0, oy = 0, orot = 0;
-                switch (p.effect) {
-                  case 'fade_down': oy = -d * inv; break;
-                  case 'fade_in': break;
-                  case 'slide_left': ox = -d * inv; break;
-                  case 'slide_right': ox = d * inv; break;
-                  case 'zoom_in': rt.scaleX *= 0.6 + 0.4 * prog; rt.scaleY *= 0.6 + 0.4 * prog; break;
-                  case 'zoom_out': rt.scaleX *= 1.4 - 0.4 * prog; rt.scaleY *= 1.4 - 0.4 * prog; break;
-                  case 'rotate_in': orot = -15 * inv; oy = d * 0.5 * inv; break;
-                  default: oy = d * inv; // fade_up
-                }
-                this.offsetProp(sprite, mod, 'x', ox);
-                this.offsetProp(sprite, mod, 'y', oy);
-                this.offsetProp(sprite, mod, 'rotation', orot);
-                this.offsetProp(sprite, mod, 'opacity', -(sprite.opacity ?? 1) * inv);
-                ctx.value = prog;
-                break;
-              }
-
-              case 'state_style': {
-                const rt = sprite.runtime, m = this.bus.mouse;
-                if (!rt._ssBase) {
-                  const lbl = (sprite.modules || []).find(x => x.type === 'text_label' && x.enabled !== false);
-                  rt._ssBase = { fill: sprite.fill, stroke: sprite.stroke, textColor: sprite.textColor, label: lbl ? lbl.params?.color : undefined };
-                }
-                const hovered = !!rt.isHovered && !this.draggedSprite;
-                const pressed = hovered && m.isDown && this.isPointInside(m.pressX, m.pressY, sprite);
-                const k = Math.min(1, dt / Math.max(0.01, parseFloat(p.transition) || 0.15));
-                rt._ssH = (rt._ssH || 0) + ((hovered ? 1 : 0) - (rt._ssH || 0)) * k;
-                rt._ssP = (rt._ssP || 0) + ((pressed ? 1 : 0) - (rt._ssP || 0)) * k;
-                const h = rt._ssH, pr = rt._ssP, base = rt._ssBase;
-                const mix = ModuleEngine.mixColor;
-                if (p.hoverFill || p.pressFill) sprite.fill = mix(mix(base.fill, p.hoverFill, p.hoverFill ? h : 0), p.pressFill, p.pressFill ? pr : 0);
-                if (p.hoverStroke) sprite.stroke = mix(base.stroke, p.hoverStroke, h);
-                if (p.hoverTextColor) {
-                  const lbl = (sprite.modules || []).find(x => x.type === 'text_label' && x.enabled !== false);
-                  if (lbl) lbl.params.color = mix(base.label || '#ffffff', p.hoverTextColor, h);
-                  else if (sprite.type === 'text') sprite.fill = mix(base.fill, p.hoverTextColor, h);
-                  else sprite.textColor = mix(base.textColor || '#ffffff', p.hoverTextColor, h);
-                }
-                const hs = parseFloat(p.hoverScale), ps = parseFloat(p.pressScale);
-                let sc = 1 + ((isFinite(hs) ? hs : 1) - 1) * h;
-                sc += ((isFinite(ps) ? ps : sc) - sc) * pr;
-                rt.scaleX *= sc; rt.scaleY *= sc;
-                ctx.value = h;
-                break;
-              }
-
-              case 'count_up': {
-                const start = this.startTime(sprite, mod, p);
-                const from = parseFloat(p.from) || 0, to = parseFloat(p.to);
-                const dur = Math.max(0.01, parseFloat(p.duration) || 1.6);
-                const prog = start === null ? 0 : Math.min(1, (this.bus.time - start) / dur);
-                const v = from + ((isFinite(to) ? to : from) - from) * ModuleEngine.ease(p.easing || 'easeOutCubic', prog);
-                const shown = prog >= 1 ? (isFinite(to) ? to : from) : v;
-                ModuleEngine.setText(sprite, (p.prefix || '') + ModuleEngine.formatNumber(shown, p.decimals, p.separator !== false) + (p.suffix || ''));
-                ctx.value = shown;
-                break;
-              }
-
-              case 'typewriter': {
-                const rt = sprite.runtime;
-                if (rt._twFull === undefined) rt._twFull = ModuleEngine.getText(sprite);
-                const chars = Array.from(rt._twFull);
-                const start = this.startTime(sprite, mod, p);
-                const cps = Math.max(1, parseFloat(p.charsPerSec) || 14);
-                const t = start === null ? -1 : this.bus.time - start - (parseFloat(p.startDelay) || 0);
-                let n = 0, typing = false;
-                if (t >= 0) {
-                  const typeT = chars.length / cps, hold = Math.max(0, parseFloat(p.holdSec) || 0), delT = typeT / 2;
-                  if (p.loop) {
-                    const cyc = typeT + hold + delT + 0.4;
-                    const u = t % cyc;
-                    if (u < typeT) { n = Math.floor(u * cps); typing = true; }
-                    else if (u < typeT + hold) n = chars.length;
-                    else if (u < typeT + hold + delT) { n = Math.max(0, chars.length - Math.floor((u - typeT - hold) * cps * 2)); typing = true; }
-                    else n = 0;
-                  } else {
-                    n = Math.min(chars.length, Math.floor(t * cps));
-                    typing = n < chars.length;
-                  }
-                }
-                const blinkOn = typing || Math.floor(this.bus.time * 2) % 2 === 0;
-                const cursor = p.cursor && blinkOn ? p.cursor : '';
-                ModuleEngine.setText(sprite, chars.slice(0, n).join('') + cursor);
-                ctx.value = n;
-                break;
-              }
-
-              case 'magnetic': {
-                const rt = sprite.runtime, m = this.bus.mouse;
-                const radius = Math.max(1, parseFloat(p.radius) || 120);
-                // Measure from the position without this module's own pull.
-                const offs = rt._offs || {};
-                const dx = m.x - (rt.x - (offs[mod.id + ':x'] || 0)), dy = m.y - (rt.y - (offs[mod.id + ':y'] || 0));
-                const d = Math.hypot(dx, dy);
-                const str = Math.max(0, Math.min(1, parseFloat(p.strength) || 0));
-                const tx = d < radius ? dx * str : 0, ty = d < radius ? dy * str : 0;
-                const k = Math.max(0.01, Math.min(1, parseFloat(p.smoothing) || 0.18));
-                rt._magX = (rt._magX || 0) + (tx - (rt._magX || 0)) * k;
-                rt._magY = (rt._magY || 0) + (ty - (rt._magY || 0)) * k;
-                this.offsetProp(sprite, mod, 'x', rt._magX);
-                this.offsetProp(sprite, mod, 'y', rt._magY);
-                ctx.value = d < radius ? 1 - d / radius : 0;
-                break;
-              }
-
               case 'cursor_fx': {
                 const rt = sprite.runtime, m = this.bus.mouse;
                 const inside = m.x > -1e8 && m.y > -1e8;
@@ -5936,18 +7395,6 @@
                     size: Math.max(0.5, parseFloat(p.size) || 5), life: 1, maxLife: Math.max(0.05, parseFloat(p.lifetime) || 0.5)
                   });
                 }
-                break;
-              }
-
-              case 'property_binding': {
-                const src = p.targetSpriteId ? this.doc.findSpriteById(p.targetSpriteId) : null;
-                if (!src || src === sprite) break;
-                const v = ModuleEngine.getProp(src, p.sourceProperty || 'x');
-                if (!isFinite(v)) break;
-                const f = parseFloat(p.factor);
-                const out = v * (isFinite(f) ? f : 1) + (parseFloat(p.offset) || 0);
-                ModuleEngine.setProp(sprite, p.targetProperty || 'x', out);
-                ctx.value = out;
                 break;
               }
 
@@ -5977,7 +7424,7 @@
               }
 
               case 'global_variable': {
-                const vars = this.bus.vars, name = String(p.varName || 'var');
+                const vars = this.varsFor(sprite), name = String(p.varName || 'var');
                 if (!vars.has(name)) {
                   const iv = parseFloat(p.initialValue);
                   vars.set(name, isFinite(iv) ? iv : 0);
@@ -6035,24 +7482,6 @@
                 break;
               }
 
-              case 'audio_reactive': {
-                const rt = sprite.runtime;
-                const src = p.source === 'document' ? 'document' : 'microphone';
-                if (src === 'microphone') ModuleEngine.requestMicrophone();
-                else ModuleEngine.audioContext();
-                const raw = Math.min(1, ModuleEngine.audioLevel(src) * (parseFloat(p.sensitivity) || 1));
-                const k = 1 - Math.max(0, Math.min(0.98, parseFloat(p.smoothing) || 0));
-                rt._lvl = (rt._lvl || 0) + (raw - (rt._lvl || 0)) * k;
-                const lo = parseFloat(p.minValue) || 0, hi = parseFloat(p.maxValue);
-                const val = lo + ((isFinite(hi) ? hi : 1) - lo) * rt._lvl;
-                const prop = p.property || 'scale';
-                // Position properties move relative to the sprite's place.
-                if (prop === 'x' || prop === 'y') this.offsetProp(sprite, mod, prop, val);
-                else ModuleEngine.setProp(sprite, prop, val);
-                ctx.value = rt._lvl;
-                break;
-              }
-
               case 'form_submit':
                 if (this.shouldFire(sprite, mod, Object.assign({}, p, { trigger: 'click' }))) this.submitForm(sprite, layer, p);
                 break;
@@ -6061,81 +7490,7 @@
                 this.runScript(sprite, mod, p, ctx, clock, dt);
                 break;
 
-              case 'scene_transition': {
-                if (!this.shouldFire(sprite, mod, p, 'fireOn')) break;
-                const dur = Math.max(0.05, parseFloat(p.duration) || 0.6);
-                if (p.action === 'url') {
-                  this.navigateHyperlink(String(p.url || ''), '_blank');
-                  break;
-                }
-                const tgt = p.targetSpriteId ? this.doc.findSpriteById(p.targetSpriteId) : null;
-                if (!tgt) break;
-                if (p.transition === 'fade') {
-                  this.bus.fade = { start: this.bus.time, duration: dur };
-                  this.queueNavigation(this.bus.time + dur / 2, tgt, { smooth: false });
-                } else {
-                  if (typeof this.onNavigateAnchor === 'function') this.onNavigateAnchor(tgt, { smooth: p.transition !== 'instant', duration: dur });
-                }
-                this.bus.emitSignal('scene_change', sprite.id, tgt.id);
-                break;
-              }
-
-              case 'mouse_tilt_3d': {
-                // 2D approximation of a card tilt: rotate toward the pointer and
-                // squash the axis facing away (perspective foreshortening).
-                const rt = sprite.runtime;
-                const hw = Math.max(1, sprite.width / 2), hh = Math.max(1, sprite.height / 2);
-                let nx = 0, ny = 0;
-                if (rt.isHovered) {
-                  nx = Math.max(-1, Math.min(1, (this.bus.mouse.x - rt.x) / hw));
-                  ny = Math.max(-1, Math.min(1, (this.bus.mouse.y - rt.y) / hh));
-                }
-                const k = Math.min(1, dt * 10);
-                rt._tnx = (rt._tnx || 0) + (nx - (rt._tnx || 0)) * k;
-                rt._tny = (rt._tny || 0) + (ny - (rt._tny || 0)) * k;
-                const maxTilt = parseFloat(p.maxTilt) || 20;
-                const strength = 800 / Math.max(100, parseFloat(p.perspective) || 800);
-                rt.tiltAngle = rt._tnx * rt._tny * maxTilt * 0.25 * strength;
-                const squash = maxTilt / 300 * strength;
-                rt.scaleX *= 1 - Math.abs(rt._tnx) * squash;
-                rt.scaleY *= 1 - Math.abs(rt._tny) * squash;
-                break;
-              }
-
               // ---------------- Sensors ----------------
-              case 'mouse_position': {
-                const rt = sprite.runtime;
-                const k = Math.max(0.01, Math.min(1, parseFloat(p.smoothFactor) || 0.15));
-                const tx = this.bus.mouse.x, ty = this.bus.mouse.y;
-                if (rt._mx === undefined) { rt._mx = tx; rt._my = ty; }
-                rt._mx += (tx - rt._mx) * k;
-                rt._my += (ty - rt._my) * k;
-                const speed = Math.hypot(this.bus.mouse.vx, this.bus.mouse.vy);
-                rt._mspeed = (rt._mspeed || 0) + (speed - (rt._mspeed || 0)) * k;
-                const rel = p.coordinateMode !== 'absolute';
-                rt.mouseX = rel ? rt._mx - rt.x : rt._mx;
-                rt.mouseY = rel ? rt._my - rt.y : rt._my;
-                p.outputX = rt.mouseX; p.outputY = rt.mouseY; p.outputSpeed = rt._mspeed;
-                ctx.value = rt._mspeed;
-                if (speed > 20 && p.signalName) this.bus.emitSignal(p.signalName, sprite.id, { x: rt.mouseX, y: rt.mouseY });
-                break;
-              }
-
-              case 'scroll_wheel': {
-                const rt = sprite.runtime;
-                const lo = parseFloat(p.minVal) || 0;
-                const hi = p.maxVal !== undefined ? parseFloat(p.maxVal) : 100;
-                if (rt._wheel === undefined) rt._wheel = Math.max(lo, Math.min(hi, parseFloat(p.startVal) || lo));
-                const dy = this.bus.scroll.deltaY || 0;
-                if (dy && rt.isHovered) {
-                  rt._wheel = Math.max(lo, Math.min(hi, rt._wheel - dy * 0.05 * (parseFloat(p.sensitivity) || 1)));
-                  this.bus.emitSignal(dy < 0 ? 'wheel_up' : 'wheel_down', sprite.id, rt._wheel);
-                }
-                p.outputValue = rt._wheel;
-                ctx.value = rt._wheel;
-                break;
-              }
-
               case 'collision_detector': {
                 const rt = sprite.runtime;
                 const box = sp => {
@@ -6174,35 +7529,6 @@
                 break;
               }
 
-              case 'viewport_visibility': {
-                const rt = sprite.runtime;
-                const top = this.bus.scroll?.scrollY || 0;
-                const vh = this.doc.viewportHeight || this.doc.height || 900;
-                const hh = Math.abs(sprite.height * (rt.scaleY || 1)) / 2;
-                let visible = (rt.y + hh >= top) && (rt.y - hh <= top + vh);
-                if (p.triggerOnce && rt._seenOnce) visible = true;
-                if (visible && !rt._wasVisible) this.bus.emitSignal(p.signalName || 'visible', sprite.id);
-                if (visible) { rt._seenOnce = true; rt.isTriggered = true; this.bus.activeTriggerTargets.add(sprite.id); }
-                rt._wasVisible = visible;
-                break;
-              }
-
-              case 'timer_interval': {
-                const rt = sprite.runtime;
-                const iv = Math.max(0.05, parseFloat(p.intervalSec) || 1);
-                const t = p.autoStart === false ? clock : this.bus.time;
-                const ticks = Math.floor(t / iv);
-                if (rt._ticks === undefined) rt._ticks = p.autoStart === false ? 0 : ticks;
-                if (ticks > rt._ticks) {
-                  rt._ticks = ticks;
-                  rt._tickCount = (rt._tickCount || 0) + 1;
-                  this.bus.emitSignal(p.signalName || 'timer_tick', sprite.id, rt._tickCount);
-                  rt.isTriggered = true;
-                }
-                ctx.value = rt._tickCount || 0;
-                break;
-              }
-
               // ---------------- Logic ----------------
               case 'distance_rope': {
                 const rt = sprite.runtime;
@@ -6227,36 +7553,58 @@
                 if (!isFinite(v)) v = 0;
                 const inMin = parseFloat(p.inMin) || 0, inMax = parseFloat(p.inMax);
                 const outMin = parseFloat(p.outMin) || 0, outMax = parseFloat(p.outMax);
-                let t = (isFinite(inMax) && inMax !== inMin) ? (v - inMin) / (inMax - inMin) : 0;
-                if (p.clamp !== false) t = Math.max(0, Math.min(1, t));
+                const ref = parseFloat(p.matchValue) || 0;
+                let t;
+                if (p.mapMode === 'match') t = Math.abs(v - ref) < 1e-4 ? 1 : 0;
+                else if (p.mapMode === 'near') t = Math.max(0, 1 - Math.abs(v - ref) / Math.max(1e-6, parseFloat(p.nearWidth) || 1));
+                else {
+                  t = (isFinite(inMax) && inMax !== inMin) ? (v - inMin) / (inMax - inMin) : 0;
+                  if (p.clamp !== false) t = Math.max(0, Math.min(1, t));
+                }
                 const out = outMin + t * ((isFinite(outMax) ? outMax : 1) - outMin);
                 p.outputResult = out;
                 ctx.value = out;
                 const prop = p.outputProperty || 'none';
-                if (prop !== 'none') {
+                if (prop === 'fill') {
+                  const rt_ = sprite.runtime;
+                  if (rt_._origFill === undefined) rt_._origFill = sprite.fill;
+                  sprite.fill = ModuleEngine.mixColor(String(p.outColorMin || '#ffffff'), String(p.outColorMax || '#38bdf8'), Math.max(0, Math.min(1, t)));
+                } else if (prop === 'text') {
+                  const d = Math.max(0, Math.min(6, Math.round(parseFloat(p.textDecimals) || 0)));
+                  ModuleEngine.setText(sprite, String(p.textPrefix || '') + out.toFixed(d) + String(p.textSuffix || ''));
+                } else if (prop !== 'none') {
                   if (p.outputMode === 'offset') this.offsetProp(sprite, mod, prop, out);
                   else ModuleEngine.setProp(sprite, prop, out);
                 }
                 break;
               }
 
-              case 'node_math': {
-                const v = ctx.value, f = parseFloat(p.factor);
-                const k = isFinite(f) ? f : 1;
-                let r;
-                switch (p.op) {
-                  case 'add': r = v + k; break;
-                  case 'subtract': r = v - k; break;
-                  case 'divide': r = k !== 0 ? v / k : 0; break;
-                  case 'power': r = Math.pow(v, k); break;
-                  case 'min': r = Math.min(v, k); break;
-                  case 'max': r = Math.max(v, k); break;
-                  case 'clamp': r = Math.max(0, Math.min(k, v)); break;
-                  case 'modulo': r = k !== 0 ? v % k : 0; break;
-                  default: r = v * k;
-                }
-                ctx.value = r + (parseFloat(p.offset) || 0);
-                p.outputResult = ctx.value;
+              case 'value_transform': {
+                { const art = sprite.runtime; art._act = art._act || {}; ctx.activeTime = art._act[mod.id] = (art._act[mod.id] || 0) + dt; }
+                ctx.value = this.runTransforms(p.steps, ctx.value, sprite, mod, sprite.id, dt, clock, ctx);
+                break;
+              }
+
+              case 'value_link': {
+                const targets = this.linkTargets(sprite, layer, p);
+                const art = sprite.runtime;
+                art._act = art._act || {};
+                ctx.activeTime = art._act[mod.id] = (art._act[mod.id] || 0) + dt;
+                const stagger = parseFloat(p.stagger) || 0;
+                let last = ctx.value;
+                targets.forEach((tgt, i) => {
+                  ctx.targetIndex = i;
+                  let v = this.readInput(p.source || 'mouse_x', p, sprite, ctx, clock);
+                  if (!isFinite(v)) v = 0;
+                  if (p.sourceWhen === 'hover' && !sprite.runtime.isHovered) v = 0;
+                  else if (p.sourceWhen === 'near' && Math.hypot(this.bus.mouse.x - sprite.x, this.bus.mouse.y - sprite.y) >= Math.max(1, parseFloat(p.sourceRadius) || 120)) v = 0;
+                  v = this.runTransforms(p.steps, v + i * stagger, sprite, mod, tgt.id, dt, clock, ctx);
+                  this.writeLinkOutput(tgt, sprite, mod, p, v);
+                  last = v;
+                });
+                delete ctx.targetIndex;
+                this.flushFx();
+                ctx.value = last;
                 break;
               }
 
@@ -6302,23 +7650,6 @@
               case 'stagger_domino': {
                 const delay = Math.max(0, ctx.index) * Math.max(0, parseFloat(p.staggerDelay) || 0);
                 ctx.gateOpen = clock >= delay;
-                break;
-              }
-
-              case 'step_sequencer': {
-                const rt = sprite.runtime;
-                const n = Math.max(1, Math.round(parseFloat(p.stepCount) || 1));
-                const iv = Math.max(0.05, parseFloat(p.stepInterval) || 0.5);
-                const raw = Math.floor(clock / iv);
-                let step;
-                if ((ctx.loopMode || 'infinite') === 'once') step = Math.min(n - 1, raw);
-                else if (ctx.loopMode === 'pingpong' && n > 1) { const f = raw % (2 * n - 2); step = f < n ? f : 2 * n - 2 - f; }
-                else step = raw % n;
-                if (step !== rt.step) {
-                  rt.step = step;
-                  this.bus.emitSignal((p.signalPrefix || 'step_') + step, sprite.id, step);
-                }
-                ctx.value = step;
                 break;
               }
 
@@ -6388,7 +7719,12 @@
       const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
       const hw = (sprite.width * sprite.runtime.scaleX) / 2;
       const hh = (sprite.height * sprite.runtime.scaleY) / 2;
-      return Math.abs(lx) <= hw && Math.abs(ly) <= hh;
+      if (!(Math.abs(lx) <= hw && Math.abs(ly) <= hh)) return false;
+      // A full-artboard brush canvas is only "under the pointer" on its strokes.
+      if (sprite.type === 'brush' && Array.isArray(sprite.strokes) && typeof DocumentModel !== 'undefined' && DocumentModel.hitsBrushStroke) {
+        return DocumentModel.hitsBrushStroke(sprite, lx / (sprite.runtime.scaleX || 1), ly / (sprite.runtime.scaleY || 1));
+      }
+      return true;
     }
   }
 
@@ -6576,6 +7912,14 @@
             if (o !== it.opacity) { if (it.opacity !== null || o !== (it.b.opacity ?? 1)) el.style.setProperty('opacity', String(o), 'important'); it.opacity = o; }
             const hidden = rt.visible === false || sp.visible === false;
             if (hidden !== it.hidden) { el.style.visibility = hidden ? 'hidden' : ''; it.hidden = hidden; }
+            if (rt._videoPlay !== undefined || rt._videoSeek !== undefined) {
+              const v = it.video === undefined ? (it.video = el.querySelector('video')) : it.video;
+              if (v) {
+                if (rt._videoSeek !== undefined) { try { v.currentTime = rt._videoSeek; } catch (e) { /* not loaded */ } delete rt._videoSeek; }
+                if (rt._videoPlay && v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
+                else if (!rt._videoPlay && !v.paused) v.pause();
+              }
+            }
             const s = s0, prev = p0;
             if (s.fill !== prev.fill) {
               if (sp.type === 'text') el.style.color = s.fill;
@@ -7066,7 +8410,7 @@ ${this.getRuntimeSource(withEngine)}
           <button class="ps-tool-btn ${t==='text'?'active':''}" data-t="text" title="문자 도구 (T)"><span class="ps-tool-icon" style="font-weight:700;">T</span></button>
           <button class="ps-tool-btn ${t==='eyedropper'?'active':''}" data-t="eyedropper" title="스포이드 (I)"><span class="ps-tool-icon">⌖</span></button>
           <div class="ps-tool-sep"></div>
-          <button class="ps-tool-btn ${t==='hand'?'active':''}" data-t="hand" title="손 도구 (Space)"><span class="ps-tool-icon" style="font-size:10px;font-weight:700;">PAN</span></button>
+          <button class="ps-tool-btn ${t==='hand'?'active':''}" data-t="hand" title="손 도구 (H, 누르는 동안 Space)"><span class="ps-tool-icon">✋&#xFE0E;</span></button>
           <button class="ps-tool-btn ${t==='zoom'?'active':''}" data-t="zoom" title="돋보기 (Z - 좌클릭 확대 / 우클릭 축소 / Alt클릭 초기화)"><span class="ps-tool-icon">⌕</span></button>
         </div>
         <div class="ps-color-swatches">
@@ -7124,10 +8468,7 @@ ${this.getRuntimeSource(withEngine)}
         <div class="ps-option-group"><span class="ps-option-title">${this.getToolName(t)}</span></div>
         <!-- Mode Switcher & Quick Controls -->
         <div class="ps-option-group" style="border-left:1px solid var(--ps-border);padding-left:10px;margin-left:4px;display:flex;align-items:center;gap:6px;">
-          <button class="btn btn-primary btn-sm" id="btnOptNodeMode" style="height:24px;font-size:11px;padding:2px 10px;display:flex;align-items:center;gap:5px;font-weight:600;" title="모듈 노드 모드 / 스튜디오 전환 (Shift+Tab)">
-            ${window.jspenApp?.isNodeMode ? '스튜디오로 복귀 (Shift+Tab)' : '모듈 노드 모드 (Shift+Tab)'}
-          </button>
-          <button class="btn btn-secondary btn-sm" id="btnOptWebPreview" style="height:24px;font-size:11px;padding:2px 8px;color:#e4e4e7;border-color:#e4e4e7;display:flex;align-items:center;gap:4px;" title="새 창에서 실시간 웹 미리보기 (Alt+W / Ctrl+Space)">
+          <button class="btn btn-secondary btn-sm" id="btnOptWebPreview" style="height:24px;font-size:11px;padding:2px 8px;color:#e4e4e7;border-color:#e4e4e7;display:flex;align-items:center;gap:4px;" title="새 창에서 웹 미리보기 (Alt+W) — 캔버스에서 바로 실행하려면 Ctrl+Space">
             웹 미리보기
           </button>
         </div>
@@ -7180,8 +8521,10 @@ ${this.getRuntimeSource(withEngine)}
       } else if (t === 'zoom') {
         html += `
           <div class="ps-option-group">
-            <span class="ps-option-label">배율: ${Math.round(this.tools.renderer.zoom * 100)}%</span>
-            <button class="btn btn-secondary btn-sm" id="btnZoomReset">100% 리셋 (Alt+클릭)</button>
+            <span class="ps-option-label" id="optZoomLabel">배율: ${Math.round(this.tools.renderer.zoom * 100)}%</span>
+            <button class="btn btn-secondary btn-sm" id="btnZoomFit" title="캔버스 전체가 보이게 (Ctrl+0)">화면에 맞추기</button>
+            <button class="btn btn-secondary btn-sm" id="btnZoomReset" title="Alt+클릭 / Ctrl+1">100% 리셋</button>
+            <span class="ps-option-label ps-option-hint">클릭: 확대 · 우클릭 또는 Shift+클릭: 축소</span>
           </div>
         `;
       }
@@ -7217,13 +8560,12 @@ ${this.getRuntimeSource(withEngine)}
         this.onUpdate();
         this.render();
       });
-
-      // Quick Mode Switcher & Web Preview Controls Event Handlers
-      this.el.querySelector('#btnOptNodeMode')?.addEventListener('click', () => {
-        if (window.jspenApp?.toggleNodeMode) {
-          window.jspenApp.toggleNodeMode();
-        }
+      this.el.querySelector('#btnZoomFit')?.addEventListener('click', () => {
+        window.jspenApp?.fitToScreen();
+        this.render();
       });
+
+      // Web Preview Controls Event Handlers
       this.el.querySelector('#btnOptWebPreview')?.addEventListener('click', () => {
         if (window.jspenApp?.openWebPreviewWindow) {
           window.jspenApp.openWebPreviewWindow();
@@ -7269,9 +8611,19 @@ ${this.getRuntimeSource(withEngine)}
     }
 
     render() {
+      // Re-rendering replaces the list; keep the user's scroll position.
+      const prevList = this.el.querySelector('.ps-layer-list');
+      const prevScroll = prevList ? prevList.scrollTop : 0;
+      this._renderList();
+      const list = this.el.querySelector('.ps-layer-list');
+      if (list && prevScroll) list.scrollTop = prevScroll;
+    }
+
+    _renderList() {
       const reversedLayers = [...this.doc.layers].reverse();
       this.el.innerHTML = `
         <div class="ps-dock-header krita-docker-titlebar">
+          <button class="krita-action-btn krita-area-btn" data-docker-act="area-menu" title="창 종류 바꾸기 / 나누기">⊞</button>
           <span class="ps-dock-title">레이어 (Layers)</span>
           <div class="ps-dock-tools">
             <button class="ps-dock-tool-btn" id="btnNewLayer" title="새 레이어 생성">+ 레이어</button>
@@ -7296,11 +8648,12 @@ ${this.getRuntimeSource(withEngine)}
                 `}
 
                 <span class="ps-layer-count-badge">${escapeHtml(l.sprites.length)}개</span>
-                <button class="ps-btn-layer-add-sp" data-act="add-child-sprite" title="이 레이어 안에 새 스프라이트 생성">+</button>
-                <button class="ps-btn-layer-add-sp" data-act="add-screen-trigger" title="화면 트리거 생성" style="background:#1e293b;border-color:#e4e4e7;color:#e4e4e7;">⚡</button>
+                <button class="ps-btn-layer-add-sp ps-row-extra" data-act="add-child-sprite" title="이 레이어 안에 새 스프라이트 생성">+</button>
+                <button class="ps-btn-layer-add-sp ps-row-extra" data-act="add-screen-trigger" title="화면 트리거 생성" style="background:#1e293b;border-color:#e4e4e7;color:#e4e4e7;">⚡</button>
+                <button class="ps-layer-fold-btn ps-row-extra" data-act="rename-item" title="이름 변경" style="font-size:10px;">✎</button>
+                <button class="ps-btn-del-item ps-row-extra" data-act="delete-layer" title="레이어 삭제">✕</button>
+                <!-- last, so the buttons shown on hover never push it aside -->
                 <button class="ps-btn-add-module ${(l.modules && l.modules.length > 0) ? 'has-modules' : ''}" data-act="add-layer-mod" title="레이어 모듈 추가">+fx</button>
-                <button class="ps-layer-fold-btn" data-act="rename-item" title="이름 변경" style="font-size:10px;">✎</button>
-                <button class="ps-btn-del-item" data-act="delete-layer" title="레이어 삭제">✕</button>
               </div>
 
               <!-- Child Sprites (Clearly Nested in Fabric Tree Structure) -->
@@ -7311,13 +8664,13 @@ ${this.getRuntimeSource(withEngine)}
                     const isFolded = s.collapsed === true;
                     return `
                     <div class="ps-sprite-item-wrap">
-                      <div class="ps-sprite-sub-item ${s.id === this.doc.selectedSpriteId ? 'selected' : (this.doc.selectedSpriteIds && this.doc.selectedSpriteIds.has(s.id) ? 'multi-selected' : '')}" data-act="select-sprite" data-sprite-id="${escapeHtml(s.id)}" data-layer-id="${escapeHtml(l.id)}" draggable="true">
+                      <div class="ps-sprite-sub-item ${s.id === this.doc.selectedSpriteId ? 'selected' : (this.doc.getMultiSelection().has(s.id) ? 'multi-selected' : '')}" data-act="select-sprite" data-sprite-id="${escapeHtml(s.id)}" data-layer-id="${escapeHtml(l.id)}" draggable="true">
                         <button class="ps-sp-fold-btn" data-act="toggle-sprite-fold" title="모듈 접기/펼치기" style="${hasMods ? '' : 'visibility:hidden;'}">
                           ${isFolded ? '▶' : '▼'}
                         </button>
                         <button class="ps-layer-vis-btn ${s.visible ? '' : 'muted'}" data-act="vis-sprite" title="스프라이트 가시성">${s.visible ? '●' : '○'}</button>
                         ${(s.isMask || (s.maskMode && s.maskMode !== 'none')) ? '<span title="클리핑 마스크 적용됨" style="color:#a855f7;font-weight:bold;margin-right:2px;font-size:12px;">↳</span>' : ''}
-                        <span class="ps-sp-icon">${s.type === 'rect' ? '▭' : (s.type === 'circle' ? '○' : (s.type === 'text' ? 'T' : (s.type === 'path' ? '⟿' : '✎')))}</span>
+                        <span class="ps-sp-icon" title="${escapeHtml(s.type)}">${({ rect: '▭', bevel_rect: '⬠', circle: '○', star: '☆', text: 'T', path: '⟿', brush: '✎', image: '▣', form_field: '▤', screen_trigger: '⌖' })[s.type] || '◇'}</span>
                         
                         ${this.renamingId === s.id ? `
                           <input type="text" class="ps-layer-title-input" value="${escapeHtml(s.name)}" autofocus>
@@ -7325,15 +8678,15 @@ ${this.getRuntimeSource(withEngine)}
                           <span class="ps-sprite-title" data-act="select-sprite" title="더블 클릭하여 이름 변경">${escapeHtml(s.name)}</span>
                         `}
 
-                        <button class="ps-sp-link-btn ${s.linkGroup ? 'active' : ''}" data-act="toggle-link" title="${s.linkGroup ? '스프라이트 링크 해제 (현재 그룹: ' + escapeHtml(s.linkGroup) + ')' : '다른 스프라이트와 링크하기'}">
+                        <button class="ps-sp-link-btn ${s.linkGroup ? 'active' : 'ps-row-extra'}" data-act="toggle-link" title="${s.linkGroup ? '스프라이트 링크 해제 (현재 그룹: ' + escapeHtml(s.linkGroup) + ')' : '다른 스프라이트와 링크하기'}">
                           ${s.linkGroup ? `[LINK]${escapeHtml(s.linkGroup)}` : '[LINK]'}
                         </button>
 
+                        <button class="ps-layer-fold-btn ps-row-extra" data-act="rename-item" title="이름 변경" style="font-size:10px;">✎</button>
+                        <button class="ps-btn-del-item ps-row-extra" data-act="delete-sprite" title="스프라이트 삭제">✕</button>
                         <button class="ps-btn-add-module ${hasMods ? 'has-modules' : ''}" data-act="add-sprite-mod" title="모듈 추가">
                           +fx ${hasMods ? `<span class="mod-count">${escapeHtml(s.modules.length)}</span>` : ''}
                         </button>
-                        <button class="ps-layer-fold-btn" data-act="rename-item" title="이름 변경" style="font-size:10px;">✎</button>
-                        <button class="ps-btn-del-item" data-act="delete-sprite" title="스프라이트 삭제">✕</button>
                       </div>
 
                       <!-- Sub-Modules nested under sprite like layers inside folder -->
@@ -7436,7 +8789,9 @@ ${this.getRuntimeSource(withEngine)}
         const modRow = e.target.closest('[data-mod-id]');
         const modId = modRow?.dataset.modId;
 
-        const act = btn ? btn.dataset.act : (spriteItem ? 'select-sprite' : (layerGroup ? 'select-layer' : null));
+        // Anywhere on a module row (badge, condition tag, gap) selects that module.
+        const act = btn ? btn.dataset.act
+          : (modRow ? 'select-mod' : (spriteItem ? 'select-sprite' : (layerGroup ? 'select-layer' : null)));
 
         if (act === 'fold-layer' && layer) {
           layer.expanded = !layer.expanded;
@@ -7725,19 +9080,24 @@ ${this.getRuntimeSource(withEngine)}
       if (!target) return;
       if (!target.modules) target.modules = [];
 
-      // Clean up any lingering modal first
-      document.querySelectorAll('.modal-overlay').forEach(m => m.remove());
+      // Clean up a lingering module picker only. The settings, export and other
+      // dialogs are long-lived .modal-overlay elements and must stay.
+      document.querySelectorAll('.ps-module-library-overlay').forEach(m => m.remove());
 
       const modal = document.createElement('div');
-      modal.className = 'modal-overlay';
+      modal.className = 'modal-overlay ps-module-library-overlay';
       modal.innerHTML = `
         <div class="ps-module-modal">
           <div class="ps-modal-header">
             <div class="ps-modal-title">${isLayer ? '레이어 모듈 장착' : '스프라이트 모듈 장착'} (${escapeHtml(target.name)})</div>
             <button class="ps-modal-close" id="closeModal">✕</button>
           </div>
+          <div class="ps-module-search">
+            <input type="search" id="modSearch" placeholder="모듈 검색 (이름이나 설명, 예: 클릭, 드래그, 신호)" autocomplete="off" spellcheck="false" />
+          </div>
           <div class="mod-category-tabs">
             <button class="mod-category-tab ${this.activeCategory==='all'?'active':''}" data-cat="all">전체</button>
+            <button class="mod-category-tab ${this.activeCategory==='basic'?'active':''}" data-cat="basic" title="다른 모듈을 이것들로 조합할 수 있습니다">기본 블록</button>
             <button class="mod-category-tab ${this.activeCategory==='mask'?'active':''}" data-cat="mask">마스크</button>
             <button class="mod-category-tab ${this.activeCategory==='filter'?'active':''}" data-cat="filter">필터</button>
             <button class="mod-category-tab ${this.activeCategory==='web'?'active':''}" data-cat="web">웹 & 인터랙션</button>
@@ -7746,33 +9106,45 @@ ${this.getRuntimeSource(withEngine)}
             <button class="mod-category-tab ${this.activeCategory==='logic'?'active':''}" data-cat="logic">연결 & 로직</button>
             <button class="mod-category-tab ${this.activeCategory==='timing'?'active':''}" data-cat="timing">타이밍</button>
             <button class="mod-category-tab ${this.activeCategory==='audio'?'active':''}" data-cat="audio">오디오</button>
+            <button class="mod-category-tab ${this.activeCategory==='advanced'?'active':''}" data-cat="advanced" title="코드를 직접 쓰는 모듈">고급 (코드)</button>
           </div>
           <div class="ps-module-grid" id="modalModGrid"></div>
         </div>
       `;
       document.body.appendChild(modal);
 
+      const searchInput = modal.querySelector('#modSearch');
       const renderGrid = () => {
         const grid = modal.querySelector('#modalModGrid');
+        const q = (searchInput.value || '').trim().toLowerCase();
         const keys = Object.keys(MODULE_REGISTRY).filter(k => {
+          // A search looks through every module, whatever tab is open.
+          if (q) {
+            const m = MODULE_REGISTRY[k];
+            return [k, m.name, m.description].some(s => String(s || '').toLowerCase().includes(q));
+          }
+          // Code-only modules are listed only under "고급".
+          if (MODULE_REGISTRY[k].advanced) return this.activeCategory === 'advanced';
+          if (this.activeCategory === 'advanced') return false;
           if (this.activeCategory === 'all') return true;
+          if (this.activeCategory === 'basic') return ModuleEngine.basicBlocks().includes(k);
           if (this.activeCategory === 'mask') return k === 'substance_mask' || MODULE_REGISTRY[k].category === 'mask';
           if (this.activeCategory === 'filter') return k === 'photoshop_filter' || MODULE_REGISTRY[k].category === 'filter';
           return MODULE_REGISTRY[k].category === this.activeCategory;
         });
 
-        grid.innerHTML = keys.map(k => {
+        grid.innerHTML = keys.length ? keys.map(k => {
           const m = MODULE_REGISTRY[k];
           return `
-            <div class="ps-module-card" data-key="${escapeHtml(k)}">
+            <div class="ps-module-card" data-key="${escapeHtml(k)}" title="${escapeHtml(m.description)}">
               <div class="ps-mod-badge">${escapeHtml(m.icon)}</div>
               <div class="ps-mod-info">
-                <div class="ps-mod-name">${escapeHtml(m.name)}</div>
+                <div class="ps-mod-name">${escapeHtml(m.name)}${ModuleEngine.basicBlocks().includes(k) ? ' <span class="ps-mod-kind is-basic">기본 블록</span>' : ModuleEngine.isPreset(k) ? ' <span class="ps-mod-kind is-preset" title="기본 블록 조합으로 동작합니다. 붙인 뒤 블록으로 펼칠 수 있습니다.">프리셋</span>' : ''}</div>
                 <div class="ps-mod-desc">${escapeHtml(m.description)}</div>
               </div>
             </div>
           `;
-        }).join('');
+        }).join('') : `<div class="ps-module-empty">"${escapeHtml(searchInput.value.trim())}"에 맞는 모듈이 없습니다.</div>`;
 
         grid.querySelectorAll('.ps-module-card').forEach(c => {
           c.addEventListener('click', () => {
@@ -7786,9 +9158,18 @@ ${this.getRuntimeSource(withEngine)}
               params: JSON.parse(JSON.stringify(def.defaultParams || {}))
             };
             target.modules.push(newMod);
+            // Select what the module was added to, so the inspector shows the
+            // new module's settings straight away.
+            const owner = isLayer ? target : this.doc.layers.find(l => l.sprites.includes(target));
+            if (owner) { this.doc.selectedLayerId = owner.id; owner.expanded = true; }
+            if (isLayer) this.doc.selectedSpriteId = null;
+            else { this.doc.selectedSpriteId = target.id; this.doc.selectedSpriteIds = new Set([target.id]); target.collapsed = false; }
             this.doc.selectedModuleId = newMod.id;
+            this.doc.saveState();
             modal.remove();
+            window.removeEventListener('keydown', onKeyDown);
             this.cb.onUpdate();
+            this.scrollToSelected?.();
           });
         });
       };
@@ -7802,14 +9183,20 @@ ${this.getRuntimeSource(withEngine)}
         });
       });
 
+      searchInput.addEventListener('input', renderGrid);
+      searchInput.addEventListener('keydown', ev => {
+        // Enter adds the first match.
+        if (ev.key === 'Enter') { ev.preventDefault(); modal.querySelector('.ps-module-card')?.click(); }
+      });
       renderGrid();
+      setTimeout(() => searchInput.focus(), 0);
 
-      const closeModal = () => modal.remove();
+      const closeModal = () => { modal.remove(); window.removeEventListener('keydown', onKeyDown); };
       modal.querySelector('#closeModal').addEventListener('click', closeModal);
       modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
-      const onKeyDown = ev => {
-        if (ev.key === 'Escape') { closeModal(); window.removeEventListener('keydown', onKeyDown); }
-      };
+      function onKeyDown(ev) {
+        if (ev.key === 'Escape') closeModal();
+      }
       window.addEventListener('keydown', onKeyDown);
     }
   }
@@ -7840,8 +9227,16 @@ ${this.getRuntimeSource(withEngine)}
         contentHtml = this.renderCanvasSection() + '<div class="ps-empty-layers">선택된 레이어나 스프라이트가 없습니다.</div>';
       }
 
+      // Editing a value re-renders the panel: keep its scroll position while
+      // the same sprite / module stays selected (long action lists).
+      const selKey = (selectedSprite ? selectedSprite.id : '') + '|' + (selectedMod ? selectedMod.id : '') + '|' + (selectedLayer ? selectedLayer.id : '');
+      const oldArea = this.el.querySelector('.ps-insp-scroll-area');
+      const keepScroll = oldArea && this._selKey === selKey ? oldArea.scrollTop : 0;
+      this._selKey = selKey;
+
       this.el.innerHTML = `
         <div class="ps-dock-header krita-docker-titlebar">
+          <button class="krita-action-btn krita-area-btn" data-docker-act="area-menu" title="창 종류 바꾸기 / 나누기">⊞</button>
           <span class="ps-dock-title">속성 (Inspector)</span>
           <div class="ps-dock-tools">
             <button class="krita-action-btn" data-docker-act="toggle-collapse" title="접기/펼치기">▼</button>
@@ -7854,6 +9249,7 @@ ${this.getRuntimeSource(withEngine)}
         </div>
       `;
 
+      if (keepScroll) { const area = this.el.querySelector('.ps-insp-scroll-area'); if (area) area.scrollTop = keepScroll; }
       this.bindScrubbing();
       this.bindCanvasSection();
       this.bindInputs(selectedSprite, selectedMod, selectedLayer);
@@ -7882,6 +9278,11 @@ ${this.getRuntimeSource(withEngine)}
             <input type="number" class="ps-input" id="inpCanvasH" min="50" max="20000" step="1" value="${escapeHtml(this.doc.height)}" style="width:100%;min-width:0;">
           </div>
           <div class="ps-prop-row">
+            <label class="ps-prop-label" for="inpScreenWidth">화면 폭:</label>
+            <input type="range" class="jspen-width-slider" id="inpScreenWidth" min="320" max="${escapeHtml(Math.max(1920, this.doc.width))}" step="10" value="${escapeHtml(this.doc.width)}" title="끌면서 웹사이트처럼 재배치되는 모습을 봅니다">
+            <span class="ps-val-tag" id="valScreenW">${escapeHtml(this.doc.width)}px</span>
+          </div>
+          <div class="ps-prop-row">
             <label class="ps-prop-label">작업물 처리:</label>
             <select class="ps-select" id="inpCanvasMode">
               <option value="reflow" ${mode === 'reflow' ? 'selected' : ''}>웹사이트처럼 재배치</option>
@@ -7905,6 +9306,29 @@ ${this.getRuntimeSource(withEngine)}
       };
       wEl.addEventListener('change', apply);
       hEl.addEventListener('change', apply);
+      // The width slider reflows live like resizing a browser window; letting
+      // go is one undo step, and sliding back restores the design exactly.
+      const slider = this.el.querySelector('#inpScreenWidth'), label = this.el.querySelector('#valScreenW');
+      if (!slider) return;
+      let source = null;
+      slider.addEventListener('input', () => {
+        const app = window.jspenApp;
+        if (!app) return;
+        if (!source) { app.endLivePreview(); source = this.doc.reflowSource(); }
+        this.doc.reflowTo(Math.round(parseFloat(slider.value)), source);
+        if (label) label.textContent = this.doc.width + 'px';
+        wEl.value = this.doc.width; hEl.value = this.doc.height;
+        app.handleResize();
+        app.requestRender();
+      });
+      slider.addEventListener('change', () => {
+        if (!source) return;
+        this.doc.rememberLayout(source, this.doc.height);
+        source = null;
+        this.doc.saveState();
+        window.jspenApp?.fitToScreen();
+        window.jspenApp?.refreshUI();
+      });
     }
 
     // 1. Layer Inspector (Pure layer properties only - No sprite or module properties)
@@ -8004,6 +9428,34 @@ ${this.getRuntimeSource(withEngine)}
           </div>
         </div>
 
+        <!-- When the width changes -->
+        <div class="ps-prop-section" id="pinSection">
+          <div class="ps-prop-header">화면 폭이 바뀌면</div>
+          ${(() => {
+            const lay = sprite.layout || {};
+            const others = this.doc.layers.flatMap(l => l.sprites).filter(o => o.id !== sprite.id);
+            const opt = (list, cur) => list.map(([v, l]) => `<option value="${escapeHtml(v)}" ${(cur || '') === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('');
+            const row = (label, html, tip) => `<div class="ps-prop-row" title="${escapeHtml(tip)}"><label class="ps-prop-label">${label}</label>${html}</div>`;
+            return `
+          <div class="jspen-pin-buttons" role="group" aria-label="가로로 붙는 곳">
+            ${[['', '자동', '주변 배치를 보고 알아서 정합니다'], ['left', '왼쪽', '왼쪽 여백을 지킵니다'], ['center', '가운데', '가운데를 지킵니다'],
+              ['right', '오른쪽', '오른쪽 여백을 지킵니다'], ['stretch', '폭 채움', '양쪽 여백을 지키고 폭이 늘거나 줄어듭니다'],
+              ['ratio', '비율', '기준 안에서의 위치를 % 그대로 지킵니다 (가운데에서 30% 지점이면 계속 30%)'], ['fixed', '고정', '기준에서 떨어진 거리(px)를 그대로 지킵니다 (절대 좌표)']].map(([v, l, t]) =>
+              `<button type="button" class="jspen-pin ${(sprite.pin || '') === v ? 'is-on' : ''}" data-pin="${v}" title="${t}" aria-pressed="${(sprite.pin || '') === v}">${l}</button>`).join('')}
+          </div>
+          ${row('기준', `<select class="ps-select" data-lay="ref">${opt([['', '자동 (감싸는 상자)'], ['canvas', '캔버스 전체'], ['layer', '같은 레이어 (상위 레이어)'],
+              ...others.map(o => ['sprite:' + o.id, '스프라이트: ' + o.name])], lay.ref === 'sprite' ? 'sprite:' + lay.refId : lay.ref)}</select>`,
+              '무엇을 기준으로 따라갈지: 같은 레이어를 고르면 그 레이어의 다른 것들이 옮겨 간 만큼 같이 따라가고, 스프라이트를 고르면 그 스프라이트에 붙어 다닙니다.')}
+          ${row('세로', `<select class="ps-select" data-lay="v">${opt([['', '자동 (위 내용이 늘면 아래로)'], ['top', '위 여백 지키기'], ['bottom', '아래 여백 지키기'], ['ratio', '비율 위치'], ['fixed', '고정 (절대 좌표)']], lay.v)}</select>`,
+              '세로 위치: 아래에 붙는 바닥글은 "아래 여백 지키기"')}
+          ${row('크기', `<select class="ps-select" data-lay="size">${opt([['', '자동 (좁으면 줄어듦)'], ['keep', '그대로 유지'], ['scale', '화면 폭 비율로 확대·축소']], lay.size)}</select>`,
+              '화면 폭이 바뀔 때 크기: "비율로"는 글자 크기도 함께 바뀝니다')}
+          ${row('최소 폭', `<input type="number" class="ps-input" data-lay="minW" min="0" placeholder="없음" value="${escapeHtml(lay.minW || '')}">`, '이보다 좁아지지 않습니다 (px)')}
+          ${row('최대 폭', `<input type="number" class="ps-input" data-lay="maxW" min="0" placeholder="없음" value="${escapeHtml(lay.maxW || '')}">`, '이보다 넓어지지 않습니다 (px)')}
+          <div class="ps-help-text" style="font-size:10.5px;color:#71717a;line-height:1.5;margin-top:4px;">캔버스 폭을 바꾸거나 내보낸 페이지의 창 폭이 바뀔 때 적용됩니다. 화면별로 숨기려면 태블릿·모바일 화면에서 눈 아이콘을 끄세요.</div>`;
+          })()}
+        </div>
+
         <!-- Appearance Section -->
         <div class="ps-prop-section">
           <div class="ps-prop-header">모양 및 스타일 (Appearance)</div>
@@ -8047,7 +9499,7 @@ ${this.getRuntimeSource(withEngine)}
           </div>
           ` : `
           <div class="ps-prop-row">
-            <label class="ps-prop-label">채우기 색상:</label>
+            <label class="ps-prop-label">${sprite.type === 'text' ? '글자 색상' : '채우기 색상'}:</label>
             <div class="ps-color-picker-wrap">
               <input type="color" class="ps-color-picker" id="inpFill" value="${escapeHtml(sprite.fill && sprite.fill.startsWith('#') ? sprite.fill : '#71717a')}">
               <span class="ps-val-tag">${escapeHtml(sprite.fill || '#71717a')}</span>
@@ -8068,15 +9520,15 @@ ${this.getRuntimeSource(withEngine)}
             </div>
           </div>
           <div class="ps-prop-row">
-            <label class="ps-prop-label">코너 라운딩 (px):</label>
+            <label class="ps-prop-label" title="모서리를 둥글게 만듭니다">모서리 둥글게 (px):</label>
             <div class="blender-scrub-group">
               <input type="number" class="blender-scrub-input" id="inpCornerRadius" min="0" max="500" value="${escapeHtml(sprite.cornerRadius || 0)}">
             </div>
           </div>
           <div class="ps-prop-row">
-            <label class="ps-prop-label">베벨 수치:</label>
+            <label class="ps-prop-label" title="모서리를 비스듬히 잘라 냅니다 (둥글게와 함께 쓰면 잘린 모서리가 둥글어집니다)">모서리 깎기 (px):</label>
             <div class="blender-scrub-group">
-              <input type="number" class="blender-scrub-input" id="inpBevelChamfer" min="0" max="500" value="${escapeHtml(sprite.bevelChamfer || 0)}">
+              <input type="number" class="blender-scrub-input" id="inpBevel" min="0" max="500" value="${escapeHtml(sprite.bevel || 0)}">
             </div>
           </div>
         </div>
@@ -8218,6 +9670,7 @@ ${sprite.type === 'text' ? `
       }
 
       let typeSpecificHtml = '';
+      const linkCtx = { allSprites, catalog: InspectorPanelUI.linkCatalog(this.doc) };
 
       if (mod.type === 'text_label') {
         typeSpecificHtml = `
@@ -8452,11 +9905,7 @@ ${sprite.type === 'text' ? `
               <option value="signal" ${params.trigger === 'signal' ? 'selected' : ''}>신호를 받을 때</option>
             </select>
           </div>
-          ${params.trigger === 'signal' ? `
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">받을 신호:</label>
-            <input type="text" class="ps-input" data-param-key="signalName" value="${escapeHtml(params.signalName || '')}">
-          </div>` : ''}
+          ${params.trigger === 'signal' ? this.renderParamField(InspectorPanelUI.fieldOf(def, 'signalName', mod), 'signalName', params.signalName || '', linkCtx) : ''}
           <div class="ps-prop-row">
             <label class="ps-prop-label">인페이지 앵커 ID:</label>
             <input type="text" class="ps-input" data-param-key="anchorId" placeholder="예: features, pricing" value="${escapeHtml(params.anchorId || '')}">
@@ -8467,125 +9916,32 @@ ${sprite.type === 'text' ? `
             </button>
           </div>
         `;
-      } else if (mod.type === 'motion_wave') {
-        typeSpecificHtml = `
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">진동 축 (Axis):</label>
-            <select class="ps-select" data-param-key="axis">
-              <option value="y" ${(params.axis || 'y') === 'y' ? 'selected' : ''}>Y축 (상하 부유)</option>
-              <option value="x" ${params.axis === 'x' ? 'selected' : ''}>X축 (좌우 흔들림)</option>
-              <option value="both" ${params.axis === 'both' ? 'selected' : ''}>XY 복합 (원형)</option>
-              <option value="rotation" ${params.axis === 'rotation' ? 'selected' : ''}>회전 틸트 (Rotation)</option>
-            </select>
-          </div>
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">진폭 (Amplitude px):</label>
-            <div class="blender-scrub-group">
-              <input type="number" class="blender-scrub-input" data-param-key="amplitude" min="1" max="100" value="${escapeHtml(params.amplitude || 10)}">
-            </div>
-          </div>
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">주파수 (Hz):</label>
-            <div class="blender-scrub-group">
-              <input type="number" class="blender-scrub-input" data-param-key="frequency" min="0.1" max="5" step="0.1" value="${escapeHtml(params.frequency || 1)}">
-            </div>
-          </div>
-        `;
       } else {
         // Settings in the registry's order, then any extra ones a file carries.
         const skip = ['condition', 'conditionMode', 'conditionDuration', 'condKey', 'condSignal', 'condStartFrame', 'condEndFrame', 'targetModuleId', 'outputResult']
           .concat(def.paramHidden || []);
-        const keys = [...new Set([...Object.keys(def.defaultParams || {}), ...Object.keys(params)])].filter(k => !skip.includes(k));
-        typeSpecificHtml = `
-          ${keys.map(key => {
-            const opts = def.paramOptions && def.paramOptions[key];
-            const label = (def.paramLabels && def.paramLabels[key]) || key;
-            const value = params[key] !== undefined ? params[key] : (def.defaultParams || {})[key];
-            const type = def.paramTypes && def.paramTypes[key];
-            if (key === 'targetSpriteId' || key === 'messageSpriteId') {
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <select class="ps-select" data-param-key="${escapeHtml(key)}">
-                <option value="">${key === 'messageSpriteId' ? '(표시 안 함)' : (mod.type === 'distance_rope' || mod.type === 'follow_target' ? '(마우스 커서)' : '(모든 스프라이트)')}</option>
-                ${allSprites.filter(sp => sp.id !== (sprite && sprite.id)).map(sp => `<option value="${escapeHtml(sp.id)}" ${params[key] === sp.id ? 'selected' : ''}>${escapeHtml(sp.name)}</option>`).join('')}
-              </select>
-            </div>`;
-            }
-            if (type === 'layer') {
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <select class="ps-select" data-param-key="${escapeHtml(key)}">
-                <option value="">(${escapeHtml((def.paramEmpty && def.paramEmpty[key]) || '없음')})</option>
-                ${this.doc.layers.map(l => `<option value="${escapeHtml(l.id)}" ${value === l.id ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}
-              </select>
-            </div>`;
-            }
-            if (opts) {
-              // A value from an older file that is not in the list stays visible.
-              const known = opts.some(([v]) => String(v) === String(value));
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <select class="ps-select" data-param-key="${escapeHtml(key)}">
-                ${known || value === undefined || value === '' ? '' : `<option value="${escapeHtml(value)}" selected>(이전 값: ${escapeHtml(value)})</option>`}
-                ${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(value) === String(v) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}
-              </select>
-            </div>`;
-            }
-            if (type === 'color') {
-              const empty = def.paramEmpty && def.paramEmpty[key];
-              const hex = /^#[0-9a-f]{6}$/i.test(String(value)) ? value : (/^#[0-9a-f]{3}$/i.test(String(value)) ? '#' + String(value).slice(1).split('').map(c => c + c).join('') : '#000000');
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <span class="jspen-color-field ${value ? '' : 'is-empty'}">
-                <input type="color" data-param-key="${escapeHtml(key)}" data-param-type="color" value="${escapeHtml(hex)}" aria-label="${escapeHtml(label)}">
-                ${empty ? `<button type="button" class="jspen-color-clear" data-param-clear="${escapeHtml(key)}" title="${escapeHtml(empty)}">${value ? '×' : escapeHtml(empty)}</button>` : ''}
-              </span>
-            </div>`;
-            }
-            if (type === 'key') {
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <input type="text" readonly class="ps-input jspen-key-field" data-param-key="${escapeHtml(key)}" data-param-type="key" value="${escapeHtml(InspectorPanelUI.keyLabel(value))}" title="클릭한 뒤 원하는 키를 누르세요">
-            </div>`;
-            }
-            if (typeof value === 'boolean') {
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <input type="checkbox" class="jspen-checkbox" data-param-key="${escapeHtml(key)}" ${value ? 'checked' : ''} aria-label="${escapeHtml(label)}">
-            </div>`;
-            }
-            if (typeof value === 'number') {
-              const [min, max, step] = (def.paramRanges && def.paramRanges[key]) || [null, null, InspectorPanelUI.stepFor(value)];
-              const factor = min === 0 && max === 1;
-              return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <div class="blender-scrub-group jspen-param-scrub ${factor ? 'is-factor' : ''}" ${factor ? `style="--fill:${escapeHtml(Math.max(0, Math.min(1, value)) * 100)}%"` : ''}>
-                <input type="number" class="blender-scrub-input" data-param-key="${escapeHtml(key)}" step="${escapeHtml(step)}" ${min !== null ? `min="${escapeHtml(min)}"` : ''} ${max !== null ? `max="${escapeHtml(max)}"` : ''} value="${escapeHtml(value)}">
-              </div>
-            </div>`;
-            }
-            if (type === 'code') {
-              return `
-            <div class="ps-prop-row" style="flex-direction:column;align-items:stretch;gap:4px;">
-              <label class="ps-prop-label">${escapeHtml(label)}: <span style="color:#71717a;font-weight:400;">(api.self, api.find(), api.mouse, api.time, api.vars, api.emit() …)</span></label>
-              <textarea class="ps-input jspen-code-input" data-param-key="${escapeHtml(key)}" data-param-type="code" rows="10" spellcheck="false"
-                style="font-family:Consolas,'Courier New',monospace;font-size:11px;line-height:1.45;white-space:pre;tab-size:2;resize:vertical;min-height:140px;">${escapeHtml(params[key] || '')}</textarea>
-            </div>`;
-            }
-            return `
-            <div class="ps-prop-row">
-              <label class="ps-prop-label">${escapeHtml(label)}:</label>
-              <input type="text" class="ps-input" data-param-key="${escapeHtml(key)}" value="${escapeHtml(value)}">
-            </div>`;
-          }).join('')}
-        `;
+        // Condition options (condWheelDir, condVar, ...) live in the "언제" section.
+        const keys = [...new Set([...Object.keys(def.defaultParams || {}), ...Object.keys(params)])]
+          .filter(k => !skip.includes(k) && !/^cond[A-Z]/.test(k) && InspectorPanelUI.fieldShown(def, params, k));
+        if (mod.type === 'action_rules') {
+          typeSpecificHtml = this.renderActionSteps(mod, sprite, linkCtx);
+        } else if (mod.type === 'value_link' || mod.type === 'value_transform') {
+          // Input fields, then the transform list, then the output fields.
+          const inputKeys = ['source', 'varName', 'sourceSpriteId', 'sourceProp', 'sourceWhen', 'sourceRadius'];
+          const field = key => this.renderParamField(InspectorPanelUI.fieldOf(def, key, mod), key, params[key] !== undefined ? params[key] : (def.defaultParams || {})[key], linkCtx);
+          const rest = keys.filter(k => k !== 'steps' && !inputKeys.includes(k));
+          typeSpecificHtml = keys.filter(k => inputKeys.includes(k)).map(field).join('') +
+            `<div class="ps-prop-header jspen-steps-header">가공 (위에서부터 차례로)</div>` + this.renderActionSteps(mod, sprite, linkCtx) +
+            (rest.length ? `<div class="ps-prop-header jspen-steps-header">출력</div>` + rest.map(field).join('') : '');
+        } else {
+          const presetNote = ModuleEngine.isPreset(mod.type) ? (() => {
+            const n = sprite ? ModuleEngine.expandForEditing(this.doc, mod, sprite).length : 0;
+            return `<div class="jspen-preset-note">기본 블록 ${n}개로 동작하는 프리셋입니다.${sprite ? ' 펼치면 그 블록들로 바뀌어 하나하나 고칠 수 있습니다.' : ' 레이어 모듈은 스프라이트마다 다르게 펼쳐져서 펼칠 수 없습니다.'}
+              ${sprite && n ? '<button type="button" class="btn btn-secondary btn-sm" id="modExpandPreset">블록으로 펼치기</button>' : ''}</div>`;
+          })() : '';
+          typeSpecificHtml = presetNote + (def.advanced ? `<div class="jspen-advanced-note">코드를 직접 쓰는 고급 모듈입니다. 이동, 색 바꾸기, 신호·변수 같은 동작은 '동작 블록 (언제 → 무엇을)' 모듈로 코드 없이 만들 수 있습니다.</div>` : '') +
+            keys.map(key => this.renderParamField(InspectorPanelUI.fieldOf(def, key, mod), key, params[key] !== undefined ? params[key] : (def.defaultParams || {})[key], linkCtx)).join('');
+        }
       }
 
       return `
@@ -8643,9 +9999,17 @@ ${sprite.type === 'text' ? `
         on_hover: ['마우스를 올렸을 때', '마우스 포인터가 이 스프라이트 위에 있을 때 작동합니다.'],
         on_click: ['클릭했을 때', '이 스프라이트를 클릭하면 작동합니다.'],
         key_press: ['키를 눌렀을 때', '지정한 키보드 키를 누르면 작동합니다.'],
+        on_wheel: ['마우스 휠을 굴렸을 때', '마우스 휠이나 트랙패드로 스크롤하면 작동합니다. 이 조건이 있으면 그 영역에서 페이지가 스크롤되지 않습니다.'],
+        on_swipe: ['밀었을 때 (스와이프)', '누른 채로 밀었다가 떼면 작동합니다. 터치 화면의 손가락 밀기도 같습니다.'],
         on_signal: ['신호를 받았을 때', '다른 모듈이나 화면 트리거가 보낸 신호를 받으면 작동합니다.'],
         on_trigger: ['화면 트리거가 가리킬 때', '화면 트리거 스프라이트의 "연결 모듈 실행" 대상이 이 스프라이트일 때 작동합니다.'],
         on_toggle: ['토글이 켜져 있을 때', '이 스프라이트의 토글 스위치 모듈이 켜짐 상태일 때 작동합니다.'],
+        on_view_enter: ['화면에 보일 때', '스크롤해서 이 스프라이트가 화면에 들어오면 작동합니다.'],
+        on_view_exit: ['화면에서 나갈 때', '스크롤해서 이 스프라이트가 화면 밖으로 나가면 작동합니다.'],
+        on_hover_exit: ['마우스가 나갈 때', '올려 둔 마우스 포인터가 이 스프라이트 밖으로 나가면 작동합니다.'],
+        on_press: ['누르고 있을 때', '이 스프라이트를 누르고 있는 동안 작동합니다 (터치 포함).'],
+        on_release: ['눌렀다 뗄 때', '이 스프라이트를 누른 뒤 손을 떼면 작동합니다.'],
+        on_var: ['변수가 조건에 맞을 때', '변수 값이 정한 조건에 맞으면 작동합니다 (예: 점수가 10 이상).'],
         timeline_active: ['타임라인 구간 안에서', '타임라인 재생 위치가 지정한 프레임 구간 안에 있을 때 작동합니다.']
       };
     }
@@ -8654,6 +10018,753 @@ ${sprite.type === 'text' ? `
     static linkSummary(p) {
       const when = { hover: '마우스를 올리면', signal: `'${p.signalName || '(신호 이름 없음)'}' 신호를 받으면` }[p.trigger] || '클릭하면';
       return `링크가 켜져 있고, ${when} 이동합니다. 켜자마자 이동하지는 않습니다.`;
+    }
+
+    // ---- Fields shared by module panels and action steps ----------------------
+    // f: { label, type, options, range: [min, max, step], empty, unit, dial }.
+    // ctx: { allSprites, catalog, step } (step: index of an action step).
+    static fieldOf(def, key, mod) {
+      const f = {
+        label: (def.paramLabels && def.paramLabels[key]) || key,
+        type: def.paramTypes && def.paramTypes[key],
+        options: def.paramOptions && def.paramOptions[key],
+        range: def.paramRanges && def.paramRanges[key],
+        empty: def.paramEmpty && def.paramEmpty[key]
+      };
+      if (key === 'targetSpriteId' || key === 'messageSpriteId') {
+        f.type = 'sprite';
+        f.empty = f.empty || (key === 'messageSpriteId' ? '표시 안 함' : (mod.type === 'distance_rope' || mod.type === 'follow_target' ? '마우스 커서' : '모든 스프라이트'));
+      }
+      return f;
+    }
+
+    // paramShowIf: { field: [otherField, ...values] } - shown only for those values.
+    // Blender-style keys: a diamond beside each animatable field. ◇ no keys,
+    // ◈ animated (keys elsewhere), ◆ a key on this frame. Click (or I over the
+    // field) sets a key with the current value; click ◆ (or Alt+I) removes it.
+    static keyFields() {
+      return { inpX: 'x', inpY: 'y', inpW: 'width', inpH: 'height', inpRot: 'rotation', inpOpacity: 'opacity',
+        inpFontSize: 'fontSize', inpCornerRadius: 'cornerRadius', inpStrokeWidth: 'strokeWidth', inpFill: 'fill', inpStroke: 'stroke' };
+    }
+
+    bindKeyButtons(sprite) {
+      const pairs = Object.entries(InspectorPanelUI.keyFields()).map(([id, prop]) => [this.el.querySelector('#' + id), prop]);
+      this.bindKeyInputs(sprite, pairs);
+    }
+
+    // Number and colour settings of a sprite's own module get keys too.
+    bindModuleKeyButtons(sprite, mod) {
+      if (!sprite || !(sprite.modules || []).includes(mod)) return; // layer modules: no timeline of their own
+      // Only motions read their settings every frame; elsewhere a key would do nothing useful
+      // (a start position, a slide number, a countdown length are read once).
+      if ((MODULE_REGISTRY[mod.type] || {}).category !== 'motion') return;
+      const once = ['seed', 'startAngle'];
+      const pairs = [...this.el.querySelectorAll('[data-param-key]')]
+        .filter(el => el.dataset.step === undefined && !el.closest('#modCondSection') && (el.type === 'number' || el.type === 'color') && !once.includes(el.dataset.paramKey))
+        .map(el => [el, `mod:${mod.id}:${el.dataset.paramKey}`]);
+      this.bindKeyInputs(sprite, pairs);
+    }
+
+    bindKeyInputs(sprite, pairs) {
+      const doc = this.doc;
+      for (const [input, prop] of pairs) {
+        if (!input) continue;
+        const anchor = input.closest('.blender-scrub-group') || input;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'jspen-key-btn';
+        btn.dataset.keyProp = prop;
+        if (anchor !== input) anchor.appendChild(btn); else anchor.insertAdjacentElement('afterend', btn);
+        input.dataset.keyProp = prop;
+        btn.addEventListener('click', e => {
+          e.preventDefault();
+          this.toggleKey(sprite, prop, e.altKey ? 'remove' : 'toggle');
+        });
+        // Auto Key: an edit on an animated property (or away from frame 0) is keyed.
+        input.addEventListener('change', () => {
+          if (!doc.autoKey) return;
+          const animated = (sprite.keyframes[prop] || []).length > 0;
+          if (!animated && doc.currentFrame === 0) return;
+          this.toggleKey(sprite, prop, 'set');
+        });
+      }
+      this.updateKeyButtons();
+      if (!this._keyHotkey) {
+        this._keyHotkey = true;
+        // I over (or in) a field: set a key; Alt+I: remove it.
+        document.addEventListener('keydown', e => {
+          if ((e.key !== 'i' && e.key !== 'I') || e.ctrlKey || e.metaKey) return;
+          const hovered = [...this.el.querySelectorAll('[data-key-prop]:not(.jspen-key-btn)')].find(el => el.matches(':hover') || el === document.activeElement || el.closest('.blender-scrub-group')?.matches(':hover'));
+          const sp = this.doc.getSelectedSprite(false);
+          if (!hovered || !sp) return;
+          if (hovered === document.activeElement && !['color', 'number'].includes(hovered.type)) return; // typing an "i"
+          e.preventDefault();
+          e.stopPropagation();
+          this.toggleKey(sp, hovered.dataset.keyProp, e.altKey ? 'remove' : 'set');
+        }, true);
+      }
+    }
+
+    toggleKey(sprite, prop, how) {
+      const doc = this.doc, frame = doc.currentFrame;
+      const has = (sprite.keyframes[prop] || []).some(k => k.frame === frame);
+      const cur = InspectorPanelUI.keyValue(sprite, prop);
+      const value = Sprite.colorProps().includes(prop) || Sprite.isHexColor(cur) ? String(cur || '#000000') : Number(cur) || 0;
+      const label = sprite.trackLabel(prop);
+      if (how === 'remove' || (how === 'toggle' && has)) {
+        if (!has) return;
+        sprite.removeKeyframe(prop, frame);
+        StudioToast.show(`${label}: ${frame}프레임 키 삭제`, 1200);
+      } else {
+        sprite.addKeyframe(prop, frame, value);
+        if (how !== 'set' || !has) StudioToast.show(`${label}: ${frame}프레임에 키 추가`, 1200);
+      }
+      doc.saveState();
+      this.updateKeyButtons();
+      window.jspenApp?.timeline?.renderTracks();
+      window.jspenApp?.timeline?.renderCanvases();
+    }
+
+    static keyValue(sprite, prop) {
+      const t = Sprite.modTrack(prop);
+      if (!t) return sprite[prop];
+      const mod = (sprite.modules || []).find(m => m.id === t.modId);
+      if (!mod) return undefined;
+      const v = mod.params ? mod.params[t.key] : undefined;
+      return v !== undefined ? v : ((MODULE_REGISTRY[mod.type] || {}).defaultParams || {})[t.key];
+    }
+
+    updateKeyButtons() {
+      const sprite = this.doc.getSelectedSprite(false);
+      const frame = this.doc.currentFrame;
+      this.el.querySelectorAll('.jspen-key-btn').forEach(btn => {
+        const prop = btn.dataset.keyProp, kfs = (sprite && sprite.keyframes[prop]) || [];
+        const on = kfs.some(k => k.frame === frame), animated = kfs.length > 0;
+        btn.textContent = on ? '◆' : (animated ? '◈' : '◇');
+        btn.classList.toggle('is-key', on);
+        btn.classList.toggle('is-animated', animated && !on);
+        const label = sprite ? sprite.trackLabel(prop) : prop;
+        btn.title = on ? `${label}: ${frame}프레임의 키 (누르면 삭제)` : `${label}: ${frame}프레임에 키 추가 (필드 위에서 I)`;
+        btn.setAttribute('aria-label', btn.title);
+        const input = this.el.querySelector(`[data-key-prop="${CSS.escape(prop)}"]:not(.jspen-key-btn)`);
+        const field = input && (input.closest('.blender-scrub-group') || input);
+        if (field) { field.classList.toggle('is-keyed', on); field.classList.toggle('is-animated', animated && !on); }
+        // The field shows the value at this frame.
+        if (input && sprite && animated && document.activeElement !== input) {
+          const v = InspectorPanelUI.keyValue(sprite, prop);
+          if (input.type === 'color') { if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) input.value = v; }
+          else if (isFinite(v)) input.value = ['x', 'y', 'width', 'height', 'rotation'].includes(prop) ? Math.round(v) : v;
+        }
+      });
+    }
+
+    static fieldShown(def, params, key) {
+      const rule = def.paramShowIf && def.paramShowIf[key];
+      if (!rule) return true;
+      const [ctl, ...vals] = rule;
+      // A field that depends on a hidden field is hidden too.
+      if (ctl !== key && !InspectorPanelUI.fieldShown(def, params, ctl)) return false;
+      const v = params && params[ctl] !== undefined ? params[ctl] : (def.defaultParams || {})[ctl];
+      return vals.map(String).includes(String(v));
+    }
+
+    static controlsShowIf(def, key) {
+      return Object.values(def.paramShowIf || {}).some(rule => rule[0] === key);
+    }
+
+    // Fill of a slider with a known range (Blender's bar inside the field).
+    static updateFill(input) {
+      const group = input.closest('.blender-scrub-group');
+      const min = parseFloat(input.min), max = parseFloat(input.max);
+      if (!group || !isFinite(min) || !isFinite(max) || !(max > min)) return;
+      const v = parseFloat(input.value);
+      group.classList.add('is-factor');
+      group.style.setProperty('--fill', Math.max(0, Math.min(1, ((isFinite(v) ? v : min) - min) / (max - min))) * 100 + '%');
+    }
+
+    renderParamField(f, key, value, ctx) {
+      const step = ctx.step !== undefined ? ` data-step="${escapeHtml(ctx.step)}"` : '';
+      const at = `data-param-key="${escapeHtml(key)}"${step}`;
+      let label = String(f.label || key), unit = f.unit || '';
+      const um = !unit && label.match(/\s*\((px|초|도|%|배|Hz|ms)\)\s*$/);
+      if (um) { unit = um[1]; label = label.slice(0, um.index); }
+      const row = (control, after = '') => `
+            <div class="ps-prop-row">
+              <label class="ps-prop-label">${escapeHtml(label)}:</label>
+              ${control}
+            </div>${after}`;
+      const type = f.type;
+      if (type === 'sprite') {
+        return row(`<select class="ps-select" ${at}>
+                <option value="">(${escapeHtml(f.empty || '없음')})</option>
+                ${ctx.allSprites.map(sp => `<option value="${escapeHtml(sp.id)}" ${value === sp.id ? 'selected' : ''}>${escapeHtml(sp.name)}</option>`).join('')}
+              </select>`);
+      }
+      if (type === 'layer') {
+        return row(`<select class="ps-select" ${at}>
+                <option value="">(${escapeHtml(f.empty || '없음')})</option>
+                ${this.doc.layers.map(l => `<option value="${escapeHtml(l.id)}" ${value === l.id ? 'selected' : ''}>${escapeHtml(l.name)}</option>`).join('')}
+              </select>`);
+      }
+      if (type === 'signal-in' || type === 'signal-out' || type === 'var') {
+        return row(this.renderLinkPicker(type, value, at, f.empty, ctx.catalog), InspectorPanelUI.linkNote(type, value, ctx.catalog));
+      }
+      if (type === 'template') {
+        const parts = String(value || '').split('{value}');
+        if (!value || parts.length === 2) {
+          const on = parts.length === 2;
+          return row(`<input type="checkbox" class="jspen-checkbox" data-template="${escapeHtml(key)}" data-template-part="on" ${on ? 'checked' : ''} aria-label="${escapeHtml(label)}">`) + `
+            <div class="ps-prop-row jspen-template-row" ${on ? '' : 'hidden'}>
+              <label class="ps-prop-label">표시 모양:</label>
+              <input type="text" class="ps-input" data-template="${escapeHtml(key)}" data-template-part="prefix" placeholder="앞 글자 (예: 점수: )" value="${escapeHtml(on ? parts[0] : '')}">
+              <span class="jspen-template-value">값</span>
+              <input type="text" class="ps-input" data-template="${escapeHtml(key)}" data-template-part="suffix" placeholder="뒤 글자 (예: 점)" value="${escapeHtml(on ? parts[1] : '')}">
+            </div>`;
+        }
+        return row(`<input type="text" class="ps-input" ${at} value="${escapeHtml(value)}">`);
+      }
+      if (f.options) {
+        // A value from an older file that is not in the list stays visible.
+        const known = f.options.some(([v]) => String(v) === String(value));
+        return row(`<select class="ps-select" ${at}>
+                ${known || value === undefined || value === '' ? '' : `<option value="${escapeHtml(value)}" selected>(이전 값: ${escapeHtml(value)})</option>`}
+                ${f.options.map(([v, l]) => `<option value="${escapeHtml(v)}" ${String(value) === String(v) ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}
+              </select>`);
+      }
+      if (type === 'color') {
+        const hex = /^#[0-9a-f]{6}$/i.test(String(value)) ? value : (/^#[0-9a-f]{3}$/i.test(String(value)) ? '#' + String(value).slice(1).split('').map(c => c + c).join('') : '#000000');
+        return row(`<span class="jspen-color-field ${value ? '' : 'is-empty'}">
+                <input type="color" ${at} data-param-type="color" value="${escapeHtml(hex)}" aria-label="${escapeHtml(label)}">
+                ${f.empty ? `<button type="button" class="jspen-color-clear" data-param-clear="${escapeHtml(key)}"${ctx.step !== undefined ? ` data-clear-step="${escapeHtml(ctx.step)}"` : ''} title="${escapeHtml(f.empty)}">${value ? '×' : escapeHtml(f.empty)}</button>` : ''}
+              </span>`);
+      }
+      if (type === 'key') {
+        return row(`<input type="text" readonly class="ps-input jspen-key-field" ${at} data-param-type="key" value="${escapeHtml(InspectorPanelUI.keyLabel(value))}" title="클릭한 뒤 원하는 키를 누르세요">`);
+      }
+      if (typeof value === 'boolean') {
+        return row(`<input type="checkbox" class="jspen-checkbox" ${at} ${value ? 'checked' : ''} aria-label="${escapeHtml(label)}">`);
+      }
+      if (typeof value === 'number') {
+        const [min, max, stepSize] = f.range || [null, null, InspectorPanelUI.stepFor(value)];
+        const ranged = isFinite(min) && isFinite(max) && min !== null && max !== null && max > min;
+        const fill = ranged ? Math.max(0, Math.min(1, (value - min) / (max - min))) * 100 : 0;
+        const dial = f.dial || unit === '도';
+        return row(`<div class="blender-scrub-group jspen-param-scrub ${ranged ? 'is-factor' : ''}" ${ranged ? `style="--fill:${escapeHtml(fill)}%"` : ''}>
+                <input type="number" class="blender-scrub-input" ${at} step="${escapeHtml(stepSize)}" ${min !== null ? `min="${escapeHtml(min)}"` : ''} ${max !== null ? `max="${escapeHtml(max)}"` : ''} value="${escapeHtml(value)}" aria-label="${escapeHtml(label)}">
+                ${unit ? `<span class="jspen-unit">${escapeHtml(unit)}</span>` : ''}
+              </div>${dial ? `<span class="jspen-dial" title="돌려서 각도 조절 (Shift: 15° 단위)"><span class="jspen-dial-needle" style="transform:rotate(${escapeHtml(Number(value) || 0)}deg)"></span></span>` : ''}`);
+      }
+      if (type === 'code') {
+        return `
+            <div class="ps-prop-row" style="flex-direction:column;align-items:stretch;gap:4px;">
+              <label class="ps-prop-label">${escapeHtml(label)}: <span style="color:#71717a;font-weight:400;">(api.self, api.find(), api.mouse, api.time, api.vars, api.emit() …)</span></label>
+              <textarea class="ps-input jspen-code-input" ${at} data-param-type="code" rows="10" spellcheck="false"
+                style="font-family:Consolas,'Courier New',monospace;font-size:11px;line-height:1.45;white-space:pre;tab-size:2;resize:vertical;min-height:140px;">${escapeHtml(value || '')}</textarea>
+            </div>`;
+      }
+      return row(`<input type="text" class="ps-input" ${at} value="${escapeHtml(value ?? '')}">`);
+    }
+
+    // ---- Signals and variables chosen from lists -------------------------------
+    // Every signal / variable name in the document with who sends and receives
+    // it (signals) or changes and reads it (variables).
+    static linkCatalog(doc) {
+      const signals = new Map(), vars = new Map();
+      const add = (map, name, side, who) => {
+        name = String(name ?? '').trim();
+        if (!name || name === '*') return;
+        if (!map.has(name)) map.set(name, { out: [], in: [] });
+        map.get(name)[side].push(who);
+      };
+      const S = (n, side, who) => add(signals, n, side, who), V = (n, side, who) => add(vars, n, side, who);
+      // Senders that send a default name when theirs is left empty.
+      const fallback = { collision_detector: { signalName: 'collision' }, viewport_visibility: { signalName: 'visible' }, timer_interval: { signalName: 'timer_tick' },
+        signal_relay: { outputSignal: 'signal_relayed' }, form_submit: { successSignal: 'form_success', errorSignal: 'form_error' } };
+      const scan = (m, owner, sp) => {
+        const def = MODULE_REGISTRY[m.type] || {}, p = m.params || {}, d = def.defaultParams || {};
+        const val = k => (p[k] !== undefined ? p[k] : d[k]);
+        const who = owner + ' › ' + (m.name || def.name || m.type);
+        if (p.condition === 'on_signal') S(ModuleEngine.conditionSignal(m), 'in', who);
+        if (p.condition === 'on_var') { V(p.condVar, 'in', who); V(p.condValueVar, 'in', who); }
+        for (const [k, t] of Object.entries(def.paramTypes || {})) {
+          if (!InspectorPanelUI.fieldShown(def, p, k)) continue;
+          if (t === 'signal-out') S(val(k) || (fallback[m.type] || {})[k] || (m.type === 'screen_trigger' && sp ? 'trig_' + sp.id : ''), 'out', who);
+          else if (t === 'signal-in') S(p[k], 'in', who);
+          else if (t === 'var') V(val(k), m.type === 'global_variable' || k === 'outVar' ? 'out' : 'in', who);
+        }
+        const fixed = {
+          draggable: ['drag_start', 'drag_end'], hover_proximity: ['hover_enter', 'hover_exit'], toggle_switch: ['toggle_on', 'toggle_off'],
+          counter_accumulator: ['counter_tick', 'counter_max'], wall_bounce: ['wall_bounce'], scene_transition: ['scene_change'], scroll_wheel: ['wheel_up', 'wheel_down']
+        }[m.type] || [];
+        for (const n of fixed) S(n, 'out', who);
+        if (m.type === 'keyboard_trigger') S('key_' + (val('targetKey') || 'ArrowRight'), 'out', who);
+        if (m.type === 'global_variable' && val('action') !== 'read') S('var_' + (val('varName') || 'var'), 'out', who);
+        if (m.type === 'click_gesture') S(p.signalName || ('gesture_' + (val('gestureType') || 'click')), 'out', who);
+        if (m.type === 'step_sequencer') for (let i = 1; i <= Math.min(32, Number(val('stepCount')) || 0); i++) S((val('signalPrefix') || 'step_') + i, 'out', who);
+        if (m.type === 'custom_script') {
+          const code = String(p.code || '');
+          for (const x of code.matchAll(/\bemit\(\s*['"]([^'"]+)['"]/g)) S(x[1], 'out', who);
+          for (const x of code.matchAll(/\bhasSignal\(\s*['"]([^'"]+)['"]/g)) S(x[1], 'in', who);
+          for (const x of code.matchAll(/\bvars\.(get|set|add)\(\s*['"]([^'"]+)['"]/g)) V(x[2], x[1] === 'get' ? 'in' : 'out', who);
+        }
+        if (m.type === 'action_rules') {
+          for (const st of Array.isArray(p.steps) ? p.steps : []) {
+            if (st.type === 'emit') S(st.signal, 'out', who);
+            if (st.type === 'set_var' || st.type === 'add_var' || st.type === 'animate_var') V(st.varName, 'out', who);
+            if (st.type === 'if_var' || st.type === 'show_var') V(st.varName, 'in', who);
+            if (st.type === 'animate_var' && st.toVar) V(st.toVar, 'in', who);
+            if (st.type === 'if_var' && st.valueVar) V(st.valueVar, 'in', who);
+          }
+        }
+      };
+      for (const l of doc.layers) {
+        for (const m of l.modules || []) scan(m, l.name + ' (레이어)');
+        for (const sp of l.sprites) {
+          if (sp.type === 'screen_trigger') S(sp.signalName || ('trig_' + sp.id), 'out', sp.name);
+          for (const m of sp.modules || []) scan(m, sp.name, sp);
+        }
+      }
+      // A sender with a name pattern ("step_{step}") counts for every name it can send.
+      const patterns = [...signals.entries()].filter(([n, e]) => /\{[^{}]+\}/.test(n) && e.out.length)
+        .map(([n, e]) => [new RegExp('^' + n.split(/\{[^{}]+\}/).map(x => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('.+') + '$'), e.out]);
+      for (const [n, e] of signals) {
+        if (e.out.length || /\{[^{}]+\}/.test(n)) continue;
+        for (const [re, outs] of patterns) if (re.test(n)) e.out.push(...outs);
+      }
+      return { signals, vars };
+    }
+
+    // What a built-in signal means.
+    static signalHint(name) {
+      const fixed = {
+        drag_start: '드래그 시작', drag_end: '드래그 끝', hover_enter: '마우스가 올라옴', hover_exit: '마우스가 나감',
+        form_success: '폼 전송 성공', form_error: '폼 전송 실패', toggle_on: '토글 켜짐', toggle_off: '토글 꺼짐',
+        counter_tick: '카운터 증가', counter_max: '카운터 최대', wall_bounce: '벽에 부딪힘', scene_change: '섹션 이동',
+        wheel_up: '휠 위로', wheel_down: '휠 아래로', collision: '충돌', visible: '화면에 보임', timer_tick: '타이머', mouse_move: '마우스 이동'
+      };
+      if (fixed[name]) return fixed[name];
+      let m;
+      if ((m = /^key_(.+)$/.exec(name))) return InspectorPanelUI.keyLabel(m[1]) + ' 키';
+      if ((m = /^var_(.+)$/.exec(name))) return `'${m[1]}' 변수가 바뀜`;
+      if ((m = /^gesture_(.+)$/.exec(name))) return { click: '클릭', double_click: '더블 클릭', long_press: '길게 누르기' }[m[1]] || '';
+      return '';
+    }
+
+    renderLinkPicker(kind, value, attrs, emptyLabel, catalog) {
+      const isVar = kind === 'var', map = isVar ? catalog.vars : catalog.signals;
+      value = String(value ?? '');
+      const names = [...map.keys()];
+      if (value && !map.has(value)) names.push(value);
+      names.sort((a, b) => a.localeCompare(b));
+      const text = n => {
+        const e = map.get(n) || { out: [], in: [] }, hint = isVar ? '' : InspectorPanelUI.signalHint(n);
+        const shown = isVar ? InspectorPanelUI.varLabel(n) : n;
+        return `${shown}${hint ? ` (${hint})` : ''} · ${isVar ? `바꿈 ${e.out.length} · 읽음 ${e.in.length}` : `보냄 ${e.out.length} · 받음 ${e.in.length}`}`;
+      };
+      return `<select class="ps-select jspen-link-pick" ${attrs} data-param-type="${isVar ? 'var' : 'signal'}" data-link="${escapeHtml(kind)}">
+                <option value="" ${value ? '' : 'selected'}>(${escapeHtml(emptyLabel || '없음')})</option>
+                ${names.map(n => `<option value="${escapeHtml(n)}" ${n === value ? 'selected' : ''}>${escapeHtml(text(n))}</option>`).join('')}
+                <option value="__new__">＋ 새 ${isVar ? '변수' : '신호'} 만들기…</option>
+              </select>`;
+    }
+
+    // "self.점수" is shown as "[내] 점수": each sprite has its own.
+    static varLabel(name) {
+      name = String(name || '');
+      return ModuleEngine.isOwnVar(name) ? `[내] ${name.slice(5)}` : name;
+    }
+
+    // The other end of a connection, under its picker; a broken one is flagged.
+    static linkNote(kind, value, catalog) {
+      value = String(value ?? '').trim();
+      if (!value || value === '*') return '';
+      const list = arr => { const u = [...new Set(arr)]; return u.slice(0, 3).join(', ') + (u.length > 3 ? ` 외 ${u.length - 3}곳` : ''); };
+      let cls = '', text;
+      if (kind === 'var') {
+        const e = catalog.vars.get(value) || { out: [], in: [] };
+        if (!e.out.length) { cls = 'is-warn'; text = '⚠ 이 변수를 바꾸는 곳이 없습니다. 값이 계속 0입니다.'; }
+        else text = `바꾸는 곳: ${list(e.out)}${e.in.length ? ` · 읽는 곳: ${list(e.in)}` : ''}`;
+      } else {
+        const e = catalog.signals.get(value) || { out: [], in: [] };
+        if (kind === 'signal-in') {
+          if (!e.out.length) { cls = 'is-warn'; text = '⚠ 이 신호를 보내는 곳이 없습니다. 보내는 모듈에서 같은 신호를 고르세요.'; }
+          else text = '보내는 곳: ' + list(e.out);
+        } else {
+          if (!e.in.length) { cls = 'is-info'; text = '아직 이 신호를 받는 곳이 없습니다.'; }
+          else text = '받는 곳: ' + list(e.in);
+        }
+      }
+      return `<div class="jspen-link-note ${cls}">${escapeHtml(text)}</div>`;
+    }
+
+    // "＋ 새 신호 만들기": the list turns into a name field (Enter keeps it, Esc cancels).
+    askNewName(select, kind, done) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'ps-input jspen-new-name';
+      input.placeholder = kind === 'var' ? '새 변수 이름 (예: 점수)' : '새 신호 이름 (예: 문 열기)';
+      select.style.display = 'none';
+      select.after(input);
+      // A variable is shared by the document or kept per sprite ("self.이름").
+      let scope = null;
+      if (kind === 'var') {
+        scope = document.createElement('select');
+        scope.className = 'ps-select jspen-new-scope';
+        scope.setAttribute('aria-label', '변수 범위');
+        scope.innerHTML = '<option value="doc">문서 전체</option><option value="self">이 스프라이트만 (내 변수)</option>';
+        input.after(scope);
+      }
+      input.focus();
+      let finished = false;
+      const finish = ok => {
+        if (finished) return;
+        finished = true;
+        let v = input.value.trim();
+        if (v && scope && scope.value === 'self' && !ModuleEngine.isOwnVar(v)) v = 'self.' + v;
+        if (ok && v) done(v); else this.render();
+      };
+      input.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      });
+      input.addEventListener('blur', e => { if (!scope || e.relatedTarget !== scope) finish(true); });
+      if (scope) {
+        scope.addEventListener('change', () => input.focus());
+        scope.addEventListener('blur', e => { if (e.relatedTarget !== input) finish(true); });
+      }
+    }
+
+    // ---- Action blocks ("언제 → 무엇을") ---------------------------------------
+    static actionCatalog() {
+      const ease = [['easeOutCubic', '부드럽게 멈춤'], ['linear', '일정한 속도'], ['easeInOutQuad', '천천히 출발해 천천히 멈춤'],
+        ['easeOutBack', '살짝 지나쳤다 돌아옴'], ['bounceOut', '통통 튀며 멈춤'], ['elasticOut', '고무줄처럼'], ['easeInOutCubic', '부드럽게 출발해 부드럽게 멈춤']];
+      const who = { type: 'sprite', label: '대상', empty: '이 스프라이트' };
+      const time = { label: '걸리는 시간', unit: '초', range: [0, 10, 0.05] };
+      const how = { label: '움직임', options: ease };
+      const v = { label: '변수', type: 'var', empty: '고르세요' };
+      const limits = {
+        limit: { label: '범위 제한' },
+        min: { label: '최솟값', showIf: ['limit', true] },
+        max: { label: '최댓값', showIf: ['limit', true] },
+        wrap: { label: '끝을 넘으면 반대쪽 끝으로', showIf: ['limit', true] }
+      };
+      return {
+        move_by: { group: '움직이기', label: '이동하기', defaults: { spriteId: '', dx: 100, dy: 0, duration: 0.5, ease: 'easeOutCubic' },
+          fields: { spriteId: who, dx: { label: '가로 (+오른쪽)', unit: 'px' }, dy: { label: '세로 (+아래)', unit: 'px' }, duration: time, ease: how } },
+        move_to: { group: '움직이기', label: '정한 위치로 이동', defaults: { spriteId: '', x: 0, y: 0, duration: 0.5, ease: 'easeOutCubic' },
+          fields: { spriteId: who, x: { label: 'X 위치', unit: 'px' }, y: { label: 'Y 위치', unit: 'px' }, duration: time, ease: how } },
+        rotate_by: { group: '움직이기', label: '회전하기', defaults: { spriteId: '', deg: 90, duration: 0.5, ease: 'easeOutCubic' },
+          fields: { spriteId: who, deg: { label: '돌릴 각도', unit: '도', dial: true, range: [-720, 720, 1] }, duration: time, ease: how } },
+        scale_to: { group: '움직이기', label: '크기 바꾸기', defaults: { spriteId: '', scale: 1.2, duration: 0.3, ease: 'easeOutBack' },
+          fields: { spriteId: who, scale: { label: '크기', unit: '배', range: [0, 5, 0.01] }, duration: time, ease: how } },
+        reset: { group: '움직이기', label: '원래대로 되돌리기', defaults: { spriteId: '', duration: 0.4, ease: 'easeOutCubic' },
+          fields: { spriteId: who, duration: time, ease: how } },
+        fade_to: { group: '모양', label: '투명도 바꾸기', defaults: { spriteId: '', opacity: 0.3, duration: 0.4 },
+          fields: { spriteId: who, opacity: { label: '불투명도', range: [0, 1, 0.01] }, duration: time } },
+        color_to: { group: '모양', label: '색 바꾸기', defaults: { spriteId: '', color: '#38bdf8', duration: 0.3 },
+          fields: { spriteId: who, color: { label: '색', type: 'color' }, duration: time } },
+        show: { group: '모양', label: '보이기', defaults: { spriteId: '' }, fields: { spriteId: who } },
+        hide: { group: '모양', label: '숨기기', defaults: { spriteId: '' }, fields: { spriteId: who } },
+        toggle_visible: { group: '모양', label: '보이기 / 숨기기 전환', defaults: { spriteId: '' }, fields: { spriteId: who } },
+        set_text: { group: '모양', label: '글자 바꾸기', defaults: { spriteId: '', text: '새 글자' },
+          fields: { spriteId: who, text: { label: '글자', type: 'text' } } },
+        show_var: { group: '모양', label: '변수 값을 글자로 보여주기', defaults: { spriteId: '', varName: '', prefix: '', suffix: '' },
+          fields: { spriteId: who, varName: v, prefix: { label: '앞 글자', type: 'text' }, suffix: { label: '뒤 글자', type: 'text' } } },
+        emit: { group: '신호 · 변수', label: '신호 보내기', defaults: { signal: '' }, fields: { signal: { label: '보낼 신호 ({변수} 자리에 값이 들어감)', type: 'signal-out', empty: '고르세요' } } },
+        set_var: { group: '신호 · 변수', label: '변수 정하기', defaults: { varName: '', value: 0, limit: false, min: 0, max: 10, wrap: false },
+          fields: { varName: v, value: { label: '값' }, ...limits } },
+        add_var: { group: '신호 · 변수', label: '변수에 더하기', defaults: { varName: '', value: 1, limit: false, min: 0, max: 10, wrap: false },
+          fields: { varName: v, value: { label: '더할 값 (빼려면 -)' }, ...limits } },
+        animate_var: { group: '신호 · 변수', label: '변수를 천천히 바꾸기', defaults: { varName: '', to: 1, toVar: '', duration: 1, ease: 'easeInOutCubic' },
+          fields: { varName: v, toVar: { label: '목표: 다른 변수 값', type: 'var', empty: '쓰지 않음 (아래 숫자)' }, to: { label: '목표 값', showIf: ['toVar', ''] }, duration: time, ease: how } },
+        if_var: { group: '흐름', label: '변수가 맞을 때만 계속', defaults: { varName: '', compare: '>=', value: 10, valueVar: '', onFail: 'stop', skip: 1 },
+          fields: { varName: v, compare: { label: '비교', options: [['>=', '이상 (≥)'], ['>', '초과 (>)'], ['==', '같음 (=)'], ['!=', '다름 (≠)'], ['<=', '이하 (≤)'], ['<', '미만 (<)']] },
+            valueVar: { label: '기준: 다른 변수 값', type: 'var', empty: '쓰지 않음 (아래 숫자)' }, value: { label: '기준값', showIf: ['valueVar', ''] },
+            onFail: { label: '맞지 않으면', options: [['stop', '여기서 멈춤'], ['skip', '아래 몇 개를 건너뛰고 계속']] },
+            skip: { label: '건너뛸 동작 수', range: [1, 20, 1], showIf: ['onFail', 'skip'] } } },
+        wait: { group: '흐름', label: '기다리기', defaults: { seconds: 0.5 }, fields: { seconds: { label: '기다릴 시간', unit: '초', range: [0, 60, 0.05] } } },
+        sound: { group: '소리 · 이동', label: '효과음 내기', defaults: { sound: 'pop', volume: 0.6 },
+          fields: { sound: { label: '효과음', options: MODULE_REGISTRY.synth_sfx.paramOptions.sound }, volume: { label: '볼륨', range: [0, 1, 0.01] } } },
+        open_link: { group: '소리 · 이동', label: '링크 열기', defaults: { url: 'https://', newTab: true },
+          fields: { url: { label: '주소', type: 'text' }, newTab: { label: '새 탭에서 열기' } } },
+        toggle_state: { group: '상태', label: '토글 상태 정하기', defaults: { value: 1 }, fields: { value: { label: '켜짐 (1) / 꺼짐 (0)', range: [0, 1, 1] } } },
+        counter_state: { group: '상태', label: '카운터 값 정하기 (변수에서)', defaults: { varName: '' }, fields: { varName: v } },
+        toggle_layer: { group: '모양', label: '레이어 보이기 / 숨기기 전환', defaults: { layerId: '' }, fields: { layerId: { type: 'layer', label: '레이어', empty: '고르세요' } } },
+        trigger: { group: '신호 · 변수', label: '다른 스프라이트 트리거', defaults: { spriteId: '' }, fields: { spriteId: { type: 'sprite', label: '대상', empty: '이 스프라이트' } } },
+        set_filter: { group: '모양', label: '필터 정하기', defaults: { spriteId: '', filter: 'blur', value: 4 },
+          fields: { spriteId: who, filter: { label: '필터', options: [['blur', '흐림'], ['brightness', '밝기'], ['contrast', '대비'], ['saturate', '채도'], ['grayscale', '흑백'], ['sepia', '세피아'], ['hueRotate', '색조 회전'], ['invert', '반전'], ['opacity', '투명도']] }, value: { label: '값' } } },
+        go_to: { group: '소리 · 이동', label: '섹션으로 스크롤', defaults: { spriteId: '', transition: 'smooth', duration: 0.6 },
+          fields: { spriteId: { type: 'sprite', label: '보여줄 섹션', empty: '고르세요' }, transition: { label: '전환', options: [['smooth', '부드럽게 스크롤'], ['instant', '바로'], ['fade', '어두워졌다 밝아지며']] }, duration: time } }
+      };
+    }
+
+    // f.showIf: [otherField, ...values] - the field is shown only for those values.
+    static stepFieldShown(f, st, a) {
+      if (!f.showIf) return true;
+      const [ctl, ...vals] = f.showIf;
+      const v = st[ctl] !== undefined ? st[ctl] : (a.defaults || {})[ctl];
+      return vals.map(String).includes(String(v === undefined || v === null ? '' : v));
+    }
+
+    // Does changing this step field show or hide other fields of the step?
+    static stepControlsShowIf(st, key) {
+      const a = st && (InspectorPanelUI.actionCatalog()[st.type] || InspectorPanelUI.transformCatalog()[st.type]);
+      return !!(a && Object.values(a.fields).some(f => f.showIf && f.showIf[0] === key));
+    }
+
+    // Transforms of value_link / value_transform (kept in params.steps too).
+    static transformCatalog() {
+      const ease = [['linear', '그대로 (직선)'], ['easeInQuad', '천천히 시작'], ['easeOutQuad', '천천히 끝'], ['easeInOutCubic', '천천히 시작해 천천히 끝'], ['easeOutBack', '살짝 넘쳤다 돌아옴'], ['bounceOut', '통통 튀며 끝']];
+      return {
+        map: { group: '바꾸기', label: '범위 바꾸기', defaults: { mode: 'range', inMin: 0, inMax: 1, outMin: 0, outMax: 1, clamp: true, ease: 'linear', ref: 0, width: 1 },
+          fields: { mode: { label: '방법', options: [['range', '범위를 비례로'], ['match', '같을 때만 (같으면 최대, 아니면 최소)'], ['near', '가까울수록 (멀어지면 최소)']] },
+            inMin: { label: '입력 최소', showIf: ['mode', 'range'] }, inMax: { label: '입력 최대', showIf: ['mode', 'range'] },
+            ref: { label: '기준값', showIf: ['mode', 'match', 'near'] }, width: { label: '이만큼 멀어지면 최소', showIf: ['mode', 'near'] },
+            outMin: { label: '출력 최소' }, outMax: { label: '출력 최대' },
+            clamp: { label: '범위 밖은 끝값으로', showIf: ['mode', 'range'] }, ease: { label: '곡선', options: ease, showIf: ['mode', 'range'] } } },
+        math: { group: '바꾸기', label: '계산', defaults: { op: 'multiply', k: 2 },
+          fields: { op: { label: '계산', options: [['add', '더하기 (+)'], ['subtract', '빼기 (−)'], ['multiply', '곱하기 (×)'], ['divide', '나누기 (÷)'], ['mod', '나머지'],
+            ['min', '이 값보다 크면 이 값으로 (최대 제한)'], ['max', '이 값보다 작으면 이 값으로 (최소 제한)'], ['pow', '거듭제곱'], ['abs', '절댓값'], ['round', '반올림'], ['floor', '내림'],
+            ['negate', '부호 바꾸기'], ['sin', '사인 × 값 (입력은 도)'], ['cos', '코사인 × 값 (입력은 도)']] },
+            k: { label: '값', showIf: ['op', 'add', 'subtract', 'multiply', 'divide', 'mod', 'min', 'max', 'pow', 'sin', 'cos'] } } },
+        clamp: { group: '바꾸기', label: '범위 제한', defaults: { min: 0, max: 1 }, fields: { min: { label: '최솟값' }, max: { label: '최댓값' } } },
+        accumulate: { group: '움직임', label: '누적 (값 × 시간을 계속 더함)', defaults: {}, fields: {} },
+        sum: { group: '움직임', label: '프레임마다 더하기 (범위 안에서)', defaults: { start: 0, min: 0, max: 100 }, fields: { start: { label: '처음 값' }, min: { label: '최솟값' }, max: { label: '최댓값' } } },
+        latch: { group: '모양', label: '한 번 켜지면 계속', defaults: {}, fields: {} },
+        pulse: { group: '모양', label: '바뀐 순간만 1', defaults: {}, fields: {} },
+        rem: { group: '바꾸기', label: '나머지 (부호 유지)', defaults: { k: 2 }, fields: { k: { label: '나누는 값' } } },
+        sequence: { group: '모양', label: '단계 번호 (반복 루프 모드를 따름)', defaults: { count: 4 }, fields: { count: { label: '단계 수', range: [1, 100, 1] } } },
+        smooth: { group: '움직임', label: '부드럽게 따라가기', defaults: { mode: 'lerp', speed: 8, stiffness: 120, damping: 14, start: 'input' },
+          fields: { mode: { label: '방법', options: [['lerp', '감속 (천천히 다가감)'], ['spring', '스프링 (출렁이며 다가감)']] },
+            start: { label: '시작 값', options: [['input', '첫 입력값에서'], ['zero', '0에서 출발']] },
+            speed: { label: '빠르기', range: [0.1, 40, 0.1], showIf: ['mode', 'lerp'] },
+            stiffness: { label: '스프링 강도', range: [1, 600, 1], showIf: ['mode', 'spring'] }, damping: { label: '흔들림 줄이기', range: [0, 60, 0.5], showIf: ['mode', 'spring'] } } },
+        wave: { group: '움직임', label: '반복 파형', defaults: { shape: 'sine', freq: 1, amp: 1, center: 0, phase: 0 },
+          fields: { shape: { label: '모양', options: [['sine', '물결 (사인)'], ['triangle', '삼각'], ['square', '사각 (깜빡임)'], ['bounce', '통통'], ['heartbeat', '심장 박동'], ['noise', '무작위로 흔들림']] },
+            freq: { label: '입력 1당 반복 수 (입력이 시간이면 초당)' }, amp: { label: '크기 (±)' }, center: { label: '가운데 값' }, phase: { label: '시작 위치', unit: '도', range: [0, 360, 1] },
+            decay: { label: '점점 줄어들기 (0 = 안 줄어듦)', range: [0, 20, 0.1] }, fadeOut: { label: '이 입력값에서 사라짐 (0 = 계속)' } } },
+        combine: { group: '바꾸기', label: '다른 값과 합치기', defaults: { op: 'multiply', with: 'variable', varName: '', amount: 0.5 },
+          fields: { op: { label: '합치는 법', options: [['multiply', '곱하기'], ['add', '더하기'], ['subtract', '빼기'], ['min', '작은 쪽'], ['max', '큰 쪽'], ['mix', '섞기']] },
+            with: { label: '합칠 값', options: [['variable', '변수'], ['time', '경과 시간'], ['doc_time', '문서 시간'], ['mouse_x', '마우스 X'], ['mouse_y', '마우스 Y'], ['mouse_distance', '마우스와의 거리'], ['scroll_progress', '스크롤 진행률'], ['audio_level', '소리 크기']] },
+            varName: { label: '변수', type: 'var', empty: '고르세요', showIf: ['with', 'variable'] }, amount: { label: '섞는 비율 (0~1)', range: [0, 1, 0.01], showIf: ['op', 'mix'] } } },
+        step: { group: '모양', label: '계단 (단위로 끊기)', defaults: { size: 1 }, fields: { size: { label: '단위' } } },
+        wrap: { group: '모양', label: '돌기 (끝을 넘으면 처음으로)', defaults: { min: 0, max: 1 }, fields: { min: { label: '처음' }, max: { label: '끝' } } }
+      };
+    }
+
+    static transformSummary(st) {
+      const n = v => { const x = Number(v) || 0; return Number.isInteger(x) ? String(x) : String(+x.toFixed(3)); };
+      switch (st.type) {
+        case 'map':
+          if (st.mode === 'match') return `${n(st.ref)}과 같으면 ${n(st.outMax)}, 아니면 ${n(st.outMin)}`;
+          if (st.mode === 'near') return `${n(st.ref)}에 가까울수록 ${n(st.outMax)}, ${n(st.width)} 멀어지면 ${n(st.outMin)}`;
+          return `${n(st.inMin)}~${n(st.inMax)} → ${n(st.outMin)}~${n(st.outMax)}${st.ease && st.ease !== 'linear' ? ' (곡선)' : ''}`;
+        case 'math': return { add: `+ ${n(st.k)}`, subtract: `− ${n(st.k)}`, multiply: `× ${n(st.k)}`, divide: `÷ ${n(st.k)}`, mod: `${n(st.k)}로 나눈 나머지`,
+          min: `${n(st.k)} 넘지 않게`, max: `${n(st.k)} 밑으로 안 가게`, pow: `${n(st.k)}제곱`, abs: '절댓값', round: '반올림', floor: '내림', negate: '부호 바꾸기',
+          sin: `사인 × ${n(st.k)}`, cos: `코사인 × ${n(st.k)}` }[st.op || 'multiply'] || st.op;
+        case 'clamp': return `${n(st.min)} ~ ${n(st.max)} 안으로`;
+        case 'accumulate': return '초마다 그만큼 계속 더함 (속도 → 거리)';
+        case 'sum': return `프레임마다 더함 · ${n(st.min)}~${n(st.max)}`;
+        case 'latch': return '0이 아닌 값이 한 번 나오면 그 값을 유지';
+        case 'pulse': return '값이 바뀐 프레임만 1, 아니면 0';
+        case 'rem': return `${n(st.k)}로 나눈 나머지 (부호 유지)`;
+        case 'sequence': return `0~${n((Number(st.count) || 1) - 1)} 단계 (위의 반복 루프 모드를 따름)`;
+        case 'smooth': return st.mode === 'spring' ? `스프링으로 따라감 (강도 ${n(st.stiffness)})` : `천천히 따라감 (빠르기 ${n(st.speed)})`;
+        case 'wave': return `${({ sine: '물결', triangle: '삼각', square: '사각', bounce: '통통', heartbeat: '심장 박동', noise: '무작위' })[st.shape || 'sine'] || st.shape} 파형 · 크기 ±${n(st.amp)} · 가운데 ${n(st.center)}`;
+        case 'combine': return `${({ multiply: '×', add: '+', subtract: '−', min: '작은 쪽:', max: '큰 쪽:', mix: '섞기:' })[st.op || 'multiply'] || st.op} ${st.with === 'variable' || !st.with ? `'${st.varName || '변수'}'` : st.with}`;
+        case 'step': return `${n(st.size)} 단위로`;
+        case 'wrap': return `${n(st.min)}~${n(st.max)} 사이에서 돌기`;
+        default: return st.type || '';
+      }
+    }
+
+    // Which list a module's params.steps hold.
+    static stepCatalogFor(type) { return type === 'action_rules' ? InspectorPanelUI.actionCatalog() : InspectorPanelUI.transformCatalog(); }
+
+    // One line per step: "버튼: 오른쪽 100px 이동 · 0.5초".
+    static actionSummary(st, doc) {
+      const who = id => { if (!id) return '이 스프라이트'; const sp = doc.findSpriteById(id); return sp ? sp.name : '(없는 스프라이트)'; };
+      const n = v => { const x = Number(v) || 0; return Number.isInteger(x) ? String(x) : String(+x.toFixed(2)); };
+      const time = (Number(st.duration) || 0) > 0 ? ` · ${n(st.duration)}초` : ' · 바로';
+      const dir = (v, pos, neg) => (Number(v) || 0) === 0 ? '' : `${Number(v) > 0 ? pos : neg} ${n(Math.abs(v))}px`;
+      const vn = st.varName ? `'${st.varName}'` : '(변수 없음)';
+      const lim = st.limit ? ` · ${n(st.min)}~${n(st.max)}${st.wrap ? ' 돌기' : ''}` : '';
+      const t = who(st.spriteId);
+      switch (st.type) {
+        case 'move_by': { const d = [dir(st.dx, '오른쪽', '왼쪽'), dir(st.dy, '아래', '위')].filter(Boolean).join(', '); return `${t}: ${d || '제자리'} 이동${time}`; }
+        case 'move_to': return `${t}: (${n(st.x)}, ${n(st.y)}) 위치로 이동${time}`;
+        case 'rotate_by': return `${t}: ${Number(st.deg) < 0 ? '반시계 방향' : '시계 방향'} ${n(Math.abs(st.deg))}도 회전${time}`;
+        case 'scale_to': return `${t}: 크기 ${n(st.scale)}배${time}`;
+        case 'reset': return `${t}: 원래 위치·크기·색으로${time}`;
+        case 'fade_to': return `${t}: 불투명도 ${Math.round((Number(st.opacity) || 0) * 100)}%${time}`;
+        case 'color_to': return `${t}: 색 ${st.color || ''}${time}`;
+        case 'show': return `${t}: 보이기`;
+        case 'hide': return `${t}: 숨기기`;
+        case 'toggle_visible': return `${t}: 보이면 숨기고, 숨어 있으면 보이기`;
+        case 'set_text': return `${t}: “${st.text ?? ''}” 표시`;
+        case 'show_var': return `${t}: “${st.prefix || ''}[${st.varName || '변수'}]${st.suffix || ''}” 표시 (값이 바뀌면 따라 바뀜)`;
+        case 'emit': return st.signal ? `'${st.signal}' 신호 보내기` : '보낼 신호를 고르세요';
+        case 'set_var': return `${vn}을(를) ${n(st.value)}(으)로${lim}`;
+        case 'add_var': return `${vn}에 ${Number(st.value) < 0 ? '−' : '+'}${n(Math.abs(Number(st.value)))}${lim}`;
+        case 'animate_var': return `${vn}을(를) ${st.toVar ? `'${st.toVar}' 값` : n(st.to)}까지 천천히${time}`;
+        case 'if_var': return `${vn} ${{ '>=': '≥', '>': '>', '==': '=', '!=': '≠', '<=': '≤', '<': '<' }[st.compare] || st.compare} ${st.valueVar ? `'${st.valueVar}'` : n(st.value)}일 때만 계속${st.onFail === 'skip' ? ` (아니면 아래 ${Math.max(1, Math.round(Number(st.skip) || 1))}개 건너뜀)` : ''}`;
+        case 'wait': return `${n(st.seconds)}초 기다리기`;
+        case 'sound': return `효과음: ${(MODULE_REGISTRY.synth_sfx.paramOptions.sound.find(o => o[0] === st.sound) || [0, st.sound])[1]}`;
+        case 'open_link': return `${st.url || '(주소 없음)'} 열기 · ${st.newTab === false ? '현재 창' : '새 탭'}`;
+        case 'go_to': return st.spriteId ? `${t}(으)로 ${({ instant: '바로 이동', fade: '페이드로 이동' })[st.transition] || '스크롤'}` : '보여줄 섹션을 고르세요';
+        case 'trigger': return `${t}: 트리거`;
+        case 'toggle_state': return `토글 상태: ${Number(st.value) ? '켜짐' : '꺼짐'}`;
+        case 'counter_state': return `카운터 값 = ${vn}`;
+        case 'toggle_layer': { const l = st.layerId && doc.getLayer ? doc.getLayer(st.layerId) : null; return `레이어 '${l ? l.name : '?'}' 보이기/숨기기`; }
+        case 'set_filter': return `${t}: ${st.filter || '필터'} ${n(st.value)}`;
+        default: return st.type || '';
+      }
+    }
+
+    renderActionSteps(mod, sprite, ctx) {
+      const def = MODULE_REGISTRY.action_rules;
+      const p = mod.params || {}, steps = Array.isArray(p.steps) ? p.steps : [];
+      const isAct = mod.type === 'action_rules';
+      const cat = InspectorPanelUI.stepCatalogFor(mod.type);
+      const groups = {};
+      for (const [t, a] of Object.entries(cat)) (groups[a.group] = groups[a.group] || []).push([t, a]);
+      return `
+          ${isAct ? '<div class="jspen-actions-help">위의 <b>발동 조건</b>이 되면 아래 동작을 위에서부터 차례로 실행합니다.</div>' : '<div class="jspen-actions-help">입력 값이 아래 가공을 위에서부터 차례로 거칩니다. 비어 있으면 입력 값 그대로입니다.</div>'}
+          <ol class="jspen-action-list">
+            ${steps.map((st, i) => {
+              const a = cat[st.type] || { label: st.type, fields: {}, defaults: {} };
+              return `
+            <li class="jspen-action" data-step-index="${i}">
+              <div class="jspen-action-head">
+                <span class="jspen-action-num">${i + 1}</span>
+                <span class="jspen-action-title">${escapeHtml(a.label)}</span>
+                <span class="jspen-action-tools">
+                  <button type="button" data-step-act="up" data-step="${i}" title="위로" ${i === 0 ? 'disabled' : ''}>▲</button>
+                  <button type="button" data-step-act="down" data-step="${i}" title="아래로" ${i === steps.length - 1 ? 'disabled' : ''}>▼</button>
+                  <button type="button" data-step-act="copy" data-step="${i}" title="복제">⧉</button>
+                  <button type="button" data-step-act="delete" data-step="${i}" title="삭제">✕</button>
+                </span>
+              </div>
+              <div class="jspen-action-sum">${escapeHtml(isAct ? InspectorPanelUI.actionSummary(st, this.doc) : InspectorPanelUI.transformSummary(st))}</div>
+              <div class="jspen-action-fields">
+                ${Object.entries(a.fields).filter(([, f]) => InspectorPanelUI.stepFieldShown(f, st, a)).map(([k, f]) => this.renderParamField(f, k, st[k] !== undefined ? st[k] : a.defaults[k], Object.assign({}, ctx, { step: i }))).join('')}
+              </div>
+            </li>`;
+            }).join('')}
+          </ol>
+          ${steps.length ? '' : `<div class="jspen-actions-empty">아직 ${isAct ? '동작' : '가공'}이 없습니다. 아래에서 추가하세요.</div>`}
+          <div class="ps-prop-row">
+            <select class="ps-select jspen-action-add" id="actAddStep" aria-label="${isAct ? '동작' : '가공'} 추가">
+              <option value="">＋ ${isAct ? '동작' : '가공'} 추가…</option>
+              ${Object.entries(groups).map(([g, list]) => `<optgroup label="${escapeHtml(g)}">${list.map(([t, a]) => `<option value="${escapeHtml(t)}">${escapeHtml(a.label)}</option>`).join('')}</optgroup>`).join('')}
+            </select>
+          </div>
+          ${(isAct ? ['repeat', 'retrigger'] : []).map(k => this.renderParamField(InspectorPanelUI.fieldOf(def, k, mod), k, p[k] !== undefined ? p[k] : def.defaultParams[k], ctx)).join('')}`;
+    }
+
+    bindActionSteps(mod, sprite) {
+      if (!['action_rules', 'value_link', 'value_transform'].includes(mod.type)) return;
+      const commit = () => {
+        this.doc.saveState();
+        this.render();
+        if (this.cb.onCanvasRender) this.cb.onCanvasRender();
+        if (this.cb.onUpdate) this.cb.onUpdate();
+      };
+      const steps = () => { if (!mod.params) mod.params = {}; if (!Array.isArray(mod.params.steps)) mod.params.steps = []; return mod.params.steps; };
+      this.el.querySelector('#actAddStep')?.addEventListener('change', e => {
+        const type = e.target.value;
+        const a = InspectorPanelUI.stepCatalogFor(mod.type)[type];
+        if (!a) return;
+        const step = Object.assign({ type }, JSON.parse(JSON.stringify(a.defaults)));
+        if (type === 'move_to' && sprite) { step.x = Math.round(sprite.x); step.y = Math.round(sprite.y); }
+        steps().push(step);
+        commit();
+      });
+      this.el.querySelectorAll('[data-step-act]').forEach(btn => btn.addEventListener('click', () => {
+        const list = steps(), i = +btn.dataset.step, act = btn.dataset.stepAct;
+        if (!list[i]) return;
+        if (act === 'delete') list.splice(i, 1);
+        else if (act === 'copy') list.splice(i + 1, 0, JSON.parse(JSON.stringify(list[i])));
+        else {
+          const j = act === 'up' ? i - 1 : i + 1;
+          if (j < 0 || j >= list.length) return;
+          [list[i], list[j]] = [list[j], list[i]];
+        }
+        commit();
+      }));
+    }
+
+    // "값을 글자로 표시" with a text before and after the value.
+    bindTemplates(mod) {
+      this.el.querySelectorAll('[data-template]').forEach(input => {
+        const key = input.dataset.template;
+        const part = name => this.el.querySelector(`[data-template="${CSS.escape(key)}"][data-template-part="${name}"]`);
+        const compose = () => (part('on')?.checked ? (part('prefix')?.value || '') + '{value}' + (part('suffix')?.value || '') : '');
+        input.addEventListener('input', () => {
+          if (!mod.params) mod.params = {};
+          mod.params[key] = compose();
+          if (this.cb.onCanvasRender) this.cb.onCanvasRender();
+        });
+        input.addEventListener('change', () => {
+          if (!mod.params) mod.params = {};
+          mod.params[key] = compose();
+          this.doc.saveState();
+          // Only the checkbox changes what is shown; typing the words keeps focus.
+          if (input.dataset.templatePart === 'on' && this.cb.onUpdate) this.cb.onUpdate();
+        });
+      });
+    }
+
+    // Angle dials next to degree fields: drag around the dial; turns add up.
+    bindDials() {
+      this.el.querySelectorAll('.blender-scrub-group').forEach(group => {
+        const inp = group.querySelector('.blender-scrub-input');
+        const row = group.parentElement;
+        if (!inp || !row || row.querySelector('.jspen-dial')) return;
+        // Fields of the hand-written panels with a full-turn range get one too.
+        if (parseFloat(inp.min) === 0 && parseFloat(inp.max) === 360) {
+          const d = document.createElement('span');
+          d.className = 'jspen-dial';
+          d.title = '돌려서 각도 조절 (Shift: 15° 단위)';
+          d.innerHTML = '<span class="jspen-dial-needle"></span>';
+          group.after(d);
+        }
+      });
+      this.el.querySelectorAll('.jspen-dial').forEach(dial => {
+        const inp = dial.parentElement.querySelector('.blender-scrub-input');
+        const needle = dial.querySelector('.jspen-dial-needle');
+        if (!inp || !needle) return;
+        const show = () => { needle.style.transform = `rotate(${parseFloat(inp.value) || 0}deg)`; };
+        show();
+        inp.addEventListener('input', show);
+        dial.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          const r = dial.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          const angle = ev => Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
+          let prev = angle(e), raw = parseFloat(inp.value) || 0;
+          const min = parseFloat(inp.min), max = parseFloat(inp.max);
+          const move = ev => {
+            const a = angle(ev);
+            let d = a - prev;
+            if (d > 180) d -= 360; else if (d < -180) d += 360;
+            prev = a;
+            raw += d;
+            let v = ev.shiftKey ? Math.round(raw / 15) * 15 : Math.round(raw);
+            if (isFinite(min)) v = Math.max(min, v);
+            if (isFinite(max)) v = Math.min(max, v);
+            inp.value = v;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          const up = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        });
+      });
     }
 
     // Drag step for a number without a known range.
@@ -8678,7 +10789,10 @@ ${sprite.type === 'text' ? `
       const p = mod.params || {};
       const c = p.condition || 'always';
       const base = { always: '항상', on_hover: '호버', on_click: '클릭', key_press: `키 ${String(p.condKey || p.targetKey || 'Space').replace(/^Key/, '')}`,
-        on_signal: `신호 ${ModuleEngine.conditionSignal(mod) === '*' ? '*' : ModuleEngine.conditionSignal(mod)}`, on_trigger: '트리거', on_toggle: '토글', timeline_active: '구간' }[c] || c;
+        on_wheel: `휠${{ down: '↓', up: '↑', any: '↕' }[p.condWheelDir || 'down']}`, on_swipe: `밀기${{ up: '↑', down: '↓', left: '←', right: '→', any: '' }[p.condSwipeDir || 'up']}`,
+        on_signal: `신호 ${ModuleEngine.conditionSignal(mod) === '*' ? '*' : ModuleEngine.conditionSignal(mod)}`, on_trigger: '트리거', on_toggle: '토글', timeline_active: '구간',
+        on_view_enter: '보이면', on_view_exit: '나가면', on_hover_exit: '마우스 나감', on_press: '누름', on_release: '뗌',
+        on_var: `${p.condVar || '변수'} ${p.condCompare || '>='} ${p.condValueVar || (p.condValue ?? 0)}` }[c] || c;
       if (c === 'always') return base;
       const mode = ModuleEngine.resolveConditionMode(mod);
       return base + ({ while: '', latch: '→계속', toggle: '→켜기/끄기', duration: `→${Math.max(0.05, Number(p.conditionDuration) || 1)}초` }[mode] || '');
@@ -8699,14 +10813,20 @@ ${sprite.type === 'text' ? `
       const p = mod.params || {};
       const cond = p.condition || 'always';
       if (cond === 'always' && mod.type === 'hyperlink') return InspectorPanelUI.linkSummary(p);
-      if (cond === 'always') return '미리보기를 시작하면 바로, 계속 작동합니다.';
+      if (cond === 'always' && mod.type === 'action_rules') return '시작하면 아래 동작을 위에서부터 한 번 차례로 실행합니다.';
+      if (cond === 'always') return '미리보기(Ctrl+Space)를 시작하면 바로, 계속 작동합니다.';
       const mode = ModuleEngine.resolveConditionMode(mod);
       const instant = ModuleEngine.instantCondition(cond);
       const what = {
         on_hover: '마우스를 올리면', on_click: '클릭하면', key_press: `'${p.condKey || p.targetKey || 'Space'}' 키를 누르면`,
+        on_wheel: `${p.condWheelArea === 'over' ? '이 스프라이트 위에서 ' : ''}휠을 ${{ down: '아래로', up: '위로', any: '어느 쪽으로든' }[p.condWheelDir || 'down']} 굴리면${p.condWheelEach ? ' (휠이 움직이는 동안 매번)' : ' (한 번 굴릴 때마다 한 번)'}`,
+        on_swipe: `${p.condSwipeArea === 'over' ? '이 스프라이트에서 ' : ''}${{ up: '위로', down: '아래로', left: '왼쪽으로', right: '오른쪽으로', any: '어느 쪽으로든' }[p.condSwipeDir || 'up']} ${Math.max(5, Number(p.condSwipeMin) || 50)}px 이상 밀면`,
         on_signal: ModuleEngine.conditionSignal(mod) === '*' ? '아무 신호나 받으면' : `'${ModuleEngine.conditionSignal(mod)}' 신호를 받으면`,
-        on_trigger: '화면 트리거가 발동하면', on_toggle: '토글이 켜지면', timeline_active: '타임라인이 구간에 들어오면'
+        on_trigger: '화면 트리거가 발동하면', on_toggle: '토글이 켜지면', timeline_active: '타임라인이 구간에 들어오면',
+        on_view_enter: '화면에 들어오면', on_view_exit: '화면에서 나가면', on_hover_exit: '마우스가 나가면', on_press: '누르면', on_release: '눌렀다 떼면',
+        on_var: `'${p.condVar || '(변수)'}'이(가) ${p.condValueVar ? `'${p.condValueVar}'` : (p.condValue ?? 0)} ${{ '>=': '이상', '>': '초과', '==': '과 같으면', '!=': '과 다르면', '<=': '이하', '<': '미만' }[p.condCompare || '>='] || ''}${['==', '!='].includes(p.condCompare) ? '' : '이면'}`
       }[cond] || '조건이 맞으면';
+      if (mod.type === 'action_rules') return `${what} 아래 동작을 위에서부터 차례로 실행합니다.`;
       const how = {
         while: instant ? '그 순간(한 프레임)만 작동합니다. 한 번 실행되는 동작(소리, 신호, 링크 등)에 알맞습니다.'
           : (cond === 'on_hover' ? '올려 둔 동안만 작동합니다.' : cond === 'key_press' ? '누르고 있는 동안만 작동합니다.' : '그동안만 작동합니다.'),
@@ -8717,21 +10837,6 @@ ${sprite.type === 'text' ? `
       return `${what} ${how}`;
     }
 
-    knownSignals() {
-      const out = new Set(['drag_start', 'drag_end', 'hover_enter', 'hover_exit', 'form_success', 'form_error']);
-      for (const l of this.doc.layers) {
-        for (const sp of l.sprites) {
-          if (sp.signalName) out.add(sp.signalName);
-          for (const m of [...(sp.modules || []), ...(l.modules || [])]) {
-            for (const [k, v] of Object.entries(m.params || {})) {
-              if (typeof v === 'string' && v && /signal/i.test(k) && !/^(condSignal|listenSignal|inputSignal)$/.test(k)) out.add(v);
-            }
-          }
-        }
-      }
-      return [...out].filter(Boolean).slice(0, 60);
-    }
-
     renderConditionSection(mod) {
       const p = mod.params || {};
       const cond = p.condition || 'always';
@@ -8739,6 +10844,9 @@ ${sprite.type === 'text' ? `
       const modes = InspectorPanelUI.conditionModes();
       const mode = p.conditionMode || 'auto';
       const resolved = ModuleEngine.resolveConditionMode(mod);
+      // Only what the summary below doesn't already say: where a signal or switch comes from.
+      const condHelp = cond === 'always' && mod.type === 'hyperlink' ? '이 링크 기능이 언제 켜져 있을지 고릅니다. 이동하는 때는 아래 \'이동 시점\'에서 정합니다.'
+        : ['on_signal', 'on_trigger', 'on_toggle', 'on_wheel', 'on_swipe'].includes(cond) ? info[cond][1] : '';
       let extra = '';
       if (cond === 'key_press') {
         extra = `
@@ -8748,13 +10856,38 @@ ${sprite.type === 'text' ? `
           </div>
           <div class="ps-help-text" style="font-size:10.5px;color:#71717a;margin:-2px 0 4px;">칸을 클릭한 뒤 원하는 키를 누르면 등록됩니다.</div>`;
       } else if (cond === 'on_signal') {
-        const sig = p.condSignal || p.listenSignal || p.inputSignal || '';
+        const sig = ModuleEngine.conditionSignal(mod);
+        const catalog = InspectorPanelUI.linkCatalog(this.doc);
         extra = `
           <div class="ps-prop-row">
-            <label class="ps-prop-label">받을 신호 이름:</label>
-            <input type="text" class="ps-input" id="modCondSignal" list="modCondSignalList" placeholder="비우면 아무 신호나" value="${escapeHtml(sig === '*' ? '' : sig)}">
-            <datalist id="modCondSignalList">${this.knownSignals().map(n => `<option value="${escapeHtml(n)}"></option>`).join('')}</datalist>
+            <label class="ps-prop-label">받을 신호:</label>
+            ${this.renderLinkPicker('signal-in', sig === '*' ? '' : sig, 'id="modCondSignal"', '아무 신호나', catalog)}
+          </div>${InspectorPanelUI.linkNote('signal-in', sig, catalog)}`;
+      } else if (cond === 'on_view_enter' || cond === 'on_view_exit') {
+        extra = `
+          <div class="ps-prop-row">
+            <label class="ps-prop-label">보여야 하는 비율 (%):</label>
+            <input type="number" class="ps-input" id="modCondViewRatio" min="1" max="100" step="5" value="${escapeHtml(p.condViewRatio || 15)}">
           </div>`;
+      } else if (cond === 'on_var') {
+        const catalog = InspectorPanelUI.linkCatalog(this.doc);
+        extra = `
+          <div class="ps-prop-row"><label class="ps-prop-label">변수:</label>${this.renderLinkPicker('var', p.condVar || '', 'id="modCondVar"', '고르세요', catalog)}</div>
+          <div class="ps-prop-row"><label class="ps-prop-label">비교:</label><select class="ps-select" id="modCondCompare">${[['>=', '이상 (≥)'], ['>', '초과 (>)'], ['==', '같음 (=)'], ['!=', '다름 (≠)'], ['<=', '이하 (≤)'], ['<', '미만 (<)']].map(([k, l]) => `<option value="${k}" ${(p.condCompare || '>=') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="ps-prop-row"><label class="ps-prop-label">기준: 다른 변수:</label>${this.renderLinkPicker('var', p.condValueVar || '', 'id="modCondValueVar"', '쓰지 않음 (아래 숫자)', catalog)}</div>
+          ${p.condValueVar ? '' : `<div class="ps-prop-row"><label class="ps-prop-label">기준값:</label><input type="number" class="ps-input" id="modCondValue" value="${escapeHtml(p.condValue ?? 0)}"></div>`}`;
+      } else if (cond === 'on_wheel' || cond === 'on_swipe') {
+        const sel = (id, value, options) => `<select class="ps-select" id="${id}">${options.map(([k, label]) => `<option value="${k}" ${String(value) === k ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>`;
+        const row = (label, control) => `<div class="ps-prop-row"><label class="ps-prop-label">${label}</label>${control}</div>`;
+        const area = (id, value) => row('어디서:', sel(id, value || 'anywhere', [['anywhere', '화면 어디서나'], ['over', '이 스프라이트 위에서만']]));
+        extra = cond === 'on_wheel'
+          ? row('방향:', sel('modCondWheelDir', p.condWheelDir || 'down', [['down', '아래로 (다음)'], ['up', '위로 (이전)'], ['any', '어느 쪽이든']])) +
+            row('세는 방법:', sel('modCondWheelEach', p.condWheelEach ? 'each' : 'gesture', [['gesture', '한 번 굴릴 때마다 한 번 (권장)'], ['each', '휠이 움직이는 동안 매번']])) +
+            area('modCondWheelArea', p.condWheelArea) +
+            `<div class="ps-help-text" style="font-size:10.5px;color:#71717a;margin:-2px 0 4px;">트랙패드는 한 번 쓸어도 휠 신호를 수십 번 보냅니다. "한 번 굴릴 때마다"는 ${ModuleEngine.WHEEL_GAP}초 쉬거나 방향이 바뀔 때까지를 한 번으로 셉니다.</div>`
+          : row('방향:', sel('modCondSwipeDir', p.condSwipeDir || 'up', [['up', '위로'], ['down', '아래로'], ['left', '왼쪽으로'], ['right', '오른쪽으로'], ['any', '어느 쪽이든']])) +
+            row('최소 거리 (px):', `<input type="number" class="ps-input" id="modCondSwipeMin" min="5" step="5" value="${escapeHtml(p.condSwipeMin || 50)}">`) +
+            area('modCondSwipeArea', p.condSwipeArea);
       } else if (cond === 'timeline_active') {
         extra = `
           <div class="ps-prop-row" style="gap:6px;">
@@ -8764,7 +10897,8 @@ ${sprite.type === 'text' ? `
             <input type="number" class="ps-input" id="modCondEnd" min="0" step="1" value="${escapeHtml(p.condEndFrame ?? p.endFrame ?? (this.doc.totalFrames || 0))}" style="width:64px;">
           </div>`;
       }
-      const modeRow = cond === 'always' ? '' : `
+      // Action blocks run their steps once per trigger: no "how long" choice.
+      const modeRow = cond === 'always' || mod.type === 'action_rules' ? '' : `
           <div class="ps-prop-row">
             <label class="ps-prop-label">작동 방식:</label>
             <select class="ps-select" id="modCondMode">
@@ -8785,13 +10919,12 @@ ${sprite.type === 'text' ? `
               ${Object.entries(info).map(([k, [label]]) => `<option value="${k}" ${cond === k ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}
             </select>
           </div>
-          <div class="ps-help-text" style="font-size:10.5px;color:#a1a1aa;margin:-2px 0 6px;line-height:1.5;">${escapeHtml(cond === 'always' && mod.type === 'hyperlink' ? '이 링크 기능이 언제 켜져 있을지 고릅니다. 이동하는 때는 아래 \'이동 시점\'에서 정합니다.' : (info[cond] || info.always)[1])}</div>
+          ${condHelp ? `<div class="ps-help-text" style="font-size:10.5px;color:#a1a1aa;margin:-2px 0 6px;line-height:1.5;">${escapeHtml(condHelp)}</div>` : ''}
           ${extra}
           ${modeRow}
           <div class="jspen-cond-summary" id="modCondSummary" style="margin-top:6px;padding:7px 9px;border-radius:6px;background:#1e1b4b;color:#e0e7ff;font-size:11px;line-height:1.5;">
             ▶ ${escapeHtml(InspectorPanelUI.conditionSummary(mod))}
           </div>
-          <div class="ps-help-text" style="font-size:10.5px;color:#71717a;margin-top:6px;line-height:1.5;">Ctrl+Space로 미리보기를 켜면 왼쪽 아래 상태창에서 각 모듈이 작동 중인지 볼 수 있습니다.</div>
         </div>`;
     }
 
@@ -8806,8 +10939,26 @@ ${sprite.type === 'text' ? `
       q('#modCond')?.addEventListener('change', e => set({ condition: e.target.value }));
       q('#modCondMode')?.addEventListener('change', e => set({ conditionMode: e.target.value }));
       q('#modCondDuration')?.addEventListener('change', e => set({ conditionDuration: Math.max(0.05, parseFloat(e.target.value) || 1) }));
-      q('#modCondSignal')?.addEventListener('change', e => set({ condSignal: e.target.value.trim() || '*' }));
+      q('#modCondSignal')?.addEventListener('change', e => {
+        if (e.target.value === '__new__') this.askNewName(e.target, 'signal', v => set({ condSignal: v }));
+        else set({ condSignal: e.target.value || '*' });
+      });
       q('#modCondStart')?.addEventListener('change', e => set({ condStartFrame: Math.max(0, parseInt(e.target.value, 10) || 0) }));
+      q('#modCondViewRatio')?.addEventListener('change', e => set({ condViewRatio: Math.max(1, Math.min(100, parseFloat(e.target.value) || 15)) }));
+      q('#modCondCompare')?.addEventListener('change', e => set({ condCompare: e.target.value }));
+      q('#modCondValue')?.addEventListener('change', e => set({ condValue: parseFloat(e.target.value) || 0 }));
+      for (const [id, key] of [['#modCondVar', 'condVar'], ['#modCondValueVar', 'condValueVar']]) {
+        q(id)?.addEventListener('change', e => {
+          if (e.target.value === '__new__') this.askNewName(e.target, 'var', v => set({ [key]: v }));
+          else set({ [key]: e.target.value });
+        });
+      }
+      q('#modCondWheelDir')?.addEventListener('change', e => set({ condWheelDir: e.target.value }));
+      q('#modCondWheelEach')?.addEventListener('change', e => set({ condWheelEach: e.target.value === 'each' }));
+      q('#modCondWheelArea')?.addEventListener('change', e => set({ condWheelArea: e.target.value }));
+      q('#modCondSwipeDir')?.addEventListener('change', e => set({ condSwipeDir: e.target.value }));
+      q('#modCondSwipeMin')?.addEventListener('change', e => set({ condSwipeMin: Math.max(5, parseFloat(e.target.value) || 50) }));
+      q('#modCondSwipeArea')?.addEventListener('change', e => set({ condSwipeArea: e.target.value }));
       q('#modCondEnd')?.addEventListener('change', e => set({ condEndFrame: Math.max(0, parseInt(e.target.value, 10) || 0) }));
       const keyEl = q('#modCondKey');
       if (keyEl) {
@@ -8825,6 +10976,8 @@ ${sprite.type === 'text' ? `
       this.el.querySelectorAll('.blender-scrub-group').forEach(group => {
         const inp = group.querySelector('.blender-scrub-input');
         if (!inp) return;
+        InspectorPanelUI.updateFill(inp);
+        inp.addEventListener('input', () => InspectorPanelUI.updateFill(inp));
         let startX = 0, startVal = 0, isDragging = false;
 
         const onDown = e => {
@@ -8865,7 +11018,17 @@ ${sprite.type === 'text' ? `
         };
 
         group.addEventListener('mousedown', onDown);
+        // The row's label drags the value too (like the X / Y labels).
+        const row = group.parentElement;
+        const label = row && row.classList.contains('ps-prop-row') ? row.querySelector(':scope > .ps-prop-label') : null;
+        if (label && !label.dataset.scrub) {
+          label.dataset.scrub = '1';
+          label.classList.add('jspen-scrub-label');
+          label.title = label.title || '좌우로 끌어서 값 조절 (Shift: 세밀하게)';
+          label.addEventListener('mousedown', e => { e.preventDefault(); onDown(e); });
+        }
       });
+      this.bindDials();
     }
 
     bindInputs(sprite, mod, layer) {
@@ -8931,6 +11094,19 @@ ${sprite.type === 'text' ? `
         });
 
         // Delete
+        this.el.querySelector('#modExpandPreset')?.addEventListener('click', () => {
+          if (!sprite?.modules || modIdx < 0) return;
+          const blocks = ModuleEngine.expandForEditing(this.doc, mod, sprite);
+          if (!blocks.length) return;
+          sprite.modules.splice(modIdx, 1, ...blocks);
+          this.doc.selectedModuleId = blocks[0].id;
+          this.doc.saveState();
+          this.render();
+          if (this.cb.onCanvasRender) this.cb.onCanvasRender();
+          if (this.cb.onUpdate) this.cb.onUpdate();
+          if (typeof StudioToast !== 'undefined') StudioToast.show(`'${mod.name}'을(를) 기본 블록 ${blocks.length}개로 펼쳤습니다. 되돌리려면 Ctrl+Z.`);
+        });
+
         this.el.querySelector('#modDetailDelete')?.addEventListener('click', () => {
           if (sprite?.modules && modIdx >= 0) {
             sprite.modules.splice(modIdx, 1);
@@ -8955,7 +11131,8 @@ ${sprite.type === 'text' ? `
         // Colours that may also be left unset
         this.el.querySelectorAll('[data-param-clear]').forEach(btn => btn.addEventListener('click', () => {
           if (!mod.params) mod.params = {};
-          mod.params[btn.dataset.paramClear] = '';
+          const owner = btn.dataset.clearStep !== undefined ? (mod.params.steps || [])[+btn.dataset.clearStep] : mod.params;
+          if (owner) owner[btn.dataset.paramClear] = '';
           this.doc.saveState();
           this.render();
           if (this.cb.onCanvasRender) this.cb.onCanvasRender();
@@ -8974,15 +11151,30 @@ ${sprite.type === 'text' ? `
 
         this.el.querySelectorAll('[data-param-key]').forEach(input => {
           const key = input.dataset.paramKey;
+          const def = MODULE_REGISTRY[mod.type] || {};
+          // Fields of an action step write to that step.
+          const owner = () => {
+            if (!mod.params) mod.params = {};
+            if (input.dataset.step === undefined) return mod.params;
+            if (!Array.isArray(mod.params.steps)) mod.params.steps = [];
+            return mod.params.steps[+input.dataset.step] || {};
+          };
+          if (input.dataset.paramType === 'signal' || input.dataset.paramType === 'var') {
+            input.addEventListener('change', () => {
+              const apply = v => { owner()[key] = v; this.doc.saveState(); this.render(); if (this.cb.onUpdate) this.cb.onUpdate(); };
+              if (input.value === '__new__') this.askNewName(input, input.dataset.paramType, apply);
+              else apply(input.value);
+            });
+            return;
+          }
           if (input.dataset.paramType === 'key') {
             input.addEventListener('focus', () => { input.value = '키를 누르세요…'; });
-            input.addEventListener('blur', () => { input.value = InspectorPanelUI.keyLabel(mod.params?.[key]); });
+            input.addEventListener('blur', () => { input.value = InspectorPanelUI.keyLabel(owner()[key]); });
             input.addEventListener('keydown', e => {
               if (e.key === 'Tab') return;
               e.preventDefault(); e.stopPropagation();
-              if (!mod.params) mod.params = {};
-              mod.params[key] = e.code || e.key;
-              input.value = InspectorPanelUI.keyLabel(mod.params[key]);
+              owner()[key] = e.code || e.key;
+              input.value = InspectorPanelUI.keyLabel(owner()[key]);
               this.doc.saveState();
               input.blur();
             });
@@ -9006,7 +11198,7 @@ ${sprite.type === 'text' ? `
             } else if (val === 'false') {
               val = false;
             }
-            mod.params[key] = val;
+            owner()[key] = val;
 
             if (key === 'maskType') {
               const rowTarget = this.el.querySelector('#rowSubMaskTarget');
@@ -9015,8 +11207,7 @@ ${sprite.type === 'text' ? `
               }
             }
 
-            const scrub = input.closest('.jspen-param-scrub.is-factor');
-            if (scrub && typeof val === 'number') scrub.style.setProperty('--fill', Math.max(0, Math.min(1, val)) * 100 + '%');
+            if (input.type === 'number') InspectorPanelUI.updateFill(input);
             if (commit) this.doc.saveState();
             if (this.cb.onCanvasRender) this.cb.onCanvasRender();
           };
@@ -9042,14 +11233,40 @@ ${sprite.type === 'text' ? `
           input.addEventListener('input', () => onValChange(input.type === 'checkbox'));
           input.addEventListener('change', () => {
             onValChange(true);
+            // A step's summary line, or fields shown only for some values, follow the change.
+            const sum = input.dataset.step !== undefined && input.closest('.jspen-action')?.querySelector('.jspen-action-sum');
+            if (sum) sum.textContent = mod.type === 'action_rules' ? InspectorPanelUI.actionSummary(owner(), this.doc) : InspectorPanelUI.transformSummary(owner());
+            const stepShowIf = input.dataset.step !== undefined && InspectorPanelUI.stepControlsShowIf(owner(), key);
+            if (InspectorPanelUI.controlsShowIf(def, key) || stepShowIf) this.render();
             if (this.cb.onUpdate) this.cb.onUpdate();
           });
         });
+        this.bindActionSteps(mod, sprite);
+        this.bindTemplates(mod);
+        this.bindModuleKeyButtons(sprite, mod);
 
         return;
       }
 
       if (sprite) {
+        // "화면 폭이 바뀌면" - where it sticks
+        this.el.querySelectorAll('[data-pin]').forEach(btn => btn.addEventListener('click', () => {
+          this.doc.setPin(sprite, btn.dataset.pin);
+          this.doc.saveState();
+          this.cb.onUpdate();
+        }));
+        this.el.querySelectorAll('[data-lay]').forEach(el => el.addEventListener('change', () => {
+          const lay = Object.assign({}, sprite.layout || {});
+          const key = el.dataset.lay;
+          if (key === 'ref') {
+            delete lay.refId;
+            if (el.value.startsWith('sprite:')) { lay.ref = 'sprite'; lay.refId = el.value.slice(7); } else lay.ref = el.value;
+          } else lay[key] = el.value;
+          this.doc.setLayout(sprite, lay);
+          this.doc.saveState();
+          this.cb.onUpdate();
+        }));
+
         // Sprite Name
         this.el.querySelector('#inpSpriteName')?.addEventListener('change', e => {
           sprite.name = e.target.value.trim() || sprite.name;
@@ -9066,15 +11283,6 @@ ${sprite.type === 'text' ? `
               val = Math.max(minVal, val);
             }
             sprite[prop] = val;
-            if (prop === 'cornerRadius') {
-              sprite.bevelChamfer = sprite.cornerRadius;
-              const bEl = this.el.querySelector('#inpBevelChamfer');
-              if (bEl) bEl.value = sprite.cornerRadius;
-            } else if (prop === 'bevelChamfer') {
-              sprite.cornerRadius = sprite.bevelChamfer;
-              const cEl = this.el.querySelector('#inpCornerRadius');
-              if (cEl) cEl.value = sprite.bevelChamfer;
-            }
             if (this.cb.onCanvasRender) this.cb.onCanvasRender();
           });
 
@@ -9091,12 +11299,13 @@ ${sprite.type === 'text' ? `
         bindProp('inpRot', 'rotation', true, null);
         bindProp('inpOpacity', 'opacity', true, 0);
         bindProp('inpCornerRadius', 'cornerRadius', true, 0);
-        bindProp('inpBevelChamfer', 'bevelChamfer', true, 0);
+        bindProp('inpBevel', 'bevel', true, 0);
         bindProp('inpFill', 'fill', false);
         bindProp('inpStroke', 'stroke', false);
         bindProp('inpStrokeWidth', 'strokeWidth', true, 0);
         bindProp('inpText', 'text', false);
         bindProp('inpFontSize', 'fontSize', true, 1);
+        this.bindKeyButtons(sprite);
 
         this.el.querySelector('#inpTextAlign')?.addEventListener('change', e => {
           sprite.textAlign = e.target.value;
@@ -9322,7 +11531,7 @@ ${sprite.type === 'text' ? `
         <div class="timeline-splitter" title="드래그하여 타임라인 높이 조절"></div>
         <div class="timeline-header">
           <div class="tl-controls-left">
-            <span class="tl-badge">TIMELINE</span>
+            <span class="tl-badge tl-wide">TIMELINE</span>
             <button class="tl-btn" id="tlJumpStart" title="첫 프레임으로 이동">|◀</button>
             <button class="tl-btn" id="tlStepPrev" title="이전 프레임 (◀)">◀</button>
             <button class="tl-btn tl-btn-play ${isPlay ? 'playing' : ''}" id="tlPlayPause" title="재생 / 일시정지 (Space)">
@@ -9335,8 +11544,8 @@ ${sprite.type === 'text' ? `
             </button>
             
             <!-- Live Preview Button Moved to Timeline! -->
-            <button class="btn btn-preview ${this.cb.isPreview ? 'active' : ''}" id="btnTlPreview">
-              ${this.cb.isPreview ? '⏹ 편집 모드로 복귀' : '▶ 실시간 모듈 미리보기'} <span class="shortcut">Ctrl+Space</span>
+            <button class="btn btn-preview ${this.cb.isPreview ? 'active' : ''}" id="btnTlPreview" title="실시간 모듈 미리보기 (Ctrl+Space)">
+              ${this.cb.isPreview ? '⏹ 편집<span class="tl-wide"> 모드로 복귀</span>' : '▶ <span class="tl-wide">실시간 모듈 </span>미리보기'} <span class="shortcut tl-wide">Ctrl+Space</span>
             </button>
           </div>
 
@@ -9443,18 +11652,20 @@ ${sprite.type === 'text' ? `
       });
     }
 
+    // The basic channels, then every other property that has keys.
+    static trackProps(sprite) {
+      const base = ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'opacity'];
+      const keyed = p => sprite && sprite.keyframes && (sprite.keyframes[p] || []).length;
+      const more = sprite ? Sprite.animatableProps().filter(p => !base.includes(p) && keyed(p)) : [];
+      const mods = sprite ? Object.keys(sprite.keyframes || {}).filter(p => Sprite.modTrack(p) && keyed(p)) : [];
+      return base.concat(more, mods);
+    }
+
     renderTracks() {
       const tree = this.el.querySelector('#tlTrackTree');
       if (!tree) return;
       const sprite = this.doc.getSelectedSprite();
-      const PROPS = [
-        { key: 'x', label: '위치 X' },
-        { key: 'y', label: '위치 Y' },
-        { key: 'rotation', label: '회전(°)' },
-        { key: 'scaleX', label: '가로 비율' },
-        { key: 'scaleY', label: '세로 비율' },
-        { key: 'opacity', label: '불투명도' }
-      ];
+      const PROPS = TimelineUI.trackProps(sprite).map(key => ({ key, label: sprite ? sprite.trackLabel(key) : key }));
 
       if (!sprite) {
         tree.innerHTML = '<div style="padding:10px;font-size:11px;color:#71717a;">선택된 스프라이트 없음</div>';
@@ -9530,7 +11741,7 @@ ${sprite.type === 'text' ? `
       ctx.fillRect(0, 0, w, h);
 
       const sprite = this.doc.getSelectedSprite();
-      const PROPS = ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'opacity'];
+      const PROPS = TimelineUI.trackProps(sprite);
       let rowIndex = 0;
 
       if (sprite) {
@@ -9653,7 +11864,7 @@ ${sprite.type === 'text' ? `
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
           const clickedRow = Math.floor(my / this.rowHeight);
-          const PROPS = ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'opacity'];
+          const PROPS = TimelineUI.trackProps(sprite);
 
           if (clickedRow >= 1 && clickedRow <= PROPS.length) {
             const p = PROPS[clickedRow - 1];
@@ -9753,24 +11964,19 @@ ${sprite.type === 'text' ? `
                 <div class="ps-dropdown-sep"></div>
                 <button class="ps-dropdown-item" id="mWebPreview">새 창에서 웹 미리보기 <span class="shortcut">Alt+W</span></button>
                 <button class="ps-dropdown-item" id="mWebExport">웹사이트 (HTML) 내보내기...</button>
-                <div class="ps-dropdown-sep"></div>
-                <div style="padding:4px 8px;font-size:10px;color:#a1a1aa;font-weight:600;">웹 템플릿 삽입</div>
-                <button class="ps-dropdown-item" id="btnOpenTemplateGallery" style="color:#f4f4f5;font-weight:600;">📂 템플릿 갤러리 열기...</button>
-                <div class="ps-dropdown-sep"></div>
-                <button class="ps-dropdown-item" data-web-tpl="full_landing">[풀 패키지] 전체 사이트</button>
-                <button class="ps-dropdown-item" data-web-tpl="navbar">상단 네비게이션 헤더 (Navbar)</button>
-                <button class="ps-dropdown-item" data-web-tpl="hero">메인 히어로 섹션 (Hero)</button>
-                <button class="ps-dropdown-item" data-web-tpl="feature_grid">3열 기능 카드 그리드 (Features)</button>
-                <button class="ps-dropdown-item" data-web-tpl="cta_banner">전환 유도 CTA 배너 (CTA)</button>
-                <button class="ps-dropdown-item" data-web-tpl="footer">하단 푸터 (Footer)</button>
-                <div class="ps-dropdown-sep"></div>
                 <button class="ps-dropdown-item" id="mExp">자바스크립트 내보내기... <span class="shortcut">Ctrl+E</span></button>
+                <div class="ps-dropdown-sep"></div>
+                <button class="ps-dropdown-item" id="btnOpenTemplateGallery">템플릿 갤러리 열기...</button>
               </div>
             </div>
             <div class="ps-menu-item"><span>편집(E)</span>
               <div class="ps-dropdown-menu">
                 <button class="ps-dropdown-item" id="mUndo">실행 취소 <span class="shortcut">Ctrl+Z</span></button>
                 <button class="ps-dropdown-item" id="mRedo">다시 실행 <span class="shortcut">Ctrl+Y</span></button>
+                <div class="ps-dropdown-sep"></div>
+                <button class="ps-dropdown-item" id="mCopy">복사 <span class="shortcut">Ctrl+C</span></button>
+                <button class="ps-dropdown-item" id="mPaste">붙여넣기 <span class="shortcut">Ctrl+V</span></button>
+                <button class="ps-dropdown-item" id="mDelete">삭제 <span class="shortcut">Delete</span></button>
                 <div class="ps-dropdown-sep"></div>
                 <button class="ps-dropdown-item" id="mSelectAll">전체 선택 <span class="shortcut">Ctrl+A</span></button>
               </div>
@@ -9870,6 +12076,8 @@ ${sprite.type === 'text' ? `
           <div class="jspen-view-switch" title="반응형 화면: 화면마다 위치·크기·글자 크기·표시 여부를 따로 지정합니다">
             ${[['desktop', '데스크톱'], ['tablet', '태블릿'], ['mobile', '모바일']].map(([v, l]) =>
               `<button class="jspen-view-btn ${(this.doc.activeView || 'desktop') === v ? 'active' : ''} ${v !== 'desktop' && !this.doc.hasView(v) ? 'is-new' : ''}" data-view="${v}">${l}</button>`).join('')}
+            <button class="jspen-view-link ${this.doc.linkViews !== false ? 'active' : ''}" id="btnLinkViews" aria-pressed="${this.doc.linkViews !== false}"
+              title="${this.doc.linkViews !== false ? '켜짐: 한 화면에서 옮기거나 크기를 바꾸면 다른 화면에도 화면 폭 비율대로 반영합니다. 표시 여부는 화면마다 따로입니다.' : '꺼짐: 화면마다 완전히 따로 편집합니다.'}">🔗</button>
           </div>
           <div class="ps-window-controls"${NativeBridge.isDesktop ? '' : ' style="display:none;"'}>
             <button class="ps-win-btn win-min" id="winMin" title="최소화">─</button>
@@ -10053,16 +12261,6 @@ ${sprite.type === 'text' ? `
         }
       });
 
-      // Web template items
-      this.el.querySelectorAll('[data-web-tpl]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const tpl = btn.getAttribute('data-web-tpl');
-          if (tpl && window.jspenApp?.insertWebsiteTemplate) {
-            window.jspenApp.insertWebsiteTemplate(tpl);
-          }
-        });
-      });
-
       // File actions
       this.el.querySelector('#mExp')?.addEventListener('click', () => this.cb.onExport());
       this.el.querySelector('#mSettings')?.addEventListener('click', () => this.cb.onOpenSettings());
@@ -10078,6 +12276,11 @@ ${sprite.type === 'text' ? `
       this.el.querySelector('#mSave')?.addEventListener('click', () => window.jspenApp?.saveProject());
       this.el.querySelector('#mSaveAs')?.addEventListener('click', () => window.jspenApp?.saveProject(true));
       this.el.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => window.jspenApp?.setView(btn.dataset.view)));
+      this.el.querySelector('#btnLinkViews')?.addEventListener('click', () => {
+        this.doc.linkViews = this.doc.linkViews === false;
+        StudioToast.show(this.doc.linkViews ? '화면 연결 켜짐: 바꾼 만큼 다른 화면에도 비율대로 반영합니다.' : '화면 연결 꺼짐: 화면마다 따로 편집합니다.');
+        this.render();
+      });
       this.el.querySelectorAll('[data-form-kind]').forEach(btn => btn.addEventListener('click', () => window.jspenApp?.insertFormElement(btn.dataset.formKind)));
       this.el.querySelector('#mImportImage')?.addEventListener('click', () => window.jspenApp?.pickImage());
       this.el.querySelector('#mAddFont')?.addEventListener('click', () => window.jspenApp?.addFontFile());
@@ -10089,6 +12292,13 @@ ${sprite.type === 'text' ? `
       });
       this.el.querySelector('#mRedo')?.addEventListener('click', () => {
         if (this.doc.redo()) this.cb.onUpdate();
+      });
+      this.el.querySelector('#mCopy')?.addEventListener('click', () => {
+        if (!window.jspenApp?.copySelection()) StudioToast.show('복사할 스프라이트를 먼저 선택하세요.');
+      });
+      this.el.querySelector('#mPaste')?.addEventListener('click', () => window.jspenApp?.pasteClipboard());
+      this.el.querySelector('#mDelete')?.addEventListener('click', () => {
+        if (this.doc.deleteSelected()) this.cb.onUpdate();
       });
       this.el.querySelector('#mSelectAll')?.addEventListener('click', () => {
         this.doc.selectAll();
@@ -10163,10 +12373,32 @@ ${sprite.type === 'text' ? `
       }
     }
 
-    syncFromDoc() {
-      const existingPositions = new Map();
+    // Zoom and pan so every node is in view (never above 100%).
+    fitView() {
+      const area = this.container.querySelector('#nodeGraphArea');
+      if (!area || !this.nodes.length) return;
+      const W = area.clientWidth, H = area.clientHeight;
+      if (!W || !H) return;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const n of this.nodes) {
-        existingPositions.set(n.id, { x: n.x, y: n.y });
+        const el = this.container.querySelector('#' + CSS.escape(n.id));
+        const w = el ? el.offsetWidth : 220, h = el ? el.offsetHeight : 120;
+        x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + w); y1 = Math.max(y1, n.y + h);
+      }
+      const pad = 40;
+      this.zoom = Math.max(0.3, Math.min(1, (W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0)));
+      this.pan = { x: Math.round(pad - x0 * this.zoom), y: Math.round(pad - y0 * this.zoom) };
+      this.updateTransform();
+      if (this.renderWires) this.renderWires();
+    }
+
+    // relayout: forget the nodes' positions and lay them out again (자동 정렬).
+    syncFromDoc({ relayout = false } = {}) {
+      const existingPositions = new Map();
+      if (!relayout) {
+        for (const n of this.nodes) {
+          existingPositions.set(n.id, { x: n.x, y: n.y });
+        }
       }
 
       this.nodes = [];
@@ -10178,10 +12410,11 @@ ${sprite.type === 'text' ? `
         id: 'output_master',
         category: 'output',
         type: 'output_master',
-        title: '최종 웹사이트 출력 (OUTPUT)',
+        title: '최종 출력 (OUTPUT)',
         badge: 'MASTER',
         x: masterPos.x, y: masterPos.y,
-        inputs: [{ name: 'In', type: 'flow' }],
+        inputs: [{ name: 'In', type: 'flow', label: '← 연결된 모듈 작동',
+          hint: '여기까지 선으로 이어진 모듈만 미리보기와 내보낸 결과에서 작동합니다.' }],
         outputs: [],
         params: {}
       });
@@ -10225,11 +12458,7 @@ ${sprite.type === 'text' ? `
           badge: sprite.type === 'screen_trigger' ? 'TRIG' : 'SPRITE',
           x: spPos.x, y: spPos.y,
           inputs: [],
-          outputs: [
-            { name: 'Transform', type: 'vector' },
-            { name: 'Visual', type: 'color' },
-            { name: 'Flow', type: 'flow' }
-          ],
+          outputs: [{ name: 'Flow', type: 'flow', label: '모듈 시작 →', hint: '이 스프라이트의 첫 모듈로 이어집니다.' }],
           params: {}
         });
 
@@ -10241,20 +12470,15 @@ ${sprite.type === 'text' ? `
           const def = MODULE_REGISTRY[mod.type] || {};
           const cat = def.category || 'motion';
 
-          // Build dynamic input ports corresponding to parameters
-          const modInputs = [{ name: 'In', type: 'flow' }];
-          const pKeys = Object.keys(mod.params || {});
-          for (const k of pKeys) {
-            modInputs.push({ name: 'param_' + k, type: 'float', paramKey: k });
-          }
+          // Inputs: the chain from the previous module, then one socket per
+          // number setting shown on the node (a wire there sets that value).
+          const modInputs = [{ name: 'In', type: 'flow', label: '← 이전', hint: '앞 모듈에서 이어집니다. 최종 출력(OUTPUT)까지 이어져야 작동합니다.' }];
+          for (const k of NodeEditorUI.nodeNumberKeys(mod)) modInputs.push({ name: 'param_' + k, type: 'float', paramKey: k });
 
-          const modOutputs = [
-            { name: 'Out', type: 'flow' }
-          ];
-          if (mod.type === 'math_calculate' || cat === 'logic') {
-            modOutputs.push({ name: 'Result', type: 'float' });
-          } else {
-            modOutputs.push({ name: 'Transform', type: 'vector' });
+          const modOutputs = [{ name: 'Out', type: 'flow', label: '다음 →', hint: '다음에 작동할 모듈이나 최종 출력(OUTPUT)으로 이어집니다.' }];
+          // A number other nodes can use: the result of a calculation, or a module's value.
+          if (NodeEditorUI.nodeValue({ type: mod.type, params: mod.params || {} }) !== null) {
+            modOutputs.push({ name: 'Result', type: 'float', label: '값', hint: '이 노드의 숫자입니다. 다른 노드의 설정 소켓(왼쪽 회색 점)에 이으면 그 설정이 이 값으로 바뀝니다.' });
           }
 
           this.nodes.push({
@@ -10291,12 +12515,25 @@ ${sprite.type === 'text' ? `
         curY += 240;
       }
 
+      // OUTPUT sits to the right of the longest module chain. A position the
+      // user chose is kept unless it now covers a module node.
+      const master = this.nodes[0];
+      const others = this.nodes.slice(1);
+      const rightmost = others.length ? Math.max(...others.map(n => n.x)) : 80;
+      const covers = others.some(n => Math.abs(n.x - master.x) < 250 && Math.abs(n.y - master.y) < 170);
+      if (!existingPositions.has('output_master') || covers) {
+        master.x = rightmost + 300;
+        master.y = 60;
+      }
+
       // Preserve existing valid wires
       if (this.wires.length === 0) {
         this.wires = newWires;
       } else {
-        const validNodeIds = new Set(this.nodes.map(n => n.id));
-        this.wires = this.wires.filter(w => validNodeIds.has(w.fromNode) && validNodeIds.has(w.toNode));
+        // Wires to nodes or sockets that no longer exist are dropped.
+        const byId = new Map(this.nodes.map(n => [n.id, n]));
+        const hasPort = (id, port, out) => { const n = byId.get(id); return !!n && (out ? n.outputs : n.inputs).some(p => p.name === port); };
+        this.wires = this.wires.filter(w => hasPort(w.fromNode, w.fromPort, true) && hasPort(w.toNode, w.toPort, false));
         for (const nw of newWires) {
           if (!this.wires.some(w => w.toNode === nw.toNode && w.toPort === nw.toPort)) {
             this.wires.push(nw);
@@ -10379,22 +12616,8 @@ ${sprite.type === 'text' ? `
           const fromN = this.nodes.find(n => n.id === w.fromNode);
           const toN = this.nodes.find(n => n.id === w.toNode);
           if (fromN && toN) {
-            let val = 0;
-            if (fromN.type === 'math_calculate') {
-              const a = parseFloat(fromN.params?.inputA || fromN.params?.valA || 0);
-              const b = parseFloat(fromN.params?.inputB || fromN.params?.valB || 0);
-              const op = fromN.params?.operation || 'add';
-              if (op === 'add') val = a + b;
-              else if (op === 'subtract') val = a - b;
-              else if (op === 'multiply') val = a * b;
-              else if (op === 'divide') val = b !== 0 ? a / b : 0;
-              else if (op === 'sin') val = Math.sin(a);
-              else if (op === 'cos') val = Math.cos(a);
-              else if (op === 'clamp') val = Math.max(0, Math.min(1, a));
-              else val = a + b;
-            } else if (fromN.params && fromN.params.value !== undefined) {
-              val = parseFloat(fromN.params.value || 0);
-            }
+            const val = NodeEditorUI.nodeValue(fromN);
+            if (val === null) continue;
             if (!toN.params) toN.params = {};
             toN.params[paramKey] = val;
             if (toN.modId) {
@@ -10418,7 +12641,9 @@ ${sprite.type === 'text' ? `
       const activeMods = this.getActiveModuleIds();
 
       nodesLayer.innerHTML = this.nodes.map(n => {
-        const isActive = n.type === 'output_master' || (n.modId && activeMods.has(n.modId));
+        // A sprite node is "ON" when any of its modules reaches OUTPUT.
+        const spriteActive = n.type === 'output_sprite' && this.nodes.some(m => m.spriteId === n.spriteId && m.modId && activeMods.has(m.modId));
+        const isActive = n.type === 'output_master' || spriteActive || (n.modId && activeMods.has(n.modId));
         const catClass = 'cat-' + (n.category || 'motion');
 
         // Main input/output ports (excluding parameter inputs)
@@ -10441,20 +12666,22 @@ ${sprite.type === 'text' ? `
             <div class="graph-node-body">
               <div class="graph-ports-col graph-inputs">
                 ${mainInputs.map(p => `
-                  <div class="graph-port-row">
-                    <div class="graph-port graph-port-input port-${escapeHtml(p.type || 'flow')}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}" title="${escapeHtml(p.name)} (${escapeHtml(p.type || 'flow')})"></div>
-                    <span class="graph-port-label">${escapeHtml(p.name)}</span>
+                  <div class="graph-port-row" title="${escapeHtml(p.hint || p.name)}">
+                    <div class="graph-port graph-port-input port-${escapeHtml(p.type || 'flow')}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}"></div>
+                    <span class="graph-port-label">${escapeHtml(p.label || p.name)}</span>
                   </div>
                 `).join('')}
               </div>
 
               <div class="graph-ports-col graph-outputs">
-                ${mainOutputs.map(p => `
-                  <div class="graph-port-row" style="justify-content:flex-end;">
-                    <span class="graph-port-label">${escapeHtml(p.name)}</span>
-                    <div class="graph-port graph-port-output port-${escapeHtml(p.type || 'flow')}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}" title="${escapeHtml(p.name)} (${escapeHtml(p.type || 'flow')})"></div>
-                  </div>
-                `).join('')}
+                ${mainOutputs.map(p => {
+                  const v = p.name === 'Result' ? NodeEditorUI.nodeValue(n) : null;
+                  return `
+                  <div class="graph-port-row" style="justify-content:flex-end;" title="${escapeHtml(p.hint || p.name)}">
+                    <span class="graph-port-label">${escapeHtml(p.label || p.name)}${v !== null ? ` = <b class="graph-port-value">${escapeHtml(NodeEditorUI.formatValue(v))}</b>` : ''}</span>
+                    <div class="graph-port graph-port-output port-${escapeHtml(p.type || 'flow')}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}"></div>
+                  </div>`;
+                }).join('')}
               </div>
             </div>
 
@@ -10469,119 +12696,77 @@ ${sprite.type === 'text' ? `
       this.renderWires();
     }
 
+    // Number settings shown on a module's node (each with a socket), in the
+    // inspector's order; settings hidden there are hidden here too.
+    static nodeNumberKeys(mod) {
+      const def = MODULE_REGISTRY[mod.type] || {}, p = mod.params || {};
+      const d = def.defaultParams || {};
+      const hidden = new Set(['condition', 'conditionMode', 'conditionDuration', 'condStartFrame', 'condEndFrame', 'outputResult', 'outputValue'].concat(def.paramHidden || []));
+      const keys = [...new Set([...Object.keys(d), ...Object.keys(p)])].filter(k => !hidden.has(k) &&
+        typeof (p[k] !== undefined ? p[k] : d[k]) === 'number' && InspectorPanelUI.fieldShown(def, p, k));
+      if (mod.type === 'math_calculate') {
+        const op = p.operation || 'add';
+        return ['inputA', 'inputB', ...(op === 'clamp' ? ['clampMin', 'clampMax'] : []), ...(op === 'lerp' ? ['targetVal'] : [])];
+      }
+      return keys.slice(0, 4);
+    }
+
+    // The number a node gives to others (null: it gives none).
+    static nodeValue(n) {
+      const p = n.params || {};
+      if (n.type === 'math_calculate') return ModuleEngine.mathResult(p);
+      const v = parseFloat(p.value);
+      return p.value !== undefined && p.value !== '' && isFinite(v) ? v : null;
+    }
+
+    // Values passed along wires, and the "값 = …" labels, after an edit.
+    updateValues() {
+      this.evaluateParamWires();
+      for (const n of this.nodes) {
+        const el = document.getElementById(n.id);
+        const label = el && el.querySelector('.graph-port-value');
+        const v = NodeEditorUI.nodeValue(n);
+        if (label && v !== null) label.textContent = NodeEditorUI.formatValue(v);
+        if (!el) continue;
+        for (const input of el.querySelectorAll('[data-node-ctrl]')) {
+          const k = input.dataset.nodeCtrl;
+          if (input.disabled && n.params && n.params[k] !== undefined) input.value = n.params[k];
+        }
+      }
+    }
+
+    static formatValue(v) {
+      return Number.isInteger(v) ? String(v) : String(+v.toFixed(3));
+    }
+
     renderNodeInlineControls(n) {
-      const isConnected = (pName) => this.wires.some(w => w.toNode === n.id && w.toPort === pName);
-
-      if (n.type === 'math_calculate' || n.category === 'logic') {
-        const op = n.params.operation || 'add';
-        const aConnected = isConnected('param_valA') || isConnected('param_inputA');
-        const bConnected = isConnected('param_valB') || isConnected('param_inputB');
-        return `
-          <div class="node-inline-control" style="margin-bottom:6px;">
+      const isConnected = pName => this.wires.some(w => w.toNode === n.id && w.toPort === pName);
+      if (!n.modId) return '';
+      const def = MODULE_REGISTRY[n.type] || {};
+      const p = n.params || {}, d = def.defaultParams || {};
+      const rows = [];
+      if (n.type === 'math_calculate') {
+        const op = p.operation || 'add';
+        rows.push(`
+          <div class="node-inline-control">
             <span class="node-inline-label">연산:</span>
-            <select class="node-inline-select" data-node-ctrl="operation" style="width:100px;background:#27272a;border:1px solid #3f3f46;color:#f4f4f5;font-size:10px;padding:2px;border-radius:2px;">
-              <option value="add" ${op==='add'?'selected':''}>+ 더하기 (Add)</option>
-              <option value="subtract" ${op==='subtract'?'selected':''}>- 빼기 (Subtract)</option>
-              <option value="multiply" ${op==='multiply'?'selected':''}>× 곱하기 (Multiply)</option>
-              <option value="divide" ${op==='divide'?'selected':''}>÷ 나누기 (Divide)</option>
-              <option value="sin" ${op==='sin'?'selected':''}>sin 사인</option>
-              <option value="cos" ${op==='cos'?'selected':''}>cos 코사인</option>
-              <option value="clamp" ${op==='clamp'?'selected':''}>clamp (0~1)</option>
-              <option value="min" ${op==='min'?'selected':''}>min 최솟값</option>
-              <option value="max" ${op==='max'?'selected':''}>max 최댓값</option>
+            <select class="node-inline-select" data-node-ctrl="operation">
+              ${(def.paramOptions.operation || []).map(([v, l]) => `<option value="${escapeHtml(v)}" ${op === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}
             </select>
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;margin-bottom:4px;position:relative;">
-            <div class="graph-port graph-port-input port-float ${aConnected?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_inputA" data-type="float" title="값 A 입력 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">값 A:</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="inputA" value="${escapeHtml(n.params.inputA !== undefined ? n.params.inputA : (n.params.valA || 0))}" ${aConnected?'disabled style="opacity:0.6;"':''}>
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;position:relative;">
-            <div class="graph-port graph-port-input port-float ${bConnected?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_inputB" data-type="float" title="값 B 입력 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">값 B:</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="inputB" value="${escapeHtml(n.params.inputB !== undefined ? n.params.inputB : (n.params.valB !== undefined ? n.params.valB : 1))}" ${bConnected?'disabled style="opacity:0.6;"':''}>
-          </div>
-        `;
+          </div>`);
       }
-
-      if (n.type === 'photoshop_filter') {
-        const blurConn = isConnected('param_blur');
-        const brightConn = isConnected('param_brightness');
-        return `
-          <div class="node-inline-control" style="display:flex;align-items:center;margin-bottom:4px;position:relative;">
-            <div class="graph-port graph-port-input port-float ${blurConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_blur" data-type="float" title="블러 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">블러(px):</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="blur" step="1" min="0" value="${escapeHtml(n.params.blur || 0)}" ${blurConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;position:relative;">
-            <div class="graph-port graph-port-input port-float ${brightConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_brightness" data-type="float" title="밝기 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">밝기(%):</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="brightness" step="5" min="0" value="${escapeHtml(n.params.brightness !== undefined ? n.params.brightness : 100)}" ${brightConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-        `;
+      for (const k of NodeEditorUI.nodeNumberKeys({ type: n.type, params: p })) {
+        const port = 'param_' + k, on = isConnected(port);
+        const label = String((def.paramLabels && def.paramLabels[k]) || k);
+        const value = p[k] !== undefined ? p[k] : d[k];
+        rows.push(`
+          <div class="node-inline-control" title="${escapeHtml(on ? `${label}: 연결된 노드의 값을 씁니다` : `${label}: 왼쪽 점에 다른 노드의 '값'을 이으면 그 값을 씁니다`)}">
+            <div class="graph-port graph-port-input port-float ${on ? 'port-connected' : ''}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(port)}" data-type="float"></div>
+            <span class="node-inline-label">${escapeHtml(label)}</span>
+            <input type="number" class="node-inline-input" data-node-ctrl="${escapeHtml(k)}" step="${escapeHtml(InspectorPanelUI.stepFor(value))}" value="${escapeHtml(value)}" ${on ? 'disabled' : ''}>
+          </div>`);
       }
-
-      if (n.type === 'follow_target') {
-        const stConn = isConnected('param_stiffness');
-        const dpConn = isConnected('param_damping');
-        return `
-          <div class="node-inline-control" style="margin-bottom:6px;">
-            <span class="node-inline-label">모드:</span>
-            <select class="node-inline-select" data-node-ctrl="trackMode" style="width:100px;background:#27272a;border:1px solid #3f3f46;color:#f4f4f5;font-size:10px;padding:2px;border-radius:2px;">
-              <option value="spring" ${n.params.trackMode==='spring'?'selected':''}>스프링 (Spring)</option>
-              <option value="lerp" ${n.params.trackMode==='lerp'?'selected':''}>부드러운 추적 (Lerp)</option>
-              <option value="constant" ${n.params.trackMode==='constant'?'selected':''}>일정 속도 (Constant)</option>
-              <option value="orbit" ${n.params.trackMode==='orbit'?'selected':''}>주변 공전 (Orbit)</option>
-              <option value="elastic" ${n.params.trackMode==='elastic'?'selected':''}>탄성 (Elastic)</option>
-              <option value="direct" ${n.params.trackMode==='direct'?'selected':''}>즉시 고정 (Direct)</option>
-            </select>
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;margin-bottom:4px;position:relative;">
-            <div class="graph-port graph-port-input port-float ${stConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_stiffness" data-type="float" title="강도 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">강도 (Stiffness):</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="stiffness" step="0.05" value="${escapeHtml(n.params.stiffness !== undefined ? n.params.stiffness : 0.1)}" ${stConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;position:relative;">
-            <div class="graph-port graph-port-input port-float ${dpConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_damping" data-type="float" title="감쇠 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">감쇠 (Damping):</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="damping" step="0.05" value="${escapeHtml(n.params.damping !== undefined ? n.params.damping : 0.8)}" ${dpConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-        `;
-      }
-
-      if (n.category === 'motion' || n.type === 'motion_pos') {
-        const spdConn = isConnected('param_speed');
-        const smConn = isConnected('param_smooth');
-        return `
-          <div class="node-inline-control" style="display:flex;align-items:center;margin-bottom:4px;position:relative;">
-            <div class="graph-port graph-port-input port-float ${spdConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_speed" data-type="float" title="속도 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">속도:</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="speed" step="0.1" value="${escapeHtml(n.params.speed || 1)}" ${spdConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;position:relative;">
-            <div class="graph-port graph-port-input port-float ${smConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_smooth" data-type="float" title="스무딩 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">스무딩:</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="smooth" step="0.05" min="0" max="1" value="${escapeHtml(n.params.smooth || 0.15)}" ${smConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-        `;
-      }
-
-      if (n.category === 'color' || n.type === 'color_val') {
-        const alpConn = isConnected('param_alpha');
-        return `
-          <div class="node-inline-control" style="margin-bottom:4px;">
-            <span class="node-inline-label">색상:</span>
-            <input type="color" class="node-inline-color" data-node-ctrl="color" value="${escapeHtml(n.params.color || '#d4d4d8')}">
-          </div>
-          <div class="node-inline-control" style="display:flex;align-items:center;position:relative;">
-            <div class="graph-port graph-port-input port-float ${alpConn?'port-connected':''}" data-node="${escapeHtml(n.id)}" data-port="param_alpha" data-type="float" title="투명도 소켓" style="position:static;margin-right:6px;flex-shrink:0;"></div>
-            <span class="node-inline-label" style="flex:1;">투명도:</span>
-            <input type="number" class="node-inline-input" data-node-ctrl="alpha" step="0.1" min="0" max="1" value="${escapeHtml(n.params.alpha !== undefined ? n.params.alpha : 1)}" ${alpConn?'disabled style="opacity:0.6;"':''}>
-          </div>
-        `;
-      }
-
-      return '';
+      return rows.join('');
     }
 
     calculateWirePath(x1, y1, x2, y2) {
@@ -10726,8 +12911,9 @@ ${sprite.type === 'text' ? `
 
       // Auto Layout
       this.container.querySelector('#btnNodeAutoLayout')?.addEventListener('click', () => {
-        this.syncFromDoc();
+        this.syncFromDoc({ relayout: true });
         this.render();
+        this.fitView();
       });
 
       // Knife Cut Mode Toggle Button Info
@@ -10757,12 +12943,17 @@ ${sprite.type === 'text' ? `
 
         const ctrlKey = input.dataset.nodeCtrl;
         if (!node.params) node.params = {};
-        node.params[ctrlKey] = input.type === 'number' ? parseFloat(e.target.value) : e.target.value;
+        node.params[ctrlKey] = input.type === 'number' ? (parseFloat(e.target.value) || 0) : e.target.value;
         if (node.modId) {
-          const sp = this.doc.getSelectedSprite();
+          const sp = this.doc.findSpriteById(node.spriteId) || this.doc.getSelectedSprite();
           const mod = sp?.modules?.find(m => m.id === node.modId);
           if (mod) mod.params[ctrlKey] = node.params[ctrlKey];
         }
+        this.doc.saveState();
+        // The operation changes which settings the node shows; otherwise only
+        // the values move along (the next field keeps its focus).
+        if (ctrlKey === 'operation') { this.syncFromDoc(); this.render(); }
+        else this.updateValues();
         this.cb.onUpdate();
       });
 
@@ -11057,7 +13248,7 @@ ${sprite.type === 'text' ? `
         { cat: 'motion', name: '파티클 방출 (Particle Emitter)', desc: '화려한 입자 이펙트 생성', icon: 'PRT', type: 'particle_emitter', in: [{ name: 'In', type: 'flow' }], out: [{ name: 'Out', type: 'flow' }] },
 
         // 4. Color & Filters
-        { cat: 'color', name: '포토샵 필터 (Photoshop Filter)', desc: '블러, 밝기, 대비, 채도, 흑백, 그림자 FX', icon: 'FLTR', type: 'photoshop_filter', in: [{ name: 'In', type: 'flow' }], out: [{ name: 'Out', type: 'flow' }] },
+        { cat: 'color', name: '그래픽 필터', desc: '블러, 밝기, 대비, 채도, 흑백, 그림자 FX', icon: 'FLTR', type: 'photoshop_filter', in: [{ name: 'In', type: 'flow' }], out: [{ name: 'Out', type: 'flow' }] },
         { cat: 'color', name: 'RGB 색상 지정 (Color Value)', desc: '색상 및 알파 투명도 제어', icon: 'RGB', type: 'color_val', in: [], out: [{ name: 'Color', type: 'color' }] },
         { cat: 'color', name: '외곽선 테두리 (Stroke Outline)', desc: '스프라이트 테두리 선 렌더링', icon: 'STR', type: 'stroke_fx', in: [{ name: 'In', type: 'flow' }], out: [{ name: 'Out', type: 'flow' }] },
         { cat: 'color', name: '베벨 & 라운딩 (Bevel & Radius)', desc: '모서리 둥글기 및 베벨 효과', icon: 'BVL', type: 'bevel_fx', in: [{ name: 'In', type: 'flow' }], out: [{ name: 'Out', type: 'flow' }] },
@@ -11197,8 +13388,8 @@ ${sprite.type === 'text' ? `
       this.recordingId = null;
 
       this.defaultShortcuts = [
-        { id: 'webPreview', name: '실시간 웹 미리보기 (Alt+W)', key: 'Alt + W' },
-        { id: 'preview', name: '실시간 웹 미리보기 (Ctrl+Space)', key: 'Ctrl + Space' },
+        { id: 'webPreview', name: '새 창에서 웹 미리보기', key: 'Alt + W' },
+        { id: 'preview', name: '실시간 모듈 미리보기 (캔버스에서 실행)', key: 'Ctrl + Space' },
         { id: 'delete', name: '선택 스프라이트 삭제 (Delete)', key: 'Delete' },
         { id: 'nodeMode', name: '모듈 노드 모드 / 스튜디오 전환', key: 'Shift + Tab' },
         { id: 'selectAll', name: '전체 스프라이트 선택', key: 'Ctrl + A' },
@@ -11340,6 +13531,14 @@ ${sprite.type === 'text' ? `
                 </tr>
               `;
             }).join('')}
+            ${[['새 도큐먼트', 'Ctrl + N'], ['열기', 'Ctrl + O'], ['저장 / 다른 이름으로 저장', 'Ctrl + S / Ctrl + Shift + S'],
+              ['자바스크립트 내보내기', 'Ctrl + E'], ['이미지 가져오기', 'Ctrl + Shift + I'], ['화면에 맞추기', 'Ctrl + 0'],
+              ['100% 보기', 'Ctrl + 1'], ['환경 설정', 'Ctrl + ,']].map(([n, k]) => `
+                <tr style="border-bottom:1px solid #1f1f23;">
+                  <td style="padding:8px 10px;color:#a1a1aa;">${escapeHtml(n)}</td>
+                  <td style="padding:8px 10px;"><span class="shortcut-key-badge">${escapeHtml(k)}</span></td>
+                  <td style="padding:8px 10px;text-align:right;color:#52525b;font-size:10.5px;">고정</td>
+                </tr>`).join('')}
           </tbody>
         </table>
       `;
@@ -11425,6 +13624,8 @@ ${sprite.type === 'text' ? `
           `).join('')}
         </div>
 
+        <details class="jspen-advanced">
+          <summary>고급: 플러그인 코드 직접 추가 (개발자용)</summary>
         <div style="font-weight:700;color:#fff;font-size:12px;margin-bottom:6px;">새 오픈소스 플러그인 코드 추가:</div>
         <textarea class="plugin-code-area" id="txtPluginCode" placeholder="JSPen.registerPlugin({
   id: 'custom_glow',
@@ -11432,6 +13633,7 @@ ${sprite.type === 'text' ? `
   init(api) { ... }
 });" style="width:100%;height:100px;background:#141416;border:1px solid #27272a;color:#f4f4f5;font-family:monospace;font-size:11px;padding:8px;border-radius:2px;margin-bottom:8px;"></textarea>
         <button class="btn btn-primary btn-sm" id="btnInstallPlugin">+ 플러그인 등록 및 적용</button>
+        </details>
       `;
     }
   }
@@ -11864,7 +14066,9 @@ ${sprite.type === 'text' ? `
           if (actBtn) {
             e.stopPropagation();
             const act = actBtn.dataset.dockerAct;
-            if (act === 'toggle-collapse') {
+            if (act === 'area-menu') {
+              this.openAreaMenu(docker, actBtn);
+            } else if (act === 'toggle-collapse') {
               this.toggleCollapse(docker.id);
             } else if (act === 'toggle-float') {
               this.toggleFloat(docker.id);
@@ -12031,83 +14235,7 @@ ${sprite.type === 'text' ? `
               const target = this.activeDropTarget || { type: 'float', x: ev.clientX - grabOffsetX, y: ev.clientY - grabOffsetY };
 
               if (target.type === 'split') {
-                const other = this.dockers[target.targetId];
-                docker.state = 'docked';
-                docker.dockArea = other.dockArea;
-
-                if (other.dockArea === 'right') {
-                  if (target.side === 'top' || target.side === 'bottom') {
-                    // Check if other was the only docker in right dock
-                    const rightDockers = Object.values(this.dockers).filter(d => d.id !== docker.id && d.state === 'docked' && d.dockArea === 'right' && !d.hidden);
-                    if (rightDockers.length === 1) {
-                      // Stack vertically in right dock column using top/bottom slots
-                      if (target.side === 'top') {
-                        docker.dockSlot = 'top';
-                        docker.splitDir = null;
-                        docker.splitPos = 0;
-                        other.dockSlot = 'bottom';
-                        other.splitDir = null;
-                        other.splitPos = 0;
-                      } else {
-                        other.dockSlot = 'top';
-                        other.splitDir = null;
-                        other.splitPos = 0;
-                        docker.dockSlot = 'bottom';
-                        docker.splitDir = null;
-                        docker.splitPos = 0;
-                      }
-                    } else {
-                      // Multiple dockers: split this specific slot vertically!
-                      docker.dockSlot = other.dockSlot;
-                      docker.splitDir = 'col';
-                      other.splitDir = 'col';
-                      if (target.side === 'top') {
-                        docker.splitPos = 0;
-                        other.splitPos = 1;
-                      } else {
-                        other.splitPos = 0;
-                        docker.splitPos = 1;
-                      }
-                    }
-                  } else { // left or right horizontal split
-                    docker.dockSlot = other.dockSlot;
-                    docker.splitDir = 'row';
-                    other.splitDir = 'row';
-                    if (target.side === 'left') {
-                      docker.splitPos = 0;
-                      other.splitPos = 1;
-                    } else {
-                      other.splitPos = 0;
-                      docker.splitPos = 1;
-                    }
-                  }
-                } else { // bottom dock
-                  docker.dockArea = 'bottom';
-                  docker.dockSlot = 'bottom';
-                  other.dockArea = 'bottom';
-                  other.dockSlot = 'bottom';
-                  if (target.side === 'top' || target.side === 'bottom') {
-                    docker.splitDir = 'col';
-                    other.splitDir = 'col';
-                    if (target.side === 'top') {
-                      docker.splitPos = 0;
-                      other.splitPos = 1;
-                    } else {
-                      other.splitPos = 0;
-                      docker.splitPos = 1;
-                    }
-                  } else { // left or right
-                    docker.splitDir = 'row';
-                    other.splitDir = 'row';
-                    if (target.side === 'left') {
-                      docker.splitPos = 0;
-                      other.splitPos = 1;
-                    } else {
-                      other.splitPos = 0;
-                      docker.splitPos = 1;
-                    }
-                  }
-                }
+                this.dockBeside(docker, this.dockers[target.targetId], target.side);
               } else if (target.type === 'dock') {
                 docker.state = 'docked';
                 docker.dockArea = target.area;
@@ -12132,6 +14260,149 @@ ${sprite.type === 'text' ? `
       });
     }
 
+    // Put `docker` on one side ('top' | 'bottom' | 'left' | 'right') of `other`.
+    dockBeside(docker, other, side) {
+      docker.state = 'docked';
+      docker.dockArea = other.dockArea;
+
+      if (other.dockArea === 'right') {
+        if (side === 'top' || side === 'bottom') {
+          // Check if other was the only docker in right dock
+          const rightDockers = Object.values(this.dockers).filter(d => d.id !== docker.id && d.state === 'docked' && d.dockArea === 'right' && !d.hidden);
+          if (rightDockers.length === 1) {
+            // Stack vertically in right dock column using top/bottom slots
+            if (side === 'top') {
+              docker.dockSlot = 'top';
+              docker.splitDir = null;
+              docker.splitPos = 0;
+              other.dockSlot = 'bottom';
+              other.splitDir = null;
+              other.splitPos = 0;
+            } else {
+              other.dockSlot = 'top';
+              other.splitDir = null;
+              other.splitPos = 0;
+              docker.dockSlot = 'bottom';
+              docker.splitDir = null;
+              docker.splitPos = 0;
+            }
+          } else {
+            // Multiple dockers: split this specific slot vertically!
+            docker.dockSlot = other.dockSlot;
+            docker.splitDir = 'col';
+            other.splitDir = 'col';
+            if (side === 'top') {
+              docker.splitPos = 0;
+              other.splitPos = 1;
+            } else {
+              other.splitPos = 0;
+              docker.splitPos = 1;
+            }
+          }
+        } else { // left or right horizontal split
+          docker.dockSlot = other.dockSlot;
+          docker.splitDir = 'row';
+          other.splitDir = 'row';
+          if (side === 'left') {
+            docker.splitPos = 0;
+            other.splitPos = 1;
+          } else {
+            other.splitPos = 0;
+            docker.splitPos = 1;
+          }
+        }
+      } else { // bottom dock
+        docker.dockArea = 'bottom';
+        docker.dockSlot = 'bottom';
+        other.dockArea = 'bottom';
+        other.dockSlot = 'bottom';
+        if (side === 'top' || side === 'bottom') {
+          docker.splitDir = 'col';
+          other.splitDir = 'col';
+          if (side === 'top') {
+            docker.splitPos = 0;
+            other.splitPos = 1;
+          } else {
+            other.splitPos = 0;
+            docker.splitPos = 1;
+          }
+        } else { // left or right
+          docker.splitDir = 'row';
+          other.splitDir = 'row';
+          if (side === 'left') {
+            docker.splitPos = 0;
+            other.splitPos = 1;
+          } else {
+            other.splitPos = 0;
+            docker.splitPos = 1;
+          }
+        }
+      }
+      docker.hidden = false;
+    }
+
+    // Blender-like area header: which panel this area shows, and splitting it.
+    placeOf(d) {
+      return { state: d.state, dockArea: d.dockArea, dockSlot: d.dockSlot, splitDir: d.splitDir, splitPos: d.splitPos,
+        floatingRect: { ...d.floatingRect }, collapsed: d.collapsed, hidden: d.hidden };
+    }
+
+    // The area showing `id` shows `otherId` instead; `otherId`'s area (or its
+    // hidden state) goes to `id`.
+    swapDockers(id, otherId) {
+      const a = this.dockers[id], b = this.dockers[otherId];
+      if (!a || !b || a === b) return;
+      const pa = this.placeOf(a), pb = this.placeOf(b);
+      Object.assign(a, pb);
+      Object.assign(b, pa);
+      if (this.inspectorHeight) this.inspectorHeight = null;
+      this.renderDockers();
+      if (this.app.menuBar) this.app.menuBar.render();
+    }
+
+    splitWith(id, otherId, side) {
+      const a = this.dockers[id], b = this.dockers[otherId];
+      if (!a || !b || a === b) return;
+      if (a.state !== 'docked') { b.state = 'floating'; b.hidden = false; b.floatingRect = { ...a.floatingRect, x: a.floatingRect.x + 30, y: a.floatingRect.y + 30 }; }
+      else this.dockBeside(b, a, side);
+      this.renderDockers();
+      if (this.app.menuBar) this.app.menuBar.render();
+    }
+
+    shortTitle(d) { return d.title.replace(/\s*\(.*\)$/, ''); }
+
+    openAreaMenu(docker, btn) {
+      document.querySelector('.krita-area-menu')?.remove();
+      const others = Object.values(this.dockers).filter(d => d.id !== docker.id);
+      const menu = document.createElement('div');
+      menu.className = 'krita-area-menu';
+      const item = (act, id, side, label) => `<button type="button" data-area-act="${act}" data-id="${id}" data-side="${side || ''}">${escapeHtml(label)}</button>`;
+      menu.innerHTML = '<div class="krita-area-menu-title">이 자리에 보기</div>' +
+        others.map(d => item('swap', d.id, '', `${this.shortTitle(d)}(으)로 바꾸기`)).join('') +
+        '<div class="krita-area-menu-title">나누어 함께 보기</div>' +
+        others.flatMap(d => [item('split', d.id, 'right', `오른쪽에 ${this.shortTitle(d)}`), item('split', d.id, 'bottom', `아래에 ${this.shortTitle(d)}`)]).join('') +
+        '<div class="krita-area-menu-title">이 창</div>' +
+        item('float', docker.id, '', docker.state === 'docked' ? '떼어서 띄우기' : '다시 붙이기') +
+        item('hide', docker.id, '', '닫기 (창 메뉴에서 다시 열기)');
+      document.body.appendChild(menu);
+      const r = btn.getBoundingClientRect();
+      menu.style.left = Math.max(4, Math.min(r.left, window.innerWidth - menu.offsetWidth - 4)) + 'px';
+      menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 4) + 'px';
+      const close = ev => { if (!menu.contains(ev.target)) { menu.remove(); window.removeEventListener('pointerdown', close, true); } };
+      setTimeout(() => window.addEventListener('pointerdown', close, true), 0);
+      menu.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-area-act]');
+        if (!b) return;
+        menu.remove();
+        window.removeEventListener('pointerdown', close, true);
+        const { areaAct, id, side } = b.dataset;
+        if (areaAct === 'swap') this.swapDockers(docker.id, id);
+        else if (areaAct === 'split') this.splitWith(docker.id, id, side);
+        else if (areaAct === 'float') this.toggleFloat(docker.id);
+        else if (areaAct === 'hide') this.toggleVisibility(docker.id);
+      });
+    }
+
     ensureTitlebar(docker) {
       const el = docker.el;
       if (!el) return;
@@ -12141,12 +14412,15 @@ ${sprite.type === 'text' ? `
 
       titlebar.classList.add('krita-docker-titlebar');
 
+      // Panels that draw their own header buttons keep them through re-renders.
+      if (titlebar.querySelector('[data-docker-act]')) return;
       let actions = titlebar.querySelector('.krita-docker-actions');
       if (!actions) {
         actions = document.createElement('div');
         actions.className = 'krita-docker-actions';
         titlebar.appendChild(actions);
 
+        titlebar.insertAdjacentHTML('afterbegin', '<button class="krita-action-btn krita-area-btn" data-docker-act="area-menu" title="창 종류 바꾸기 / 나누기">⊞</button>');
         actions.innerHTML = `
           <button class="krita-action-btn" data-docker-act="toggle-collapse" title="접기/펼치기">▼</button>
           <button class="krita-action-btn" data-docker-act="toggle-float" title="창 분리(Float) / 도킹(Dock)">⧉</button>
@@ -12345,21 +14619,29 @@ ${sprite.type === 'text' ? `
     }
 
     async fetchTemplateList() {
-      // 1. Try server API (only available when served by server.js)
+      // The manifest (or the built-in list) has titles, descriptions and the
+      // order; the server lists what is really in templates/, including files
+      // the user added. Known files keep their manifest entry, in its order.
+      let known = null;
+      try {
+        const manifest = await NativeBridge.loadJSON('templates/manifest.json');
+        if (Array.isArray(manifest) && manifest.length > 0) known = manifest;
+      } catch (_) {}
+      if (!known) known = this.builtInTemplates();
       if (/^https?:$/.test(location.protocol)) {
         try {
           const list = await NativeBridge.loadJSON('api/templates');
-          if (Array.isArray(list) && list.length > 0) return list;
+          if (Array.isArray(list) && list.length > 0) {
+            const files = new Set(list.map(t => t.file));
+            return known.filter(k => files.has(k.file))
+              .concat(list.filter(t => !known.some(k => k.file === t.file)));
+          }
         } catch (_) {}
       }
+      return known;
+    }
 
-      // 2. Try manifest.json (works for both http:// and the desktop file:// shell)
-      try {
-        const manifest = await NativeBridge.loadJSON('templates/manifest.json');
-        if (Array.isArray(manifest) && manifest.length > 0) return manifest;
-      } catch (_) {}
-
-      // 3. Fallback bundled template list
+    builtInTemplates() {
       return [
         { file: 'full_landing.jspen', title: '전체 웹사이트 풀 패키지 (Full Website)', description: '네비게이션, 히어로, 3단 기능 카드, CTA, 푸터까지 완성된 전체 웹사이트 템플릿입니다.', layersCount: 5 },
         { file: 'navbar.jspen', title: '상단 네비게이션 헤더 (Navbar)', description: '로고, 3개 메뉴 링크, CTA 버튼이 포함된 반응형 헤더 바입니다.', layersCount: 1 },
@@ -12412,7 +14694,7 @@ ${sprite.type === 'text' ? `
                 <div class="tpl-card" data-tpl-file="${escapeHtml(t.file)}">
                   <div>
                     <div class="tpl-card-title">${escapeHtml(t.title || t.file)}</div>
-                    <div class="tpl-card-desc">${escapeHtml(t.description || 'JSPen 모던 v11 프로젝트 템플릿입니다.')}</div>
+                    <div class="tpl-card-desc">${escapeHtml(t.description || '사용자가 추가한 템플릿입니다.')}</div>
                   </div>
                   <div class="tpl-card-footer">
                     <span class="tpl-card-meta">${t.layersCount ? `레이어 ${escapeHtml(t.layersCount)}개` : escapeHtml(t.file)}</span>
@@ -12527,6 +14809,59 @@ ${sprite.type === 'text' ? `
   // studio; steps with a task move on when the task is done. The studio
   // stays fully usable while it runs (nothing is blocked).
   // ==========================================================================
+  // Tooltips for buttons and fields: shown quickly, in readable colours (the
+  // native ones are slow, and the desktop app draws them dark on dark).
+  class StudioTooltip {
+    static install() {
+      if (StudioTooltip.el) return;
+      const tip = StudioTooltip.el = document.createElement('div');
+      tip.className = 'jspen-tip';
+      tip.setAttribute('role', 'tooltip');
+      document.body.appendChild(tip);
+      let owner = null, timer = null, watch = null;
+      const hide = () => {
+        clearTimeout(timer);
+        timer = null;
+        clearInterval(watch);
+        watch = null;
+        tip.classList.remove('is-on');
+        // The title goes back, so screen readers and the next hover still have it.
+        if (owner && owner.dataset.tip !== undefined) { owner.setAttribute('title', owner.dataset.tip); delete owner.dataset.tip; }
+        owner = null;
+      };
+      document.addEventListener('mouseover', e => {
+        const el = e.target.closest ? e.target.closest('[title]') : null;
+        if (!el || el === owner) return;
+        hide();
+        const text = el.getAttribute('title');
+        if (!text) return;
+        owner = el;
+        el.dataset.tip = text;
+        el.removeAttribute('title');
+        timer = setTimeout(() => {
+          if (owner !== el || !el.isConnected) return;
+          tip.textContent = text;
+          tip.classList.add('is-on');
+          // A re-render can replace the hovered button without a mouseout;
+          // don't leave its tip floating over the new UI.
+          watch = setInterval(() => { if (!owner || !owner.isConnected || !owner.matches(':hover')) hide(); }, 250);
+          const r = el.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+          const tw = tip.offsetWidth, th = tip.offsetHeight;
+          let x = r.left + r.width / 2 - tw / 2, y = r.bottom + 6;
+          // Tool buttons on the left edge: beside the button.
+          if (r.left < 80 && r.width < 60) { x = r.right + 8; y = r.top + r.height / 2 - th / 2; }
+          if (y + th > H - 4) y = r.top - th - 6;
+          tip.style.left = Math.max(4, Math.min(x, W - tw - 4)) + 'px';
+          tip.style.top = Math.max(4, Math.min(y, H - th - 4)) + 'px';
+        }, 300);
+      });
+      document.addEventListener('mouseout', e => {
+        if (owner && !(e.relatedTarget && owner.contains(e.relatedTarget))) hide();
+      });
+      for (const ev of ['mousedown', 'wheel', 'keydown']) window.addEventListener(ev, hide, true);
+    }
+  }
+
   class Tutorial {
     constructor(app) {
       this.app = app;
@@ -12537,43 +14872,155 @@ ${sprite.type === 'text' ? `
 
     static storageKey() { return 'jspen.tutorial'; }
 
+    sprites() { return this.app.doc.layers.flatMap(l => l.sprites); }
+
     counts() {
-      const sprites = this.app.doc.layers.flatMap(l => l.sprites);
-      return { sprites: sprites.length, modules: sprites.reduce((n, sp) => n + (sp.modules || []).length, 0) };
+      const sprites = this.sprites();
+      return {
+        sprites: sprites.length,
+        texts: sprites.filter(sp => sp.type === 'text').length,
+        modules: sprites.reduce((n, sp) => n + (sp.modules || []).length, 0),
+        actions: sprites.reduce((n, sp) => n + (sp.modules || []).filter(m => m.type === 'action_rules').length, 0),
+        actionSteps: sprites.reduce((n, sp) => n + (sp.modules || []).filter(m => m.type === 'action_rules')
+          .reduce((k, m) => k + ((m.params && Array.isArray(m.params.steps)) ? m.params.steps.length : 0), 0), 0)
+      };
+    }
+
+    // The rectangle the person drew (or the one made for them after skipping).
+    rect() {
+      const all = this.sprites();
+      return all.find(sp => sp.id === this.rectId) || all.find(sp => sp.type === 'rect') || all.find(sp => sp.type !== 'text') || all[0] || null;
+    }
+
+    row(sp) {
+      return sp ? document.querySelector(`#layersContainer .ps-sprite-sub-item[data-sprite-id="${CSS.escape(sp.id)}"]`) : null;
+    }
+
+    // Skipping the drawing step must not leave the later steps with nothing
+    // to work on: make a rectangle for them.
+    ensureRect() {
+      if (this.rect()) return;
+      const doc = this.app.doc;
+      const layer = doc.getSelectedLayer() || doc.layers[0] || doc.addLayer({ name: '레이어 1' });
+      const sp = layer.addSprite({ name: '사각형 스프라이트', type: 'rect', x: Math.round(doc.width / 2), y: Math.round(doc.height / 2),
+        width: 240, height: 160, fill: '#38bdf8' });
+      this.rectId = sp.id;
+      doc.selectedSpriteId = sp.id;
+      doc.selectedModuleId = null;
+      doc.saveState();
+      this.app.refreshUI();
+      StudioToast.show('연습용 사각형을 하나 만들어 두었어요.');
+    }
+
+    // Preview and node mode lock or hide the studio; most steps need it back.
+    calm(keep) {
+      if (keep !== 'preview' && this.app.moduleEngine.active) this.app.toggleModulePreview(false);
+      if (keep !== 'node' && this.app.editorView !== 'canvas') this.app.setEditorView('canvas');
     }
 
     steps() {
       const q = sel => document.querySelector(sel);
+      const inModal = key => modal => modal.querySelector(`.ps-module-card[data-key="${key}"]`);
+      const modBtn = sp => { const r = this.row(sp); return r && r.querySelector('.ps-btn-add-module'); };
       return [
-        { title: 'JSPen에 오신 것을 환영합니다',
-          text: '코드 없이 버튼과 다이얼만으로 움직이는 웹 화면을 만드는 도구입니다. 사각형 하나에 움직임을 붙여 보면서 기본을 익혀요. 직접 따라 하면 다음 단계로 넘어갑니다.' },
-        { title: '가운데: 캔버스', target: () => q('#viewportContainer'),
-          text: '만든 결과가 그대로 보이는 미리보기 화면입니다. 휠로 확대·축소하고, 스페이스를 누른 채 끌면 화면을 옮깁니다.' },
-        { title: '사각형 그리기', target: () => q('#leftToolbox [data-t="shape"]'),
-          text: '도형 도구(U)를 누른 다음, 캔버스에서 끌어서 사각형을 하나 그려 보세요.',
-          task: true, begin: () => { this.base = this.counts(); }, done: () => this.counts().sprites > this.base.sprites },
-        { title: '오른쪽: 속성', target: () => q('#inspectorContainer'),
-          text: '선택한 것의 위치·크기·색을 바꿉니다. 숫자 칸은 좌우로 끌면 바뀌고(블렌더처럼), Shift를 누른 채 끌면 정밀하게 바뀝니다. 클릭하면 직접 입력할 수 있어요.' },
-        { title: '움직임 붙이기: 모듈', target: () => q('.ps-sprite-sub-item.selected .ps-btn-add-module') || q('#layersContainer .ps-btn-add-module'),
-          text: '레이어 목록에서 사각형 옆의 +fx를 눌러 모듈을 붙여 보세요. 모듈은 블렌더의 모디파이어처럼 차례로 쌓여 움직임을 만듭니다. "펄스 박동 효과"가 보기 쉬워요.',
-          task: true, begin: () => { this.base = this.counts(); }, done: () => this.counts().modules > this.base.modules },
-        { title: '모듈 설정', target: () => q('#inspectorContainer'),
-          text: '방금 붙인 모듈의 설정입니다. 숫자 칸을 끌어서 속도와 크기를 바꿔 보세요. 선택지는 목록에서 고르고, 색은 색 견본을 누릅니다.' },
-        { title: '언제 움직일까: 발동 조건', target: () => q('#modCondSection'),
-          text: '"항상"이면 바로 움직이고, "클릭했을 때"로 바꾸면 클릭해야 움직입니다. 키보드, 마우스 올리기, 신호도 고를 수 있어요.' },
-        { title: '움직여 보기: 실시간 미리보기', target: () => q('#btnTlPreview'),
-          text: 'Ctrl+Space를 누르거나 이 버튼을 눌러 실제로 움직이는 모습을 보세요. 다시 누르거나 Esc를 누르면 편집으로 돌아옵니다.',
+        // ---- 기본 ---------------------------------------------------------
+        { part: '기본', title: 'JSPen에 오신 것을 환영합니다',
+          text: '코드 없이 버튼과 목록만으로 움직이는 웹 화면을 만드는 도구입니다. 기본 → 움직임 → 상호작용 → 웹으로 순서로, 사각형과 글자 하나로 직접 따라 해요(약 5분). 언제든 ✕로 닫고 도움말(H) 메뉴에서 다시 열 수 있어요.' },
+        { part: '기본', title: '가운데: 캔버스', target: () => q('#viewportContainer'),
+          text: '만든 결과가 그대로 보이는 화면입니다. 휠로 확대·축소하고, 스페이스를 누른 채 끌면(또는 휠 버튼을 누른 채 끌면) 화면을 옮깁니다. Ctrl+0은 화면에 맞추기입니다.' },
+        { part: '기본', title: '사각형 그리기',
+          // First the tool; once it is picked, the canvas where to draw.
+          target: () => this.app.tools.activeTool === 'shape' ? q('#viewportContainer') : q('#leftToolbox [data-t="shape"]'),
+          hint: () => this.app.tools.activeTool === 'shape' ? '밝게 표시된 캔버스의 작업 영역(체크무늬 또는 배경색 사각형) 안에서 끌어 그리세요.' : '먼저 왼쪽의 도형 도구(U)를 누르세요.',
+          text: '왼쪽 도구 상자에서 도형 도구(U)를 누른 다음, 가운데 캔버스의 작업 영역 안에서 끌어서 사각형을 그리세요.',
+          task: true, begin: () => { this.base = this.counts(); this.app.fitToScreen(); },
+          done: () => {
+            if (this.counts().sprites <= this.base.sprites) return false;
+            this.rectId = this.app.doc.selectedSpriteId || this.rectId;
+            return true;
+          } },
+        { part: '기본', title: '옮기고 크기 바꾸기: 이동 도구', target: () => q('#leftToolbox [data-t="move"]'),
+          text: '이동 도구(V)를 누르고 사각형을 끌어서 옮겨 보세요. 테두리의 손잡이를 끌면 크기가 바뀝니다. 실수했다면 Ctrl+Z로 되돌립니다.',
+          task: true,
+          begin: () => { this.ensureRect(); const r = this.rect(); this.base = r ? { id: r.id, x: r.x, y: r.y, w: r.width, h: r.height } : null; },
+          done: () => {
+            const r = this.base && this.sprites().find(sp => sp.id === this.base.id);
+            return !!r && (r.x !== this.base.x || r.y !== this.base.y || r.width !== this.base.w || r.height !== this.base.h);
+          } },
+        { part: '기본', title: '오른쪽: 속성', target: () => q('#inspectorContainer'),
+          text: '선택한 것의 위치·크기·회전·투명도를 숫자로 바꿉니다. 숫자 칸은 좌우로 끌면 바뀌고(Shift: 정밀하게), 클릭하면 직접 입력합니다. 아래로 내리면 색(채우기)·테두리·모서리 둥글기도 있어요.' },
+        { part: '기본', title: '글자 넣기: 문자 도구', target: () => q('#leftToolbox [data-t="text"]'),
+          text: '문자 도구(T)를 누르고 캔버스의 빈 곳을 클릭하면 글자 상자가 생기고 바로 입력할 수 있어요. "눌러 보세요"처럼 적어 보세요. 글꼴과 크기는 오른쪽 속성에서 바꿉니다.',
+          task: true, begin: () => { this.base = this.counts(); }, done: () => this.counts().texts > this.base.texts },
+
+        // ---- 움직임 -------------------------------------------------------
+        { part: '움직임', title: '움직임 붙이기: 모듈', target: () => modBtn(this.rect()), around: () => this.row(this.rect()),
+          modalTarget: inModal('pulse_scale'), modalHint: '밝게 표시된 "펄스 박동 효과"를 누르세요.',
+          text: '레이어 목록에서 사각형 줄 오른쪽의 +fx를 눌러 모듈을 붙여 보세요. 모듈은 위에서부터 차례로 쌓여 움직임을 만듭니다. "펄스 박동 효과"가 보기 쉬워요.',
+          task: true, begin: () => { this.ensureRect(); this.base = this.counts(); }, done: () => this.counts().modules > this.base.modules },
+        { part: '움직임', title: '모듈 설정',
+          target: () => { const f = [...document.querySelectorAll('#inspectorContainer [data-param-key]')].find(e => !e.closest('#modCondSection')); return (f && f.closest('.ps-prop-section')) || q('#inspectorContainer'); },
+          begin: () => this.showModule(m => m.type !== 'action_rules'),
+          text: '방금 붙인 모듈의 설정입니다. 숫자 칸을 좌우로 끌어서 크기와 속도를 바꿔 보세요. 선택지는 목록에서 고르고, 색은 색 견본을 누릅니다.' },
+        { part: '움직임', title: '언제 움직일까: 발동 조건', target: () => q('#modCondSection'), begin: () => this.showModule(m => m.type !== 'action_rules'),
+          text: '"언제 작동하나요?" 상자입니다. "항상"이면 미리보기를 켜자마자 움직이고, "클릭했을 때"로 바꾸면 클릭해야 움직입니다. 그 아래 "작동 방식"은 한 번 발동하면 계속할지, 누를 때마다 켜고 끌지, 조건이 맞는 동안만 움직일지를 정합니다. 보라색 상자의 문장이 실제 동작을 알려 줘요.' },
+        { part: '움직임', title: '움직여 보기: 실시간 미리보기', target: () => q('#btnTlPreview'),
+          text: 'Ctrl+Space를 누르거나 이 버튼을 눌러 미리보기를 켜세요.',
           task: true, done: () => !!this.app.moduleEngine.active },
-        { title: '연결해서 보기: 노드', target: () => q('#btnOptNodeMode'),
-          text: 'Shift+Tab을 누르면 모듈들이 블렌더의 셰이딩 노드처럼 선으로 이어진 모습으로 보입니다. 값을 다른 모듈로 넘기는 연결을 여기서 만듭니다.' },
-        { title: '저장하고 내보내기', target: () => q('#topMenuBar .ps-menu-items'),
-          text: 'Ctrl+S로 저장합니다. 웹(W) 메뉴에서 웹 미리보기를 보고 HTML로 내보내면 그대로 웹사이트가 됩니다. 튜토리얼은 도움말(H) 메뉴에서 언제든 다시 볼 수 있어요.' }
+        { part: '움직임', title: '미리보기 중', keep: 'preview', target: () => q('.jspen-module-hud'), above: true,
+          text: '사각형이 움직이나요? 발동 조건을 "클릭했을 때"로 바꿨다면 사각형을 클릭해 보세요. 왼쪽 아래 "모듈 상태"에서 모듈마다 ● 작동 중 / ○ 대기가 보입니다. 미리보기 중에는 편집이 잠겨요. 다 봤으면 Esc(또는 Ctrl+Space)로 편집으로 돌아오세요.',
+          task: true, begin: () => { this.saw = !!this.app.moduleEngine.active; },
+          done: () => { if (this.app.moduleEngine.active) this.saw = true; return this.saw && !this.app.moduleEngine.active; } },
+
+        // ---- 상호작용 -----------------------------------------------------
+        { part: '상호작용', title: '클릭하면 무엇을: 동작 블록',
+          target: () => modBtn(this.sprites().find(sp => sp.type === 'text') || this.rect()),
+          around: () => this.row(this.sprites().find(sp => sp.type === 'text') || this.rect()),
+          modalTarget: inModal('action_rules'), modalHint: '밝게 표시된 "동작 블록 (언제 → 무엇을)"을 누르세요.',
+          text: '이번엔 코드 없이 "클릭하면 ~한다"를 만들어요. 방금 쓴 글자 줄의 +fx를 누르고 "동작 블록 (언제 → 무엇을)"을 고르세요.',
+          task: true, begin: () => { this.ensureRect(); this.base = this.counts(); }, done: () => this.counts().actions > this.base.actions },
+        { part: '상호작용', title: '동작 쌓기',
+          target: () => { const l = q('#inspectorContainer .jspen-action-list'); return (l && l.closest('.ps-prop-section')) || l; },
+          begin: () => { this.showModule(m => m.type === 'action_rules'); this.base = this.counts(); },
+          text: '발동 조건은 "클릭했을 때"이고, 아래 동작이 위에서부터 차례로 실행됩니다. 1번 동작의 대상을 사각형으로 바꾸면 글자를 눌러 사각형을 움직여요. "＋ 동작 추가…"에서 회전·색·글자 바꾸기 같은 동작을 하나 더 쌓아 보세요. ▲▼로 순서를 바꿉니다.',
+          task: true, done: () => this.counts().actionSteps > this.base.actionSteps },
+        { part: '상호작용', title: '여러 개를 함께: 신호', target: () => q('#modCondSection'), begin: () => this.showModule(m => m.type === 'action_rules'),
+          text: '동작 중 "신호 보내기"를 쓰고, 다른 모듈의 발동 조건을 "신호를 받았을 때"로 고르면 버튼 하나로 여러 스프라이트를 움직일 수 있어요. 신호와 변수 이름은 목록에서 고르고, 새 이름은 "＋ 새 신호 만들기…"로 한 번만 정합니다. 결과는 Ctrl+Space로 바로 확인하세요.' },
+        { part: '상호작용', title: '연결해서 보기: 노드', keep: 'node',
+          target: () => this.app.isNodeMode ? q('#nodeEditorContainer') : q('#editorTabs .jspen-editor-tab[data-view="node"]'),
+          hint: () => this.app.isNodeMode ? '다 봤으면 "캔버스" 탭(또는 Shift+Tab)으로 돌아오세요.' : '"모듈 노드" 탭을 누르세요.',
+          text: '캔버스 위의 "모듈 노드" 탭(Shift+Tab)을 누르면 모듈들이 선으로 이어진 노드로 보입니다. 출력(OUTPUT)에 이어진 모듈만 실행되고, 계산 노드의 값을 다른 노드의 설정 소켓에 이을 수 있어요. "◫ 나란히"를 누르면 캔버스와 노드를 함께 봅니다.',
+          task: true, begin: () => { this.saw = this.app.isNodeMode; },
+          done: () => { if (this.app.isNodeMode) this.saw = true; return this.saw && !this.app.isNodeMode; } },
+
+        // ---- 웹으로 -------------------------------------------------------
+        { part: '웹으로', title: '화면 크기별 배치: 반응형', target: () => q('.jspen-view-switch'),
+          text: '메뉴바 오른쪽에서 데스크톱 / 태블릿 / 모바일을 고르면 화면마다 위치·크기·글자 크기·표시 여부를 따로 정할 수 있어요. 🔗가 켜져 있으면 한 화면에서 옮기거나 키운 만큼 다른 화면에도 화면 폭 비율대로 반영됩니다. 캔버스 크기와 "화면 폭" 슬라이더는 아무것도 선택하지 않았을 때 속성창 맨 위에 있어요.' },
+        { part: '웹으로', title: '웹 미리보기와 내보내기', target: () => q('#btnOptWebPreview'),
+          text: '웹 미리보기(Alt+W)는 새 창에서 실제 웹페이지처럼 열어 봅니다. 내보내기는 웹(W) 메뉴의 "웹사이트 (HTML) 내보내기"(글자 선택·검색·링크가 되는 진짜 HTML)와 Ctrl+E(캔버스 JS) 두 가지예요. 작업 파일은 Ctrl+S로 .jspen에 저장합니다.' },
+        { part: '웹으로', title: '더 알아보기', target: () => q('#topMenuBar .ps-menu-items'),
+          text: '파일(F) > 템플릿 갤러리에서 완성된 랜딩 페이지로 시작할 수 있고, 속성 칸 옆의 ◇를 누르거나 칸 위에서 I를 누르면 지금 프레임에 키가 찍혀요(색도 됩니다). 단축키는 도움말(H) > 단축키 보기, 이 튜토리얼은 도움말(H) > 튜토리얼 시작하기에서 다시 볼 수 있어요.' }
       ];
+    }
+
+    // Steps about a module's settings: show the module the person just added.
+    showModule(match = () => true) {
+      const doc = this.app.doc;
+      const has = sp => sp && (sp.modules || []).some(match);
+      const sel = doc.getSelectedSprite(false);
+      const sp = has(sel) ? sel : this.sprites().filter(has).pop();
+      if (!sp) return;
+      const cur = sp.modules.find(m => m.id === doc.selectedModuleId);
+      if (doc.selectedSpriteId === sp.id && cur && match(cur)) return;
+      doc.selectedSpriteId = sp.id;
+      doc.selectedModuleId = sp.modules.filter(match).pop().id;
+      this.app.refreshUI();
     }
 
     start() {
       this.stop();
       this.list = this.steps();
+      this.rectId = null;
       this.el = document.createElement('div');
       this.el.className = 'jspen-tutorial';
       this.el.innerHTML = '<div class="jspen-tutorial-spot"></div>' +
@@ -12588,6 +15035,7 @@ ${sprite.type === 'text' ? `
       this.el.querySelector('.jspen-tutorial-close').addEventListener('click', () => this.stop(true));
       this.el.querySelector('[data-tut="prev"]').addEventListener('click', () => this.go(this.index - 1));
       this.el.querySelector('[data-tut="next"]').addEventListener('click', () => this.go(this.index + 1));
+      document.querySelector('.jspen-tutorial-offer')?.remove();
       this.markSeen();
       this.go(0);
       this.timer = setInterval(() => this.tick(), 200);
@@ -12611,15 +15059,18 @@ ${sprite.type === 'text' ? `
 
     go(i) {
       if (!this.el) return;
-      if (i >= this.list.length) { this.stop(); StudioToast.show('튜토리얼을 마쳤습니다. 이제 자유롭게 만들어 보세요!', 3500); return; }
+      if (i >= this.list.length) { this.stop(); this.calm(); StudioToast.show('튜토리얼을 마쳤습니다. 이제 자유롭게 만들어 보세요!', 3500); return; }
       this.index = Math.max(0, i);
       const step = this.list[this.index];
       this.finished = false;
+      this.scrolled = false;
+      this.modalScrolled = false;
+      this.calm(step.keep);
       if (step.begin) step.begin();
-      this.el.querySelector('.jspen-tutorial-progress').textContent = `${this.index + 1} / ${this.list.length}`;
+      this.el.querySelector('.jspen-tutorial-progress').textContent = `${step.part} · ${this.index + 1} / ${this.list.length}`;
       this.el.querySelector('.jspen-tutorial-title').textContent = step.title;
       this.el.querySelector('.jspen-tutorial-text').textContent = step.text;
-      this.el.querySelector('.jspen-tutorial-status').textContent = step.task ? '직접 해 보면 다음으로 넘어갑니다.' : '';
+      this.setStatus(step.task ? '직접 해 보면 다음으로 넘어갑니다.' : '');
       this.el.querySelector('[data-tut="prev"]').style.visibility = this.index ? '' : 'hidden';
       const next = this.el.querySelector('[data-tut="next"]');
       next.textContent = this.index === this.list.length - 1 ? '마치기' : (this.index === 0 ? '시작하기' : (step.task ? '건너뛰기' : '다음'));
@@ -12628,37 +15079,92 @@ ${sprite.type === 'text' ? `
       this.tick();
     }
 
+    setStatus(text) {
+      const s = this.el && this.el.querySelector('.jspen-tutorial-status');
+      if (s && s.textContent !== text) s.textContent = text;
+    }
+
     tick() {
       if (!this.el) return;
       const step = this.list[this.index];
       if (step.task && !this.finished && step.done && step.done()) {
         this.finished = true;
-        this.el.querySelector('.jspen-tutorial-status').textContent = '잘했어요!';
+        this.setStatus('잘했어요!');
         const at = this.index;
         setTimeout(() => { if (this.index === at) this.go(at + 1); }, 700);
       }
-      // A dialog (module library, confirmations) is in front: stay out of its way.
-      const covered = !!document.querySelector('.modal-overlay:not(.hidden), .studio-modal-overlay');
+      let target = step.target ? step.target() : null, around = step.around ? step.around() : null;
+      // A dialog (module library, confirmations) is in front: stay out of its
+      // way, unless the step is about something in it (a module to pick).
+      const modal = document.querySelector('.modal-overlay:not(.hidden), .studio-modal-overlay');
+      let covered = !!modal;
+      if (!modal) this.modalScrolled = false;
+      if (modal && step.modalTarget && !this.finished) {
+        const pick = step.modalTarget(modal);
+        if (pick && pick.getClientRects().length) {
+          covered = false;
+          if (!this.modalScrolled) { this.modalScrolled = true; pick.scrollIntoView({ block: 'nearest' }); }
+          target = pick;
+          around = modal.firstElementChild || modal;
+        }
+      }
+      this.inModal = !!modal && !covered;
+      if (!this.finished) this.setStatus(modal && !covered ? step.modalHint : (step.hint ? step.hint() : (step.task ? '직접 해 보면 다음으로 넘어갑니다.' : '')));
       this.el.classList.toggle('is-covered', covered);
-      this.place(step.target ? step.target() : null);
+      this.place(target, around, step.above && !this.inModal);
     }
 
-    place(target) {
+    // Spotlight `target`; put the card next to `around` (the target by
+    // default) so it never hides what the step talks about.
+    place(target, around, above = false) {
       const spot = this.el.querySelector('.jspen-tutorial-spot'), card = this.el.querySelector('.jspen-tutorial-card');
-      const r = target && target.getClientRects().length ? target.getBoundingClientRect() : null;
-      spot.style.display = r ? '' : 'none';
       const W = window.innerWidth, H = window.innerHeight, cw = card.offsetWidth || 320, ch = card.offsetHeight || 180, gap = 14;
+      // The part of an element that is on screen: a tall section inside a
+      // scrolled panel is cut to the panel.
+      const rectOf = el => {
+        if (!el || !el.getClientRects().length) return null;
+        const b = el.getBoundingClientRect();
+        let l = b.left, t = b.top, rr = b.right, bb = b.bottom;
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const oy = getComputedStyle(p).overflowY;
+          if (oy === 'visible' || p.scrollHeight <= p.clientHeight) continue;
+          const c = p.getBoundingClientRect();
+          l = Math.max(l, c.left); t = Math.max(t, c.top); rr = Math.min(rr, c.right); bb = Math.min(bb, c.bottom);
+        }
+        return rr > l && bb > t ? { left: l, top: t, right: rr, bottom: bb, width: rr - l, height: bb - t } : null;
+      };
+      if (target && !this.scrolled && target.getClientRects().length && target.getBoundingClientRect().width < W * 0.4) {
+        // A part of a scrolled panel (the inspector): bring it into view once.
+        this.scrolled = true;
+        target.scrollIntoView({ block: 'nearest' });
+      }
+      const r = rectOf(target);
+      const a = rectOf(around) || r;
+      spot.style.display = r ? '' : 'none';
       let x = (W - cw) / 2, y = (H - ch) / 2;
       if (r) {
         const pad = 6;
-        Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+        // Kept on screen: a target at the very top (the menu bar) still shows its frame.
+        const top = Math.max(2, r.top - pad), left = Math.max(2, r.left - pad);
+        Object.assign(spot.style, { left: left + 'px', top: top + 'px',
+          width: Math.min(W - 2, r.right + pad) - left + 'px', height: Math.min(H - 2, r.bottom + pad) - top + 'px' });
+      }
+      if (a) {
         // Beside the target where there is room, otherwise below or above it.
-        if (r.right + gap + cw <= W) { x = r.right + gap; y = r.top; }
-        else if (r.left - gap - cw >= 0) { x = r.left - gap - cw; y = r.top; }
-        else if (r.bottom + gap + ch <= H) { x = r.left; y = r.bottom + gap; }
-        else { x = r.left; y = r.top - gap - ch; }
-        // A large target (the canvas): keep the card inside it, in a corner.
-        if (r.width > W * 0.4 && r.height > H * 0.4) { x = r.left + 16; y = r.bottom - ch - 16; }
+        if (above && a.top - gap - ch >= 0) { x = a.left; y = a.top - gap - ch; }
+        else if (a.right + gap + cw <= W) { x = a.right + gap; y = a.top; }
+        else if (a.left - gap - cw >= 0) { x = a.left - gap - cw; y = a.top; }
+        else if (a.bottom + gap + ch <= H) { x = a.left; y = a.bottom + gap; }
+        else { x = a.left; y = a.top - gap - ch; }
+        if (this.inModal) {
+          // Beside the dialog; with no room there, in the bottom corner away from the pick.
+          if (!(a.left - gap - cw >= 0 || a.right + gap + cw <= W)) { x = r && r.left + r.width / 2 > W / 2 ? 8 : W - cw - 8; y = H - ch - 8; }
+          else if (a.left - gap - cw >= 0) { x = a.left - gap - cw; y = r ? r.top : a.top; }
+          else y = r ? r.top : a.top;
+        } else if (a.width > W * 0.4 && a.height > H * 0.4) {
+          // A large target (the canvas, the node editor): keep the card inside it, in a corner.
+          x = a.left + 16; y = a.bottom - ch - 16;
+        }
       }
       card.style.left = Math.max(8, Math.min(x, W - cw - 8)) + 'px';
       card.style.top = Math.max(8, Math.min(y, H - ch - 8)) + 'px';
@@ -12676,7 +15182,7 @@ ${sprite.type === 'text' ? `
       const box = document.createElement('div');
       box.className = 'jspen-tutorial-offer';
       box.innerHTML = '<div class="jspen-tutorial-title">처음이신가요?</div>' +
-        '<div class="jspen-tutorial-text">3분짜리 튜토리얼로 사각형 하나에 움직임을 붙여 보세요.</div>' +
+        '<div class="jspen-tutorial-text">5분 튜토리얼로 사각형과 글자에 움직임과 클릭 동작을 붙이고, 웹으로 내보내는 법까지 익혀 보세요.</div>' +
         '<div class="jspen-tutorial-actions"><button type="button" class="btn btn-secondary btn-sm" data-offer="no">괜찮아요</button>' +
         '<button type="button" class="btn btn-primary btn-sm" data-offer="yes">튜토리얼 시작</button></div>';
       document.body.appendChild(box);
@@ -12756,7 +15262,7 @@ ${sprite.type === 'text' ? `
       }
       if (rows.length > shown.length) html += '<div class="hud-more">외 ' + (rows.length - shown.length) + '개 (선택한 스프라이트가 먼저 표시됩니다)</div>';
       const t = eng.bus.time;
-      const sigs = [...eng.bus.signals.entries()].filter(([, v]) => t - v.time < 3).sort((a, b) => b[1].time - a[1].time).slice(0, 4);
+      const sigs = [...eng.bus.signals.entries()].filter(([n, v]) => t - v.time < 3 && !String(n).startsWith('~')).sort((a, b) => b[1].time - a[1].time).slice(0, 4);
       html += '<div class="hud-sec">최근 신호: ' + (sigs.length ? sigs.map(([n, v]) => '<b>' + escapeHtml(n) + '</b> ' + (t - v.time).toFixed(1) + '초 전').join(', ') : '없음') + '</div>';
       const hov = this.app.doc.layers.flatMap(l => l.sprites).find(sp => sp.runtime && sp.runtime.isHovered);
       const keys = Object.keys(eng.bus.keyState || {}).filter(k => eng.bus.keyState[k] && /^(Key|Digit|Arrow|Space|Enter|Shift|Escape)/.test(k));
@@ -12777,7 +15283,8 @@ ${sprite.type === 'text' ? `
       this.pointer = { ms: { x: 0, y: 0 }, mw: { x: -1e9, y: -1e9 }, isDown: false, clicked: false };
       this._previewSnapshot = null;
       this.pluginManager = new PluginManager();
-      this.isNodeMode = false;
+      this.editorView = 'canvas'; // 'canvas' | 'node' | 'split' (side by side)
+      this.focusPane = 'canvas';  // in split view: the pane keys go to
 
       // Setup Tools with Decoupled Canvas Repaint vs History Commit
       this.tools = new DrawingTools(
@@ -12804,7 +15311,7 @@ ${sprite.type === 'text' ? `
         onUpdate: () => this.refreshUI()
       });
       this.timeline = new TimelineUI(document.getElementById('bottomTimeline'), this.doc, {
-        onSeek: () => this.renderCanvas(),
+        onSeek: () => { this.renderCanvas(); this.inspector?.updateKeyButtons(); },
         onTogglePreview: () => this.toggleModulePreview(),
         get isPreview() { return !!window.jspenApp?.moduleEngine?.active; }
       });
@@ -12833,6 +15340,7 @@ ${sprite.type === 'text' ? `
       this.exportModal = new ExportModalUI(this.doc);
       this.settingsModal = new SettingsModalUI(this.pluginManager);
       this.templateModal = new TemplateModalUI(this);
+      StudioTooltip.install();
       this.tutorial = new Tutorial(this);
       setTimeout(() => this.tutorial.offer(), 1200);
       this.nodeEditor = new NodeEditorUI(document.getElementById('nodeEditorContainer'), this.doc, {
@@ -12842,8 +15350,10 @@ ${sprite.type === 'text' ? `
         },
         onToggleNodeMode: () => this.toggleNodeMode()
       });
+      this.renderEditorTabs();
 
       this.handleResize();
+      this.fitToScreen(); // start with the whole artboard in view
       this.initEvents();
       this.startLoop();
     }
@@ -12887,8 +15397,9 @@ ${sprite.type === 'text' ? `
         }
         this.doc.loadFromData(data, true);
         this.loadDocumentFonts();
+        this.fitToScreen(); // show the whole opened document, not the old view
         this.refreshUI();
-        if (this.isNodeMode) {
+        if (this.nodeVisible) {
           this.nodeEditor.syncFromDoc();
           this.nodeEditor.render();
         }
@@ -13022,12 +15533,17 @@ ${sprite.type === 'text' ? `
     }
 
     // Zoom so the whole artboard fits the viewport, then centre it.
+    // Long pages (a landing page, a mobile layout) would shrink until nothing
+    // is readable, so those fit the width instead and start at the top.
     fitToScreen() {
       const p = this.canvas.parentElement;
-      if (!p) return;
-      const z = Math.min((p.clientWidth - 80) / this.doc.width, (p.clientHeight - 80) / this.doc.height);
-      this.renderer.zoom = Math.max(0.05, Math.min(1, z));
+      if (!p || !p.clientWidth || !p.clientHeight) return;
+      const zw = Math.min(1, (p.clientWidth - 80) / this.doc.width);
+      const zh = (p.clientHeight - 80) / this.doc.height;
+      const tall = zh < zw * 0.5;
+      this.renderer.zoom = Math.max(0.05, tall ? zw : Math.min(zw, zh));
       this.renderer.centerArtboard();
+      if (tall) this.renderer.panY = 40;
       this.renderCanvas();
     }
 
@@ -13048,9 +15564,12 @@ ${sprite.type === 'text' ? `
     // ---------------- Forms ----------------
     insertFormElement(kind) {
       this.endLivePreview();
-      const layer = this.doc.getSelectedLayer() || this.doc.layers[this.doc.layers.length - 1] || this.doc.addLayer({ name: '레이어 1' });
-      const c = this.renderer.screenToWorld(this.canvas.width / 2, this.canvas.height / 2);
-      const x = Math.round(c.x), y0 = Math.round(c.y);
+      // The contact form set gets a layer of its own unless the current layer
+      // is still empty; single fields go into the selected layer.
+      const cur = this.doc.getSelectedLayer() || this.doc.layers[this.doc.layers.length - 1];
+      const layer = (kind === 'contact' && cur && cur.sprites.length > 0) ? this.doc.addLayer({ name: '문의 폼' })
+        : (cur || this.doc.addLayer({ name: '레이어 1' }));
+      const { x, y: y0 } = this.findFormSpot(kind);
       const field = (k, name, extra, dy = 0) => layer.addSprite(Object.assign({
         name: '폼: ' + name, type: 'form_field', x, y: y0 + dy, width: 320, height: k === 'textarea' ? 120 : 44,
         fill: '#ffffff', stroke: '#a1a1aa', strokeWidth: 1, cornerRadius: 6, fontSize: 15, textColor: '#18181b',
@@ -13086,9 +15605,56 @@ ${sprite.type === 'text' ? `
       this.doc.selectedSpriteId = last.id;
       this.doc.selectedSpriteIds = new Set([last.id]);
       this.doc.saveState();
+      // Bring the new form into view if it landed outside it.
+      const s = this.renderer.worldToScreen(x, y0);
+      if (s.y < 40 || s.y > this.canvas.height - 40 || s.x < 40 || s.x > this.canvas.width - 40) {
+        this.renderer.panX += this.canvas.width / 2 - s.x;
+        this.renderer.panY += this.canvas.height / 2 - s.y;
+      }
       this.refreshUI();
       StudioToast.show('폼 요소를 추가했습니다. Ctrl+Space 미리보기에서 입력해 볼 수 있습니다.');
       return last;
+    }
+
+    // Where a new form element (or the contact set) goes: an empty spot in the
+    // visible part of the artboard, else below everything on the page (the
+    // canvas grows to fit). Full-width backgrounds don't count as taken.
+    findFormSpot(kind) {
+      const ext = { contact: [-172, 158], textarea: [-60, 60], checkbox: [-14, 14], submit: [-24, 58] }[kind] || [-22, 22];
+      const W = this.doc.width, H = this.doc.height, half = 160, pad = 16;
+      const boxes = [];
+      for (const l of this.doc.layers) {
+        if (!l.visible) continue;
+        for (const sp of l.sprites) {
+          if (sp.visible === false || sp.type === 'screen_trigger' || sp.isBrushCanvas) continue;
+          const w = (sp.width || 0) * Math.abs(sp.scaleX || 1), h = (sp.height || 0) * Math.abs(sp.scaleY || 1);
+          if (w >= W * 0.9) continue; // section background
+          boxes.push([sp.x - w / 2, sp.y - h / 2, sp.x + w / 2, sp.y + h / 2]);
+        }
+      }
+      const free = (cx, cy) => {
+        const r = [cx - half - pad, cy + ext[0] - pad, cx + half + pad, cy + ext[1] + pad];
+        if (r[0] < 0 || r[2] > W || r[1] < 0 || r[3] > H) return false;
+        return !boxes.some(b => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] && b[3] > r[1]);
+      };
+      const tl = this.renderer.screenToWorld(0, 0), br = this.renderer.screenToWorld(this.canvas.width, this.canvas.height);
+      const c = this.renderer.screenToWorld(this.canvas.width / 2, this.canvas.height / 2);
+      const cx0 = Math.round(Math.max(half + pad, Math.min(W - half - pad, c.x)));
+      // Visible area first, from the centre outwards, centre column then sides.
+      const ys = [];
+      for (let d = 0; d < Math.max(1, br.y - tl.y); d += 20) { ys.push(c.y + d); if (d) ys.push(c.y - d); }
+      for (const cx of [cx0, cx0 - 360, cx0 + 360]) {
+        for (const cy of ys) {
+          if (cy < tl.y || cy > br.y) continue;
+          if (free(cx, Math.round(cy))) return { x: cx, y: Math.round(cy) };
+        }
+      }
+      // Below all content.
+      const bottom = boxes.length ? Math.max(...boxes.map(b => b[3])) : 0;
+      const y = Math.round(bottom + 60 - ext[0]);
+      const need = y + ext[1] + 60;
+      if (need > H) this.doc.resizeCanvas(W, Math.ceil(need), 'keep');
+      return { x: Math.round(W / 2), y };
     }
 
     // Register uploaded document fonts and re-render when they are ready.
@@ -13182,6 +15748,36 @@ ${sprite.type === 'text' ? `
     // Tell the desktop shell which file Ctrl+S writes to ('' = none yet).
     setSaveTarget(token = '') {
       NativeBridge.call('projectOpened', String(token || ''));
+    }
+
+    // Copy the selected sprite to the studio clipboard. Returns true if copied.
+    copySelection() {
+      const sel = this.doc.selectedSpriteId && this.doc.getSelectedSprite();
+      if (!sel) return false;
+      this.clipboardSprite = JSON.parse(JSON.stringify(sel));
+      return true;
+    }
+
+    // Paste the studio clipboard into the current layer, offset by 24px.
+    pasteClipboard() {
+      if (!this.clipboardSprite) return false;
+      const activeLayer = this.doc.getSelectedLayer() || this.doc.layers[0];
+      if (!activeLayer) return false;
+      const clone = JSON.parse(JSON.stringify(this.clipboardSprite));
+      clone.id = 'sp_' + Math.random().toString(36).substring(2, 9);
+      clone.name = clone.name + ' 복사본';
+      clone.x = (clone.x || 0) + 24;
+      clone.y = (clone.y || 0) + 24;
+      (clone.modules || []).forEach(m => { m.id = 'mod_' + Math.random().toString(36).substring(2, 9); });
+      const added = activeLayer.addSprite(clone);
+      this.doc.selectedSpriteId = added.id;
+      this.doc.selectedSpriteIds = new Set([added.id]);
+      // The next paste lands 24px further on instead of on top of this one.
+      this.clipboardSprite.x = clone.x;
+      this.clipboardSprite.y = clone.y;
+      this.doc.saveState();
+      this.refreshUI();
+      return true;
     }
 
     async insertWebsiteTemplate(type) {
@@ -13340,7 +15936,7 @@ ${sprite.type === 'text' ? `
         const c2 = layer.addSprite({
           name: '기능 카드 2',
           type: 'rect',
-          text: '🎨 포토샵 그래픽 필터\n\n블러, 색조 회전, 클리핑 마스크, 알파 투명도 등 최고급 그래픽 효과를 실시간 적용합니다.',
+          text: '🎨 그래픽 필터\n\n블러, 색조 회전, 클리핑 마스크, 알파 투명도 등 최고급 그래픽 효과를 실시간 적용합니다.',
           fontSize: 14, fill: '#18181b', stroke: '#38bdf8', strokeWidth: 1, cornerRadius: 12,
           x: Math.round(W / 2), y: 900, width: 340, height: 200,
           tag: 'article', hoverEffect: 'lift'
@@ -13457,17 +16053,28 @@ ${sprite.type === 'text' ? `
       this._textEditor = ta;
       const prevText = sprite.text;
       let done = false;
+      // Clicking a button elsewhere ends the edit; the panels are re-drawn only
+      // after that click lands, or it would hit a button that no longer exists.
+      let pressing = false;
+      const onDown = () => { pressing = true; }, onUp = () => { pressing = false; };
+      window.addEventListener('pointerdown', onDown, true);
+      window.addEventListener('pointerup', onUp, true);
       const finish = (commit) => {
         if (done) return;
         done = true;
+        window.removeEventListener('pointerdown', onDown, true);
+        window.removeEventListener('pointerup', onUp, true);
         const val = ta.value;
         ta.remove();
         this._textEditor = null;
         if (commit && val.trim() && val !== prevText) {
           sprite.text = val;
-          if (!sprite.name || sprite.name.startsWith('텍스트')) {
-            sprite.name = '텍스트: ' + val.replace(/\s+/g, ' ').slice(0, 24);
+          // Auto-named text sprites follow their text; a name the user gave stays.
+          const autoName = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+          if (!sprite.name || sprite.name === '텍스트' || sprite.name.startsWith('텍스트: ') || sprite.name === autoName(prevText)) {
+            sprite.name = autoName(val);
           }
+          DrawingTools.fitTextBox(sprite);
           sprite._wrapCache = null;
           if (isNew && this.doc.history.length > 0) {
             // Fold the edit into the "text created" undo step.
@@ -13485,7 +16092,10 @@ ${sprite.type === 'text' ? `
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); finish(true); }
         else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       });
-      ta.addEventListener('blur', () => finish(true));
+      ta.addEventListener('blur', () => {
+        if (!pressing) { finish(true); return; }
+        window.addEventListener('pointerup', () => setTimeout(() => finish(true), 0), { once: true, capture: true });
+      });
       ta.addEventListener('mousedown', e => e.stopPropagation());
       autosize();
       setTimeout(() => { ta.focus(); ta.select(); }, 0);
@@ -13555,7 +16165,8 @@ ${sprite.type === 'text' ? `
       const on = force === undefined ? !this.moduleEngine.active : !!force;
       if (on === this.moduleEngine.active) return;
       if (on) {
-        if (this.isNodeMode) this.toggleNodeMode();
+        if (this.editorView === 'node') this.setEditorView('canvas');
+        this.focusPane = 'canvas';
         this._previewSnapshot = {
           data: this.doc.toJSON(),
           history: this.doc.history.slice(),
@@ -13621,19 +16232,102 @@ ${sprite.type === 'text' ? `
       this.renderCanvas();
     }
 
+    // The node tab has the keyboard (Delete, Shift+A, ...): it is shown alone,
+    // or side by side and was the last pane clicked.
+    get isNodeMode() {
+      return this.editorView === 'node' || (this.editorView === 'split' && this.focusPane === 'node');
+    }
+
+    get nodeVisible() { return this.editorView !== 'canvas'; }
+
+    // Shift+Tab / Ctrl+Tab: the other tab, like switching browser tabs.
     toggleNodeMode() {
-      if (this.moduleEngine?.active) this.toggleModulePreview(false);
-      this.isNodeMode = !this.isNodeMode;
+      this.setEditorView(this.editorView === 'node' ? 'canvas' : (this.editorView === 'canvas' ? 'node' : (this.focusPane === 'node' ? 'canvas' : 'node')));
+    }
+
+    setEditorView(view) {
+      if (!['canvas', 'node', 'split'].includes(view)) return;
+      if (view === 'node' && this.moduleEngine?.active) this.toggleModulePreview(false);
+      const wasNode = this.nodeVisible;
+      this.editorView = view;
+      this.focusPane = view === 'split' ? this.focusPane : view;
       const nodeCont = document.getElementById('nodeEditorContainer');
       const vpCont = document.getElementById('viewportContainer');
-      if (nodeCont) nodeCont.classList.toggle('hidden', !this.isNodeMode);
-      if (vpCont) vpCont.style.display = this.isNodeMode ? 'none' : '';
-      if (this.isNodeMode) {
+      const divider = document.getElementById('editorPaneDivider');
+      const panes = document.getElementById('editorPanes');
+      if (nodeCont) nodeCont.classList.toggle('hidden', view === 'canvas');
+      if (vpCont) vpCont.style.display = view === 'node' ? 'none' : '';
+      if (divider) divider.classList.toggle('hidden', view !== 'split');
+      if (panes) {
+        panes.classList.toggle('is-split', view === 'split');
+        if (vpCont) vpCont.style.flex = view === 'split' ? `${this.splitRatio || 0.5} 1 0` : '';
+        if (nodeCont) nodeCont.style.flex = view === 'split' ? `${1 - (this.splitRatio || 0.5)} 1 0` : '';
+      }
+      this.handleResize();
+      if (this.nodeVisible) {
         this.nodeEditor.syncFromDoc();
         this.nodeEditor.render();
+        if (!wasNode) this.nodeEditor.fitView(); // the whole chain, OUTPUT included
       }
+      this.renderEditorTabs();
       this.menuBar.render();
       if (this.optionBar) this.optionBar.render();
+      this.renderCanvas();
+    }
+
+    renderEditorTabs() {
+      const bar = document.getElementById('editorTabs');
+      if (!bar) return;
+      const v = this.editorView;
+      const tab = (id, icon, label, key) => {
+        const on = v === id || (v === 'split' && this.focusPane === id);
+        const shown = v === id || v === 'split';
+        return `<button type="button" role="tab" class="jspen-editor-tab ${on ? 'is-active' : ''} ${shown ? 'is-shown' : ''}" data-view="${id}" aria-selected="${on}" title="${escapeHtml(label)} (${escapeHtml(key)})">` +
+          `<span class="jspen-editor-tab-icon">${icon}</span><span>${escapeHtml(label)}</span></button>`;
+      };
+      bar.setAttribute('role', 'tablist');
+      bar.innerHTML = tab('canvas', '▭', '캔버스', 'Shift+Tab') + tab('node', '⛓', '모듈 노드', 'Shift+Tab') +
+        '<span class="jspen-editor-tabs-fill"></span>' +
+        `<button type="button" class="jspen-editor-split ${v === 'split' ? 'is-active' : ''}" data-view="split-toggle" title="캔버스와 노드를 나란히 보기" aria-pressed="${v === 'split'}">◫ 나란히</button>`;
+      if (!bar.dataset.bound) {
+        bar.dataset.bound = '1';
+        bar.addEventListener('click', e => {
+          const b = e.target.closest('[data-view]');
+          if (!b) return;
+          const want = b.dataset.view;
+          if (want === 'split-toggle') { this.setEditorView(this.editorView === 'split' ? this.focusPane : 'split'); return; }
+          if (this.editorView === 'split') { this.focusPane = want; this.renderEditorTabs(); this.menuBar.render(); return; }
+          this.setEditorView(want);
+        });
+        // Middle click on a tab in split view closes that side, like a browser tab.
+        bar.addEventListener('auxclick', e => {
+          const b = e.target.closest('.jspen-editor-tab');
+          if (b && e.button === 1 && this.editorView === 'split') this.setEditorView(b.dataset.view === 'node' ? 'canvas' : 'node');
+        });
+        // Side by side: the pane clicked last gets the keyboard.
+        const focus = pane => () => {
+          if (this.editorView !== 'split' || this.focusPane === pane) return;
+          this.focusPane = pane;
+          this.renderEditorTabs();
+          this.menuBar.render();
+        };
+        document.getElementById('viewportContainer')?.addEventListener('pointerdown', focus('canvas'), true);
+        document.getElementById('nodeEditorContainer')?.addEventListener('pointerdown', focus('node'), true);
+        const divider = document.getElementById('editorPaneDivider'), panes = document.getElementById('editorPanes');
+        divider?.addEventListener('pointerdown', e => {
+          e.preventDefault();
+          divider.setPointerCapture(e.pointerId);
+          const move = ev => {
+            const r = panes.getBoundingClientRect();
+            this.splitRatio = Math.max(0.15, Math.min(0.85, (ev.clientX - r.left) / r.width));
+            this.setEditorView('split');
+          };
+          const up = () => { divider.removeEventListener('pointermove', move); divider.removeEventListener('pointerup', up); };
+          divider.addEventListener('pointermove', move);
+          divider.addEventListener('pointerup', up);
+        });
+        divider?.addEventListener('dblclick', () => { this.splitRatio = 0.5; this.setEditorView('split'); });
+      }
     }
 
     resetLayout() {
@@ -13775,13 +16469,20 @@ ${sprite.type === 'text' ? `
           innerContent = `<img src="${escapeHtml(safeUrl(sprite.imageUrl, true))}" alt="${escapeHtml(sprite.alt || '')}" style="width:100%;height:100%;object-fit:${fit};display:block;border-radius:inherit;" />`;
           bgStyle = 'transparent';
         } else if (sprite.type === 'brush') {
-          const pts = sprite.brushStrokePoints || [];
-          if (pts.length > 0) {
-            let pathD = `M ${pts[0].x} ${pts[0].y}`;
-            for (let i = 1; i < pts.length; i++) {
-              pathD += ` L ${pts[i].x} ${pts[i].y}`;
-            }
-            innerContent = `<svg viewBox="${escapeHtml(`-${sprite.width/2} -${sprite.height/2} ${sprite.width} ${sprite.height}`)}" style="width:100%;height:100%;overflow:visible;"><path d="${escapeHtml(pathD)}" stroke="${escapeHtml(sprite.stroke || '#ffffff')}" stroke-width="${escapeHtml(sprite.brushSize || 6)}" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+          // Painted strokes ({points, size, color}, relative to the centre),
+          // or the older single-stroke brushStrokePoints format.
+          const strokes = Array.isArray(sprite.strokes) && sprite.strokes.length ? sprite.strokes
+            : (sprite.brushStrokePoints && sprite.brushStrokePoints.length
+              ? [{ points: sprite.brushStrokePoints, size: sprite.brushSize || 6, color: sprite.stroke || '#ffffff' }] : []);
+          const paths = strokes.filter(st => st && st.points && st.points.length).map(st => {
+            const pts = st.points;
+            let pathD = `M ${+pts[0].x || 0} ${+pts[0].y || 0}`;
+            for (let i = 1; i < pts.length; i++) pathD += ` L ${+pts[i].x || 0} ${+pts[i].y || 0}`;
+            if (pts.length === 1) pathD += ` l 0.1 0.1`;
+            return `<path d="${escapeHtml(pathD)}" stroke="${escapeHtml(st.color || '#ffffff')}" stroke-width="${escapeHtml(st.size || 6)}" fill="none" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:visibleStroke" />`;
+          }).join('');
+          if (paths) {
+            innerContent = `<svg viewBox="${escapeHtml(`-${sprite.width/2} -${sprite.height/2} ${sprite.width} ${sprite.height}`)}" style="width:100%;height:100%;overflow:visible;pointer-events:none;">${paths}</svg>`;
           }
           bgStyle = 'transparent';
         } else if (sprite.type === 'path') {
@@ -13811,7 +16512,20 @@ ${sprite.type === 'text' ? `
           if (sprite.text) {
             innerContent = escapeHtml(sprite.text);
           }
-          textColor = sprite.textColor || (isLightColor(sprite.fill) ? '#09090b' : '#ffffff');
+          // Same order as the canvas: the label's own colour, then the sprite's, then black or white by the fill.
+          textColor = (textMod && textMod.params && textMod.params.color) || sprite.textColor || (isLightColor(sprite.fill) ? '#09090b' : '#ffffff');
+        }
+
+        const videoMod = (sprite.modules || []).find(m => m.enabled !== false && m.type === 'video_player' && m.params && m.params.videoUrl);
+        if (videoMod) {
+          // A real <video> under the sprite's text; the web runtime plays / pauses it.
+          const vp = videoMod.params, flag = v => v !== false && v !== 'false', ctl = vp.controls === true || vp.controls === 'true';
+          const fitV = ['cover', 'contain', 'fill'].includes(vp.fit) ? vp.fit : 'cover';
+          const start = parseFloat(vp.startAt) || 0;
+          const src = safeUrl(String(vp.videoUrl), true) + (start > 0 ? '#t=' + start : '');
+          innerContent = `<video src="${escapeHtml(src)}" playsinline preload="metadata"${flag(vp.muted) ? ' muted' : ''}${flag(vp.loop) ? ' loop' : ''}${ctl ? ' controls' : ''}` +
+            `${(vp.playOn || 'load') === 'load' ? ' autoplay' : ''} style="position:absolute;inset:0;width:100%;height:100%;object-fit:${fitV};display:block;border-radius:inherit;${ctl ? '' : 'pointer-events:none;'}"></video>` +
+            (innerContent ? `<span style="position:relative;z-index:1;">${innerContent}</span>` : '');
         }
 
         const borderRadius = sprite.type === 'circle' ? '50%' : `${sprite.cornerRadius || 0}px`;
@@ -13865,9 +16579,11 @@ ${sprite.type === 'text' ? `
         const leftPos = Math.round(sprite.x - sprite.width / 2);
         const topPos = Math.round(sprite.y - sprite.height / 2);
 
-        const textAlign = sprite.textAlign || 'center';
+        const textAlign = (sprite.type !== 'text' && textMod && textMod.params && textMod.params.textAlign) || sprite.textAlign || 'center';
         const justify = textAlign === 'left' ? 'flex-start' : (textAlign === 'right' ? 'flex-end' : 'center');
-        const padding = (sprite.type === 'text' || sprite.type === 'form_field') ? '0' : '8px 16px';
+        const padding = (sprite.type === 'text' || sprite.type === 'form_field' || sprite.type === 'brush' || !innerContent) ? '0' : '8px 16px';
+        // A brush canvas spans the artboard: let clicks reach what lies under it.
+        const passThrough = sprite.type === 'brush' ? 'pointer-events: none;' : '';
 
         const styleAttr = `
             position: absolute;
@@ -13883,6 +16599,7 @@ ${sprite.type === 'text' ? `
             border-radius: ${borderRadius};
             z-index: ${z};
             ${cursorStyle}
+            ${passThrough}
             ${filterStyle}
             ${clipStyle}
             display: flex;
@@ -13895,7 +16612,8 @@ ${sprite.type === 'text' ? `
             font-weight: ${(sprite.type !== 'text' && textMod && textMod.params) ? (textMod.params.fontWeight || 'normal') : (sprite.fontWeight || 'normal')};
             text-align: ${textAlign};
             white-space: pre-wrap;
-            word-break: break-word;
+            word-break: keep-all;
+            overflow-wrap: break-word;
             line-height: 1.35;
             user-select: none;
             text-decoration: none;
@@ -14235,6 +16953,12 @@ ${sprite.type === 'text' ? `
         this.tools.activeBrushStroke
       );
       if (this.timeline) this.timeline.updatePlayheadPosition();
+      // Keep the zoom tool's "배율" readout in step with wheel/tool/fit zooms.
+      const zl = document.getElementById('optZoomLabel');
+      if (zl) {
+        const txt = `배율: ${Math.round(this.renderer.zoom * 100)}%`;
+        if (zl.textContent !== txt) zl.textContent = txt;
+      }
     }
 
     requestRender() {
@@ -14254,7 +16978,7 @@ ${sprite.type === 'text' ? `
       this.timeline.renderCanvases();
       this.optionBar.render();
       this.toolbox.render();
-      if (this.nodeEditor && this.isNodeMode) {
+      if (this.nodeEditor && this.nodeVisible) {
         this.nodeEditor.syncFromDoc();
         this.nodeEditor.render();
       }
@@ -14370,8 +17094,15 @@ ${sprite.type === 'text' ? `
       window.addEventListener('keyup', e => {
         const ks = this.moduleEngine.bus.keyState;
         delete ks[e.code]; delete ks[e.key];
+        if (e.code === 'Space' && this._space) {
+          const tap = !this._space.panned;
+          this._space = null;
+          this.canvas.style.cursor = '';
+          if (tap && !this.moduleEngine.active) { this.doc.isPlaying = !this.doc.isPlaying; this.timeline.render(); }
+        }
       });
       window.addEventListener('blur', () => {
+        this._space = null;
         this.moduleEngine.bus.keyState = {};
         this.pointer.isDown = false;
       });
@@ -14461,7 +17192,8 @@ ${sprite.type === 'text' ? `
           return;
         }
 
-        if (this.tools.activeTool === 'hand' || e.spaceKey || e.button === 1) {
+        if (this.tools.activeTool === 'hand' || this._space || e.button === 1) {
+          if (this._space) this._space.panned = true;
           isPanning = true;
           panStart = { x: e.clientX, y: e.clientY };
           initPan = { x: this.renderer.panX, y: this.renderer.panY };
@@ -14505,8 +17237,18 @@ ${sprite.type === 'text' ? `
             this.transformBox.startDrag(mw.x, mw.y, 'body', clickedSprite);
             return;
           }
+          // Clicking empty canvas clears the selection, as in other editors.
+          if (e.button === 0 && (this.doc.selectedSpriteId || this.doc.selectedSpriteIds.size)) {
+            this.doc.selectedSpriteId = null;
+            this.doc.selectedSpriteIds = new Set();
+            this.doc.selectedModuleId = null;
+            this.refreshUI();
+            return;
+          }
         }
 
+        // Only the zoom tool uses the right button (zoom out).
+        if (e.button === 2 && this.tools.activeTool !== 'zoom') return;
         this.tools.handleMouseDown(mw.x, mw.y, ms.x, ms.y, e);
       });
 
@@ -14640,6 +17382,17 @@ ${sprite.type === 'text' ? `
 
       // Global Keydown Shortcuts - Undo / Redo FIRST!
       window.addEventListener('keydown', e => {
+        // A dialog is open: Escape closes the top one, and studio shortcuts
+        // (Delete, Ctrl+A, tool keys…) must not act on the canvas behind it.
+        const dialogs = [...document.querySelectorAll('.modal-overlay:not(.ps-module-library-overlay), .studio-modal-overlay')]
+          .filter(o => getComputedStyle(o).display !== 'none');
+        if (dialogs.length) {
+          if (e.key === 'Escape' && !e.defaultPrevented) {
+            const close = dialogs[dialogs.length - 1].querySelector('.modal-close-btn, .studio-modal-close');
+            if (close) { e.preventDefault(); close.click(); }
+          }
+          return;
+        }
         const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
         if (isInput) return; // Requirement 18: Typing priority!
 
@@ -14673,7 +17426,7 @@ ${sprite.type === 'text' ? `
             e.preventDefault();
             if (this.doc.undo()) {
               this.refreshUI();
-              if (this.isNodeMode) {
+              if (this.nodeVisible) {
                 this.nodeEditor.syncFromDoc();
                 this.nodeEditor.render();
               }
@@ -14688,7 +17441,7 @@ ${sprite.type === 'text' ? `
             e.preventDefault();
             if (this.doc.redo()) {
               this.refreshUI();
-              if (this.isNodeMode) {
+              if (this.nodeVisible) {
                 this.nodeEditor.syncFromDoc();
                 this.nodeEditor.render();
               }
@@ -14710,8 +17463,9 @@ ${sprite.type === 'text' ? `
         }
 
 
-        // 4. Node Mode Toggle
-        if (checkShortcutMatch(e, nodeKey) || (e.shiftKey && e.key === 'Tab')) {
+        // 4. Canvas / node tabs (Shift+Tab, or Ctrl+Tab / Ctrl+PageUp/PageDown as in a browser)
+        if (checkShortcutMatch(e, nodeKey) || (e.shiftKey && !e.ctrlKey && e.key === 'Tab') ||
+            (e.ctrlKey && (e.key === 'Tab' || e.key === 'PageUp' || e.key === 'PageDown'))) {
           e.preventDefault();
           this.toggleNodeMode();
           return;
@@ -14726,11 +17480,7 @@ ${sprite.type === 'text' ? `
 
         // 6. Copy
         if (checkShortcutMatch(e, copyKey) || ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C') && !isInput)) {
-          const sel = this.doc.getSelectedSprite();
-          if (sel) {
-            e.preventDefault();
-            this.clipboardSprite = JSON.parse(JSON.stringify(sel));
-          }
+          if (this.copySelection()) e.preventDefault();
           return;
         }
 
@@ -14751,23 +17501,7 @@ ${sprite.type === 'text' ? `
           this._pasteDeferred = false;
           if (this.clipboardSprite) {
             e.preventDefault();
-            const activeLayer = this.doc.getSelectedLayer() || this.doc.layers[0];
-            if (activeLayer) {
-              const clone = JSON.parse(JSON.stringify(this.clipboardSprite));
-              clone.id = 'sp_' + Math.random().toString(36).substring(2, 9);
-              clone.name = clone.name + ' 복사본';
-              clone.x = (clone.x || 0) + 24;
-              clone.y = (clone.y || 0) + 24;
-              if (clone.modules) {
-                clone.modules.forEach(m => {
-                  m.id = 'mod_' + Math.random().toString(36).substring(2, 9);
-                });
-              }
-              const added = activeLayer.addSprite(clone);
-              this.doc.selectedSpriteId = added.id;
-              this.doc.saveState();
-              this.refreshUI();
-            }
+            this.pasteClipboard();
           }
           return;
         }
@@ -14794,6 +17528,16 @@ ${sprite.type === 'text' ? `
         if (isInput) return;
 
         const k = e.key.toLowerCase();
+        const mod = e.ctrlKey || e.metaKey;
+        // Ctrl combinations first, so e.g. Ctrl+Shift+I is not taken by the I tool.
+        if (mod && (k === ',' || e.code === 'Comma')) { e.preventDefault(); this.settingsModal.show(); return; }
+        if (mod && (k === '0' || e.code === 'Digit0' || e.code === 'Numpad0')) { e.preventDefault(); this.fitToScreen(); return; }
+        if (mod && (k === '1' || e.code === 'Digit1' || e.code === 'Numpad1')) {
+          e.preventDefault(); this.renderer.zoom = 1; this.renderer.centerArtboard(); this.renderCanvas(); return;
+        }
+        if (mod && e.shiftKey && k === 'i') { e.preventDefault(); this.pickImage(); return; }
+        if (mod && !e.shiftKey && k === 'n') { e.preventDefault(); document.getElementById('mNew')?.click(); return; }
+        if (mod && !['e', 's', 'o'].includes(k)) return;
         if (k === 'v') this.tools.setTool('move');
         else if (k === 'a') this.tools.setTool('direct');
         else if (k === 'c') this.tools.setTool('curve');
@@ -14810,8 +17554,9 @@ ${sprite.type === 'text' ? `
           if (document.activeElement && document.activeElement !== document.body) {
             document.activeElement.blur();
           }
-          this.doc.isPlaying = !this.doc.isPlaying;
-          this.timeline.render();
+          // Held: drag the canvas (like Photoshop). A tap plays / pauses the
+          // timeline when the key comes up without a drag.
+          if (!this._space) { this._space = { panned: false }; this.canvas.style.cursor = 'grab'; }
           return;
         }
         else if (k === 'h') this.tools.setTool('hand');
@@ -14854,7 +17599,7 @@ ${sprite.type === 'text' ? `
         const dt = Math.min((now - last) / 1000, 0.1);
         last = now;
 
-        if (this.isNodeMode) {
+        if (this.editorView === 'node') {
           requestAnimationFrame(loop);
           return;
         }

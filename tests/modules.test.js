@@ -8,7 +8,7 @@ const { startServer, openStudio } = require('./helpers');
 
 let server, s;
 before(async () => { server = await startServer(); s = await openStudio(server.url); });
-after(async () => { await s.browser.close(); await server.stop(); });
+after(async () => { if (s) await s.browser.close(); if (server) await server.stop(); });
 
 // Runs a scenario in the page. `spec.sprites` = [{name, ...sprite, mods: [[type, params]]}],
 // `spec.frames` = [{ n, mouse: [x,y], down, click, wheel }]; returns runtime/signal snapshots.
@@ -70,9 +70,12 @@ const sigCount = (r, name) => r.signals.filter(x => x[0] === name).length;
 
 test('every registry module has an engine implementation or renderer support', async () => {
   const missing = await s.page.evaluate(() => {
-    const src = jspenApp.moduleEngine.constructor.toString();
+    const Engine = jspenApp.moduleEngine.constructor, src = Engine.toString();
     const renderOnly = ['text_label', 'substance_mask'];
-    return Object.keys(MODULE_REGISTRY).filter(k => !renderOnly.includes(k) && !src.includes(`case '${k}'`));
+    // Action blocks run before the per-module switch (they keep running after their trigger).
+    // Presets run as basic blocks (ModuleEngine.presetDefs).
+    const handled = k => src.includes(`case '${k}'`) || src.includes(`mod.type === '${k}'`) || Engine.isPreset(k);
+    return Object.keys(MODULE_REGISTRY).filter(k => !renderOnly.includes(k) && !handled(k));
   });
   assert.deepEqual(missing, []);
 });

@@ -13,11 +13,11 @@ after(async () => {
 });
 
 // Text a person writes (messages, links, names). Everything else is chosen.
+// Signal and variable names are picked from lists (with "+ 새 … 만들기"), so they are not here;
+// signalPrefix names a series (step_1, step_2, ...).
 const FREE_TEXT = new Set(['text', 'url', 'audioUrl', 'anchorId', 'customClass', 'subject', 'successMessage', 'errorMessage',
-  'prefix', 'suffix', 'cursor', 'displayTemplate',
-  // names that connect modules: chosen from lists in the next step
-  'signalName', 'inputSignal', 'outputSignal', 'listenSignal', 'signalPrefix', 'signalTrue', 'signalFalse', 'successSignal', 'errorSignal', 'varName']);
-const COLORS = ['particleColor', 'hoverFill', 'pressFill', 'hoverStroke', 'hoverTextColor', 'color'];
+  'prefix', 'suffix', 'cursor', 'signalPrefix', 'endText', 'videoUrl', 'targetDate']);
+const COLORS = ['particleColor', 'hoverFill', 'pressFill', 'hoverStroke', 'hoverTextColor', 'color', 'activeFill'];
 
 function load(type, params) {
   return s.page.evaluate(([type, params]) => {
@@ -68,8 +68,8 @@ test('controls that the engine ignores are not shown; the ones it reads are', as
   assert.ok(r.math.includes('targetParam') && !r.math.includes('outputProperty'), r.math.join());
   assert.ok(r.rainbow.includes('speed') && !r.rainbow.includes('cycleDuration'), r.rainbow.join());
   assert.ok(r.look.includes('targetLayerId') && !r.look.includes('targetType'), r.look.join());
-  assert.deepEqual(r.keys, []);
-  assert.ok(!r.shake.includes('decay') && !r.bounce.includes('elasticity') && !r.orbit.includes('radius'));
+  assert.deepEqual(r.keys, ['playMode'], 'speed shows only for its own playback');
+  assert.ok(!r.shake.includes('decay') && !r.bounce.includes('elasticity') && r.orbit.includes('radius'));
 });
 
 test('math: the chosen output is applied (it was ignored before)', async () => {
