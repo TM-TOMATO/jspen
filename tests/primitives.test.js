@@ -420,7 +420,7 @@ test('studio: value link panel, transform list, condition options stay in their 
   await page.selectOption('#actAddStep', 'smooth');
   assert.match(await page.$$eval('.jspen-action-sum', e => e.map(x => x.textContent).join('|')), /천천히 따라감/);
   await page.selectOption('.jspen-action:nth-child(2) [data-param-key="mode"]', 'spring');
-  assert.deepEqual(await page.$$eval('.jspen-action:nth-child(2) [data-param-key]', e => e.map(x => x.dataset.paramKey)), ['mode', 'stiffness', 'damping']);
+  assert.deepEqual(await page.$$eval('.jspen-action:nth-child(2) [data-param-key]', e => e.map(x => x.dataset.paramKey)), ['mode', 'start', 'stiffness', 'damping']);
   await page.selectOption('[data-param-key="target"]', 'name');
   assert.ok((await fields()).includes('targetName') && (await fields()).includes('stagger'));
   await page.selectOption('[data-param-key="outputProperty"]', 'var');

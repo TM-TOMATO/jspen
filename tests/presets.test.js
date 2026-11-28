@@ -17,21 +17,27 @@ after(async () => {
 
 // Runs one module on a sprite (and optional extra sprites) at 30 fps along a
 // mouse path, returning what is drawn every 3 frames.
-const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, path, presets }) => {
+const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, docHeight = 600, path, presets }) => {
   const Engine = jspenApp.moduleEngine.constructor;
   Engine.presetsOn = presets;
   const doc = new DocumentModel();
   const base = { type: 'rect', x: 400, y: 300, width: 120, height: 80, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1, fill: '#ffffff' };
-  doc.loadFromData({ name: 't', width: 800, height: 600, layers: [
+  doc.loadFromData({ name: 't', width: 800, height: docHeight, layers: [
     { id: 'L2', name: 'L2', sprites: extra.map(o => Object.assign({}, base, o)) },
     { id: 'L', name: 'L', sprites: [Object.assign({ id: 'a', name: 'a' }, base, sprite, { modules: [Object.assign({ id: 'm', name: 'm', enabled: true }, mod)] })] }] }, false);
+  doc.viewportHeight = 600;
   const eng = new Engine(doc);
   Engine.playSynth = () => {};
+  let lvl = 0;
+  const keepLevel = Engine.audioLevel, keepMic = Engine.requestMicrophone, keepCtx = Engine.audioContext;
+  Engine.audioLevel = () => lvl; Engine.requestMicrophone = () => {}; Engine.audioContext = () => null;
   eng.start();
   const sp = doc.findSpriteById('a');
   const out = [];
   for (let f = 0; f < frames; f++) {
     const pt = path ? path(f) : { x: -500, y: -500, down: false, click: false };
+    if (pt.scroll !== undefined) eng.bus.scroll.scrollY = pt.scroll;
+    if (pt.level !== undefined) lvl = pt.level;
     eng.update(1 / fps, pt, pt, !!pt.down, !!pt.click, pt.click ? pt : null);
     if (f % 3 === 2) {
       const r = sp.runtime;
@@ -40,6 +46,7 @@ const COMPARE = ({ mod, sprite = {}, extra = [], frames = 90, fps = 30, path, pr
     }
   }
   Engine.presetsOn = true;
+  Engine.audioLevel = keepLevel; Engine.requestMicrophone = keepMic; Engine.audioContext = keepCtx;
   return out;
 };
 const both = async (spec) => {
@@ -146,4 +153,29 @@ test('preset: the module status panel and "disabled by the node graph" still see
     return { before, after, moved: doc.findSpriteById('a').runtime.y !== y0 };
   });
   assert.deepEqual(r, { before: false, after: true, moved: false });
+});
+
+test('preset: sticky_scroll and scroll_progress follow the page scroll', async () => {
+  const scroll = f => ({ x: -500, y: -500, scroll: f * 12 });
+  assertSame('sticky', await both({ mod: M('sticky_scroll', { topOffset: 40, maxDistance: 300 }), sprite: { y: 200 }, path: scroll, docHeight: 3000 }));
+  for (const [range, outputMode, property, easing] of [['page', 'offset', 'y', 'linear'], ['element', 'absolute', 'opacity', 'easeInOutQuad'], ['page', 'absolute', 'rotation', 'easeOutCubic']]) {
+    assertSame(`progress ${range} ${property}`, await both({ mod: M('scroll_progress', { range, outputMode, property, fromValue: 0, toValue: property === 'opacity' ? 1 : -200, easing }),
+      sprite: { y: 900 }, path: scroll, docHeight: 3000 }));
+  }
+});
+
+test('preset: audio_reactive follows the sound level', async () => {
+  const level = f => ({ x: -500, y: -500, level: 0.5 + 0.5 * Math.sin(f / 4) });
+  for (const property of ['scale', 'y', 'opacity']) {
+    assertSame('audio ' + property, await both({ mod: M('audio_reactive', { source: 'document', sensitivity: 1.5, smoothing: 0.3, property, minValue: property === 'y' ? -20 : 0.5, maxValue: property === 'y' ? 20 : 1.2 }),
+      path: level, fps: 60, frames: 120 }));
+  }
+});
+
+test('preset: property_binding copies another sprite', async () => {
+  const r = await both({ mod: M('property_binding', { targetSpriteId: 'b', sourceProperty: 'x', targetProperty: 'rotation', factor: 0.5, offset: 10 }),
+    extra: [{ id: 'b', name: 'b', x: 100, modules: [{ id: 'bw', type: 'motion_wave', name: 'w', enabled: true, params: { condition: 'always', amplitude: 50, frequency: 1, axis: 'x' } }] }] });
+  assertSame('binding', r, ['rot']);
+  const none = await both({ mod: M('property_binding', { targetSpriteId: '', targetProperty: 'x' }) });
+  assertSame('binding without a source does nothing', none);
 });

@@ -574,7 +574,7 @@
           ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
-          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
+          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
         outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'], ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['fill', '채우기 색 (두 색 사이)'], ['text', '글자 (숫자로 표시)'], ['none', '출력 없음 (값만 전달)']],
         outputMode: [['absolute', '절댓값으로 설정'], ['offset', '원래 값에 더하기']],
         mapMode: [['range', '범위를 비례로 바꾸기'], ['match', '같을 때만 (같으면 최대, 아니면 최소)'], ['near', '가까울수록 (기준에서 멀어지면 최소로)']]
@@ -970,7 +970,7 @@
           ['mouse_distance', '마우스와의 거리'], ['mouse_angle', '마우스 방향 (도)'], ['mouse_speed', '마우스 속도'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
-          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
+          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
         sourceProp: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
           ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백']],
         target: [['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어의 모든 스프라이트'], ['name', '이름에 글자가 들어간 스프라이트 모두']],
@@ -5421,7 +5421,7 @@
           case 'clamp': v = Math.max(num(st.min), Math.min(num(st.max, 1), v)); break;
           case 'smooth': {
             const sk = mod.id + ':' + key + ':' + i;
-            const S = rt._tf[sk] || (rt._tf[sk] = { v, vel: 0 });
+            const S = rt._tf[sk] || (rt._tf[sk] = { v: st.start === 'zero' ? 0 : v, vel: 0 });
             if (st.mode === 'spring') {
               const k = num(st.stiffness, 120), c = num(st.damping, 14), h = Math.min(dt, 0.05);
               for (let t = 0; t < dt - 1e-9; t += h) {
@@ -5616,6 +5616,31 @@
         look_at: (p, sprite, doc) => {
           const t = p.targetLayerId && doc.getLayer ? doc.getLayer(p.targetLayerId)?.primarySprite : null;
           return [L({ source: t ? 'target_angle' : 'mouse_angle', sourceSpriteId: t ? t.id : '', steps: [math('add', num(p.rotationOffset, 0))], outputProperty: 'rotation' })];
+        },
+        sticky_scroll: (p, sprite) => {
+          const steps = [math('add', num(p.topOffset, 0) - (sprite.y - sprite.height / 2)), math('max', 0)];
+          if (num(p.maxDistance, 0) > 0) steps.push(math('min', num(p.maxDistance, 0)));
+          return [L({ source: 'scroll', steps, outputProperty: 'y', outputMode: 'add' })];
+        },
+        scroll_progress: (p) => {
+          const from = num(p.fromValue, 0), to = num(p.toValue, from);
+          return [L({ source: p.range === 'element' ? 'element_progress' : 'scroll_progress',
+            steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: from, outMax: to, clamp: true, ease: p.easing || 'linear' }],
+            outputProperty: p.property || 'y', outputMode: p.outputMode === 'absolute' ? 'set' : 'add', onStop: 'hold' })];
+        },
+        audio_reactive: (p) => {
+          const k = 1 - Math.max(0, Math.min(0.98, num(p.smoothing, 0)));
+          const lo = num(p.minValue, 0), hi = num(p.maxValue, 1), prop = p.property || 'scale';
+          return [L({ source: p.source === 'document' ? 'audio_doc' : 'audio_mic',
+            steps: [math('multiply', num(p.sensitivity, 1) || 1), { type: 'clamp', min: -1e9, max: 1 }, { type: 'smooth', mode: 'lerp', start: 'zero', speed: -Math.log(Math.max(0.0001, 1 - Math.min(0.9999, k))) * 60 },
+              { type: 'map', mode: 'range', inMin: 0, inMax: 1, outMin: lo, outMax: hi, clamp: false, ease: 'linear' }],
+            outputProperty: prop, outputMode: prop === 'x' || prop === 'y' ? 'add' : 'set', onStop: 'hold' })];
+        },
+        property_binding: (p, sprite) => {
+          if (!p.targetSpriteId || p.targetSpriteId === sprite.id) return [];
+          const fct = num(p.factor, 1);
+          return [L({ source: 'sprite_prop', sourceSpriteId: p.targetSpriteId, sourceProp: p.sourceProperty || 'x',
+            steps: [math('multiply', fct), math('add', num(p.offset, 0))], outputProperty: p.targetProperty || 'x' })];
         },
         magnetic: (p) => {
           const str = Math.max(0, Math.min(1, num(p.strength, 0))), k = Math.max(0.01, Math.min(1, num(p.smoothing, 0.18)));
@@ -5871,6 +5896,8 @@
         case 'variable': return Number(this.getVar(p.varName, sprite)) || 0;
         case 'doc_time': return this.bus.time;
         case 'active_time': return ctx.activeTime || 0;
+        case 'audio_mic': ModuleEngine.requestMicrophone(); return ModuleEngine.audioLevel('microphone');
+        case 'audio_doc': ModuleEngine.audioContext(); return ModuleEngine.audioLevel('document');
         case 'mouse_dx': return m.x - sprite.x;
         case 'mouse_dy': return m.y - sprite.y;
         case 'target_angle': {
@@ -10724,8 +10751,9 @@ ${sprite.type === 'text' ? `
             ['negate', '부호 바꾸기'], ['sin', '사인 × 값 (입력은 도)'], ['cos', '코사인 × 값 (입력은 도)']] },
             k: { label: '값', showIf: ['op', 'add', 'subtract', 'multiply', 'divide', 'mod', 'min', 'max', 'pow', 'sin', 'cos'] } } },
         clamp: { group: '바꾸기', label: '범위 제한', defaults: { min: 0, max: 1 }, fields: { min: { label: '최솟값' }, max: { label: '최댓값' } } },
-        smooth: { group: '움직임', label: '부드럽게 따라가기', defaults: { mode: 'lerp', speed: 8, stiffness: 120, damping: 14 },
+        smooth: { group: '움직임', label: '부드럽게 따라가기', defaults: { mode: 'lerp', speed: 8, stiffness: 120, damping: 14, start: 'input' },
           fields: { mode: { label: '방법', options: [['lerp', '감속 (천천히 다가감)'], ['spring', '스프링 (출렁이며 다가감)']] },
+            start: { label: '시작 값', options: [['input', '첫 입력값에서'], ['zero', '0에서 출발']] },
             speed: { label: '빠르기', range: [0.1, 40, 0.1], showIf: ['mode', 'lerp'] },
             stiffness: { label: '스프링 강도', range: [1, 600, 1], showIf: ['mode', 'spring'] }, damping: { label: '흔들림 줄이기', range: [0, 60, 0.5], showIf: ['mode', 'spring'] } } },
         wave: { group: '움직임', label: '반복 파형', defaults: { shape: 'sine', freq: 1, amp: 1, center: 0, phase: 0 },
