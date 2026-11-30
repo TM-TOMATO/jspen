@@ -7737,10 +7737,13 @@
     // the output is drawn by exactly the same code as the studio canvas:
     // shapes, paths, brush strokes, text and text_label modules, gradients,
     // images, filters, masks and timeline keyframes.
-    static getRuntimeSource(withEngine = true) {
+    // usedTypes: the module types the document can run (see usedModuleTypes);
+    // the engine is embedded without the code of every other module.
+    static getRuntimeSource(withEngine = true, usedTypes = null) {
       const parts = [safeUrl, Sprite, Layer, Reflow, DocumentModel, PhotoshopCanvas];
-      if (withEngine) parts.push(FormRuntime, ModuleEngine);
+      if (withEngine) parts.push(FormRuntime);
       let src = parts.map(c => PhotoshopJSExporter.compactSource(c.toString())).join('\n');
+      if (withEngine) src += '\n' + PhotoshopJSExporter.compactSource(PhotoshopJSExporter.engineSource(usedTypes));
       if (!withEngine) {
         // Documents without interactive modules: a small stand-in with only the
         // hit-testing and link navigation the player needs.
@@ -7765,7 +7768,8 @@
       const allowed = jsonForScript(allowedScripts);
       const data = jsonForScript(doc.toJSON());
       const disabled = jsonForScript(disabledModuleIds ? [...disabledModuleIds] : []);
-      const engineSrc = [safeUrl, Sprite, Layer, Reflow, DocumentModel, FormRuntime, ModuleEngine].map(c => PhotoshopJSExporter.compactSource(c.toString())).join('\n');
+      const engineSrc = [safeUrl, Sprite, Layer, Reflow, DocumentModel, FormRuntime].map(c => PhotoshopJSExporter.compactSource(c.toString())).join('\n') +
+        '\n' + PhotoshopJSExporter.compactSource(PhotoshopJSExporter.engineSource(PhotoshopJSExporter.usedModuleTypes(doc.toJSON())));
       const player = function () {
         const artboard = document.getElementById('webArtboard');
         if (!artboard) return;
@@ -8024,6 +8028,72 @@
         (s.modules || []).some(m => m.enabled !== false && !passive(m) && !dis.has(m.id))));
     }
 
+    // Module types a document can run: every module anywhere in its data
+    // (disabled ones too, since actions can switch them on), plus the basic
+    // blocks its presets expand into. null = keep the whole engine: a user
+    // script can reach any module.
+    static usedModuleTypes(data) {
+      const used = new Set();
+      const walk = o => {
+        if (Array.isArray(o)) { for (const x of o) walk(x); return; }
+        if (!o || typeof o !== 'object') return;
+        for (const [k, v] of Object.entries(o)) {
+          if (k === 'modules' && Array.isArray(v)) for (const m of v) if (m && typeof m.type === 'string') used.add(m.type);
+          walk(v);
+        }
+      };
+      walk(data);
+      if (used.has('custom_script')) return null;
+      if ([...used].some(t => ModuleEngine.isPreset(t))) for (const t of ModuleEngine.basicBlocks()) used.add(t);
+      return used;
+    }
+
+    // ModuleEngine's source without the run code and preset definitions of
+    // modules outside usedTypes (null = the whole engine). Works on the
+    // source's indentation: module cases of the update switch, preset
+    // entries of presetDefs, and the helper methods only some modules call.
+    static engineSource(usedTypes) {
+      const src = ModuleEngine.toString();
+      if (!usedTypes) return src;
+      const has = (...types) => types.some(t => usedTypes.has(t));
+      const dropMethods = new Set([
+        ...(has('custom_script') ? [] : ['compileScript', 'scriptSprite', 'runScript']),
+        ...(has('action_rules') ? [] : ['actionTakesTime', 'actionFired', 'runActions', 'applyActionHolds', 'runActionStep']),
+        ...(has('value_link', 'value_transform') ? [] : ['linkTargets', 'runTransforms', 'addFx', 'flushFx', 'writeLinkOutput']),
+        ...(has('form_submit') ? [] : ['submitForm'])
+      ]);
+      const out = [];
+      let where = null, keep = true, labels = false, inDropped = false;
+      for (const line of src.split(/\r?\n/)) {
+        if (inDropped) { if (/^ {4}\}/.test(line)) inDropped = false; continue; }
+        const method = line.match(/^ {4}(?:static )?([A-Za-z_]+)\(.*\{\s*$/);
+        if (method && dropMethods.has(method[1])) { inDropped = true; continue; }
+        if (/^ {12}switch \(mod\.type\) \{/.test(line)) { where = 'cases'; out.push(line); continue; }
+        if (/^ {4}static presetDefs\(\) \{/.test(line)) where = 'presets';
+        if (where === 'cases') {
+          if (/^ {12}\}/.test(line)) { where = null; keep = true; }
+          else {
+            const m = line.match(/^ {14}case '([a-z_0-9]+)':/);
+            if (m) {
+              // Labels written one after another share one body.
+              keep = labels ? keep || usedTypes.has(m[1]) : usedTypes.has(m[1]);
+              labels = /:\s*$/.test(line);
+            } else labels = false;
+            if (!keep) continue;
+          }
+        } else if (where === 'presets') {
+          if (/^ {6}\};/.test(line)) { where = 'done'; keep = true; }
+          else {
+            const m = line.match(/^ {8}([a-z_0-9]+): \(/);
+            if (m) keep = usedTypes.has(m[1]);
+            if (!keep) continue;
+          }
+        }
+        out.push(line);
+      }
+      return out.join('\n');
+    }
+
     static hasKeyframes(doc) {
       return (doc.layers || []).some(l => (l.sprites || []).some(s => s.keyframes &&
         Object.keys(s.keyframes).some(k => Array.isArray(s.keyframes[k]) && s.keyframes[k].length > 0)));
@@ -8093,7 +8163,7 @@
   const FALLBACK = ${fallbackData};
 
   // ---- JSPen engine (identical to the studio) ----
-${this.getRuntimeSource(withEngine)}
+${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJSON()))}
 
   // ---- Player ----
   class JSPenPlayerCanvas extends PhotoshopCanvas {
