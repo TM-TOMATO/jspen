@@ -15792,6 +15792,33 @@ ${sprite.type === 'text' ? `
     calm(keep) {
       if (keep !== 'preview' && this.app.moduleEngine.active) this.app.toggleModulePreview(false);
       if (keep !== 'node' && this.app.editorView !== 'canvas') this.app.setEditorView('canvas');
+      if (keep !== 'clip' && this.app.doc._clipEdit) { this.app.doc.editClip(null); this.app.refreshUI(); this.app.timeline.render(); }
+    }
+
+    // The text the node steps wire to (made if the text step was skipped).
+    ensureText() {
+      if (this.sprites().some(sp => sp.type === 'text')) return;
+      const doc = this.app.doc, r = this.rect();
+      const layer = doc.getSelectedLayer() || doc.layers[0];
+      if (!layer) return;
+      layer.addSprite({ name: '눌러 보세요', type: 'text', text: '눌러 보세요', x: Math.round(doc.width / 2), y: Math.round((r ? r.y + r.height : doc.height / 2) + 80), width: 240, height: 48, fill: '#ffffff', fontSize: 28 });
+      doc.saveState();
+      this.app.refreshUI();
+    }
+
+    // Wires of a kind in the node graph (the graph is rebuilt from the document).
+    wireCount(...kinds) {
+      const ne = this.app.nodeEditor;
+      return ne ? ne.wires.filter(w => kinds.includes(w.kind)).length : 0;
+    }
+
+    port(sp, name) {
+      return sp ? document.querySelector(`#sp_${CSS.escape(sp.id)} .graph-port[data-port="${name}"]`) : null;
+    }
+
+    clipKeys() {
+      const c = this.app.doc.editingClip;
+      return c ? c.slots.reduce((n, sl) => n + Object.values(sl.tracks || {}).reduce((k, t) => k + t.filter(x => x.frame > 0).length, 0), 0) : 0;
     }
 
     steps() {
@@ -15801,7 +15828,7 @@ ${sprite.type === 'text' ? `
       return [
         // ---- 기본 ---------------------------------------------------------
         { part: '기본', title: 'JSPen에 오신 것을 환영합니다',
-          text: '코드 없이 버튼과 목록만으로 움직이는 웹 화면을 만드는 도구입니다. 기본 → 움직임 → 상호작용 → 웹으로 순서로, 사각형과 글자 하나로 직접 따라 해요(약 5분). 언제든 ✕로 닫고 도움말(H) 메뉴에서 다시 열 수 있어요.' },
+          text: '코드 없이 버튼·목록·노드만으로 움직이는 웹 화면을 만드는 도구입니다. 기본 → 움직임 → 상호작용 → 노드 → 클립 → 웹으로 순서로, 사각형과 글자 하나로 직접 따라 해요(약 10분). 언제든 ✕로 닫고 도움말(H) 메뉴에서 다시 열 수 있어요.' },
         { part: '기본', title: '가운데: 캔버스', target: () => q('#viewportContainer'),
           text: '만든 결과가 그대로 보이는 화면입니다. 휠로 확대·축소하고, 스페이스를 누른 채 끌면(또는 휠 버튼을 누른 채 끌면) 화면을 옮깁니다. Ctrl+0은 화면에 맞추기입니다.' },
         { part: '기본', title: '사각형 그리기',
@@ -15853,29 +15880,88 @@ ${sprite.type === 'text' ? `
           target: () => modBtn(this.sprites().find(sp => sp.type === 'text') || this.rect()),
           around: () => this.row(this.sprites().find(sp => sp.type === 'text') || this.rect()),
           modalTarget: inModal('action_rules'), modalHint: '밝게 표시된 "동작 블록 (언제 → 무엇을)"을 누르세요.',
-          text: '이번엔 코드 없이 "클릭하면 ~한다"를 만들어요. 방금 쓴 글자 줄의 +fx를 누르고 "동작 블록 (언제 → 무엇을)"을 고르세요.',
+          text: '이번엔 코드 없이 "클릭하면 ~한다"를 만들어요. 방금 쓴 글자 줄의 +fx를 누르고 "동작 블록 (언제 → 무엇을)"을 고르세요. 모듈 목록 위쪽의 "기본 블록" 탭에는 이렇게 무엇이든 조합할 수 있는 블록이 모여 있어요.',
           task: true, begin: () => { this.ensureRect(); this.base = this.counts(); }, done: () => this.counts().actions > this.base.actions },
         { part: '상호작용', title: '동작 쌓기',
           target: () => { const l = q('#inspectorContainer .jspen-action-list'); return (l && l.closest('.ps-prop-section')) || l; },
           begin: () => { this.showModule(m => m.type === 'action_rules'); this.base = this.counts(); },
           text: '발동 조건은 "클릭했을 때"이고, 아래 동작이 위에서부터 차례로 실행됩니다. 1번 동작의 대상을 사각형으로 바꾸면 글자를 눌러 사각형을 움직여요. "＋ 동작 추가…"에서 회전·색·글자 바꾸기 같은 동작을 하나 더 쌓아 보세요. ▲▼로 순서를 바꿉니다.',
           task: true, done: () => this.counts().actionSteps > this.base.actionSteps },
-        { part: '상호작용', title: '여러 개를 함께: 신호', target: () => q('#modCondSection'), begin: () => this.showModule(m => m.type === 'action_rules'),
-          text: '동작 중 "신호 보내기"를 쓰고, 다른 모듈의 발동 조건을 "신호를 받았을 때"로 고르면 버튼 하나로 여러 스프라이트를 움직일 수 있어요. 신호와 변수 이름은 목록에서 고르고, 새 이름은 "＋ 새 신호 만들기…"로 한 번만 정합니다. 결과는 Ctrl+Space로 바로 확인하세요.' },
-        { part: '상호작용', title: '연결해서 보기: 노드', keep: 'node',
-          target: () => this.app.isNodeMode ? q('#nodeEditorContainer') : q('#editorTabs .jspen-editor-tab[data-view="node"]'),
-          hint: () => this.app.isNodeMode ? '다 봤으면 "캔버스" 탭(또는 Shift+Tab)으로 돌아오세요.' : '"모듈 노드" 탭을 누르세요.',
-          text: '캔버스 위의 "모듈 노드" 탭(Shift+Tab)을 누르면 모듈들이 선으로 이어진 노드로 보입니다. 출력(OUTPUT)에 이어진 모듈만 실행되고, 계산 노드의 값을 다른 노드의 설정 소켓에 이을 수 있어요. "◫ 나란히"를 누르면 캔버스와 노드를 함께 봅니다.',
-          task: true, begin: () => { this.saw = this.app.isNodeMode; },
-          done: () => { if (this.app.isNodeMode) this.saw = true; return this.saw && !this.app.isNodeMode; } },
+
+        // ---- 노드 ---------------------------------------------------------
+        { part: '노드', title: '캔버스와 노드를 나란히', keep: 'node',
+          target: () => this.app.editorView === 'split' ? q('#nodeEditorContainer') : q('#editorTabs [data-view="split-toggle"]'),
+          hint: () => this.app.editorView === 'split' ? '' : '캔버스 위의 "◫ 나란히"를 누르세요.',
+          text: '"◫ 나란히"를 누르면 왼쪽에 캔버스, 오른쪽에 노드 그래프가 함께 보입니다. 노드의 선은 모두 문서에 저장되는 실제 설정이에요. 캔버스에서 바꾸면 노드가, 노드에서 바꾸면 캔버스가 따라옵니다.',
+          task: true, begin: () => { this.ensureText(); }, done: () => this.app.editorView === 'split' },
+        { part: '노드', title: '선 긋기: 클릭하면 움직이기', keep: 'node',
+          target: () => this.port(this.sprites().find(sp => sp.type === 'text'), 'evt_on_click') || q('#nodeEditorContainer'),
+          around: () => q('#nodeEditorContainer'),
+          hint: () => '글자 노드의 노란 "클릭 →" 점을 끌어 사각형 모듈 노드의 "← 언제"에 놓으세요.',
+          text: '노란 선은 "언제"입니다. 글자 노드의 "클릭 →"을 사각형에 붙인 펄스 모듈의 "← 언제"에 이어 보세요. 다른 스프라이트끼리라서 신호가 자동으로 만들어지고, 펄스의 발동 조건이 "신호를 받았을 때"로 바뀝니다. 선을 클릭하면 다시 끊어져요.',
+          task: true,
+          begin: () => {
+            this.ensureText();
+            if (this.app.editorView === 'canvas') this.app.setEditorView('split');
+            this.app.doc.nodeView = 'all';
+            this.app.refreshUI();
+            setTimeout(() => this.app.nodeEditor.fitView(), 50);
+            this.base = this.wireCount('event', 'signal');
+          },
+          done: () => this.wireCount('event', 'signal') > this.base },
+        { part: '노드', title: '값 선과 보라색 표시', keep: 'node',
+          target: () => this.port(this.rect(), 'val_x') || q('#nodeEditorContainer'),
+          around: () => q('#nodeEditorContainer'),
+          hint: () => '사각형 노드의 보라 "X 위치 →" 점을 끌어 글자 노드의 "← Y 위치"에 놓으세요.',
+          text: '보라 선은 값입니다. 사각형의 "X 위치 →"를 글자의 "← Y 위치"에 이으면 값 연결 모듈이 생겨, 사각형을 좌우로 옮길수록 글자가 위아래로 움직여요. 이제 글자의 Y 칸이 보라색으로 채워집니다: 모듈이 정하는 값이라 캔버스에서 끌 수 없고, 끌면 "연결 끊고 직접 값으로"를 고를 수 있어요. 테두리만 보라색이면 모듈이 움직임을 더하는 값이라 그대로 옮길 수 있습니다.',
+          task: true, begin: () => { this.ensureText(); this.base = this.wireCount('value'); }, done: () => this.wireCount('value') > this.base },
+        { part: '노드', title: '흐름과 OUTPUT', keep: 'node', target: () => q('#nodeEditorContainer'),
+          text: '흰 선은 모듈 순서이고, 최종 출력(OUTPUT)까지 이어진 모듈만 작동합니다. 선을 끊으면 그 모듈이 꺼진 채로 저장되고, 다시 이으면 켜져요. 빈 곳을 오른쪽 클릭(Shift+A)하면 노드를 추가하고, 툴바에서 "선택한 것과 이어진 것 / 전체" 보기를 고릅니다. 스프라이트 노드의 +는 모든 속성과 이벤트를 보여 줘요.' },
+
+        // ---- 클립 ---------------------------------------------------------
+        { part: '클립', title: '움직임 묶음: 클립 만들기', keep: 'clip', target: () => q('#tlClip'),
+          text: '클립은 키프레임 움직임 하나를 묶은 것입니다. 타임라인 머리의 목록에서 "+ 새 클립"을 고르고 이름을 정하세요(예: 튀어 오르기). 그러면 타임라인이 그 클립을 편집합니다.',
+          task: true, done: () => !!this.app.doc.editingClip },
+        { part: '클립', title: '클립에 움직임 넣기', keep: 'clip',
+          target: () => this.app.doc.currentFrame > 0 ? q('#viewportContainer') : q('#tlRulerArea'),
+          hint: () => this.app.doc.currentFrame > 0 ? '이 프레임에서 사각형을 끌어 옮기세요.' : '먼저 눈금자에서 15 근처를 누르세요.',
+          text: '눈금자에서 15프레임쯤을 누른 뒤 캔버스에서 사각형을 끌어 옮기세요. 클립을 편집하는 동안에는 옮길 때마다 클립의 키가 찍혀요. 클립은 "상대값"이라 사각형이 있던 자리에서부터의 움직임으로 저장되고, 다른 스프라이트에도 쓸 수 있습니다.',
+          task: true,
+          begin: () => {
+            this.ensureRect();
+            const d = this.app.doc, r = this.rect();
+            // Skipped "클립 만들기": make one so there is a clip to put keys in.
+            if (!d.editingClip) {
+              const c = d.addClip('클립 ' + ((d.clips || []).length + 1), 'relative', 30);
+              d.saveState();
+              d.editClip(c.id);
+              this.app.timeline.render();
+              StudioToast.show(`연습용 클립 '${c.name}'을(를) 만들어 두었어요.`);
+            }
+            if (r) d.selectedSpriteId = r.id;
+            this.app.refreshUI();
+            this.base = this.clipKeys();
+          },
+          done: () => this.clipKeys() > this.base },
+        { part: '클립', title: '클립 불러오기: 클립 재생 모듈', target: () => modBtn(this.rect()), around: () => this.row(this.rect()),
+          modalTarget: inModal('clip_player'), modalHint: '밝게 표시된 "클립 재생"을 누르세요.',
+          text: '타임라인은 문서 타임라인으로 돌아왔어요. 이제 사각형 줄의 +fx에서 "클립 재생"을 고르세요. 방금 만든 클립이 골라져 있습니다.',
+          task: true, begin: () => { this.ensureRect(); this.base = this.sprites().reduce((n, sp) => n + (sp.modules || []).filter(m => m.type === 'clip_player').length, 0); },
+          done: () => this.sprites().reduce((n, sp) => n + (sp.modules || []).filter(m => m.type === 'clip_player').length, 0) > this.base },
+        { part: '클립', title: '클립 재생 설정',
+          target: () => { const f = q('#inspectorContainer [data-param-key="playMode"]'); return (f && f.closest('.ps-prop-section')) || q('#inspectorContainer'); },
+          begin: () => this.showModule(m => m.type === 'clip_player'),
+          text: '재생 방식(한 번·반복·왕복·거꾸로·조건 동안만), 적용 대상(레이어 전체나 이름 패턴이면 대상마다 시차), 발동 조건을 정합니다. "조건 동안만"과 "마우스를 올렸을 때"를 고르면 올리면 재생, 떼면 되감기예요. 동작 블록의 "클립 재생" 단계로 클립을 차례로 이을 수도 있습니다. Ctrl+Space로 확인해 보세요.' },
 
         // ---- 웹으로 -------------------------------------------------------
         { part: '웹으로', title: '화면 크기별 배치: 반응형', target: () => q('.jspen-view-switch'),
           text: '메뉴바 오른쪽에서 데스크톱 / 태블릿 / 모바일을 고르면 화면마다 위치·크기·글자 크기·표시 여부를 따로 정할 수 있어요. 🔗가 켜져 있으면 한 화면에서 옮기거나 키운 만큼 다른 화면에도 화면 폭 비율대로 반영됩니다. 캔버스 크기와 "화면 폭" 슬라이더는 아무것도 선택하지 않았을 때 속성창 맨 위에 있어요.' },
+        { part: '웹으로', title: '스크롤로 재생', target: () => q('#tlDriver'),
+          text: '문서 타임라인을 "스크롤로 재생"으로 바꾸면 웹페이지 맨 위가 0프레임, 맨 아래가 마지막 프레임이 돼요. 내리면 장면이 진행되는 페이지를 키프레임만으로 만듭니다. 클립 하나만 스크롤에 맞추려면 값 연결의 입력 "스크롤 진행률"을 출력 "클립 재생 위치"에 보내세요.' },
         { part: '웹으로', title: '웹 미리보기와 내보내기', target: () => q('#btnOptWebPreview'),
-          text: '웹 미리보기(Alt+W)는 새 창에서 실제 웹페이지처럼 열어 봅니다. 내보내기는 웹(W) 메뉴의 "웹사이트 (HTML) 내보내기"(글자 선택·검색·링크가 되는 진짜 HTML)와 Ctrl+E(캔버스 JS) 두 가지예요. 작업 파일은 Ctrl+S로 .jspen에 저장합니다.' },
+          text: '웹 미리보기(Alt+W)는 새 창에서 실제 웹페이지처럼 열어 봅니다. 내보내기는 웹(W) 메뉴의 "웹사이트 (HTML) 내보내기"(글자 선택·검색·링크가 되는 진짜 HTML)와 Ctrl+E(캔버스 JS) 두 가지예요. 문서가 쓰는 모듈의 코드만 들어가서 가볍습니다. 작업 파일은 Ctrl+S로 .jspen에 저장해요.' },
         { part: '웹으로', title: '더 알아보기', target: () => q('#topMenuBar .ps-menu-items'),
-          text: '파일(F) > 템플릿 갤러리에서 완성된 랜딩 페이지로 시작할 수 있고, 속성 칸 옆의 ◇를 누르거나 칸 위에서 I를 누르면 지금 프레임에 키가 찍혀요(색도 됩니다). 단축키는 도움말(H) > 단축키 보기, 이 튜토리얼은 도움말(H) > 튜토리얼 시작하기에서 다시 볼 수 있어요.' }
+          text: '파일(F) > 템플릿 갤러리에서 완성된 랜딩 페이지로 시작할 수 있어요. 속성 칸 옆의 ◇를 누르거나 칸 위에서 I를 누르면 지금 프레임에 키가 찍힙니다. 단축키는 도움말(H) > 단축키 보기, 이 튜토리얼은 도움말(H) > 튜토리얼 시작하기에서 다시 볼 수 있어요.' }
       ];
     }
 
@@ -16058,7 +16144,7 @@ ${sprite.type === 'text' ? `
       const box = document.createElement('div');
       box.className = 'jspen-tutorial-offer';
       box.innerHTML = '<div class="jspen-tutorial-title">처음이신가요?</div>' +
-        '<div class="jspen-tutorial-text">5분 튜토리얼로 사각형과 글자에 움직임과 클릭 동작을 붙이고, 웹으로 내보내는 법까지 익혀 보세요.</div>' +
+        '<div class="jspen-tutorial-text">10분 튜토리얼로 사각형과 글자에 움직임과 클릭 동작을 붙이고, 노드로 잇고, 클립으로 움직임을 묶어 웹으로 내보내는 법까지 익혀 보세요.</div>' +
         '<div class="jspen-tutorial-actions"><button type="button" class="btn btn-secondary btn-sm" data-offer="no">괜찮아요</button>' +
         '<button type="button" class="btn btn-primary btn-sm" data-offer="yes">튜토리얼 시작</button></div>';
       document.body.appendChild(box);
