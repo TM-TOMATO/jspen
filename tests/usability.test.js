@@ -199,8 +199,7 @@ test('nodes: inputs on the left edge, outputs on the right, named for what they 
   // a wire from the math value into a setting sets that setting
   const speed = await page.evaluate(() => {
     const ne = jspenApp.nodeEditor;
-    ne.wires.push({ id: 'wv', fromNode: 'node_m0', fromPort: 'Result', toNode: 'node_m2', toPort: 'param_speed' });
-    ne.render();
+    ne.connect('node_m0', 'Result', 'node_m2', 'param_speed');
     return jspenApp.doc.findSpriteById('s').modules[2].params.speed;
   });
   assert.equal(speed, 12);

@@ -805,6 +805,25 @@
     },
 
     // 4. Timing & Control
+    clip_player: {
+      category: 'timing', name: '클립 재생', icon: 'CLIP',
+      description: '타임라인에서 만든 클립(움직임 묶음)을 불러와 재생합니다. 같은 클립을 여러 스프라이트에 시차를 두고 쓸 수도 있습니다.',
+      defaultParams: { condition: 'always', clipId: '', applyTo: 'original', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
+        position: 'time', playMode: 'once', speed: 1, retrigger: 'restart', atEnd: 'hold', endSignal: '' },
+      paramOptions: {
+        applyTo: [['original', '원래 대상 (클립을 만든 스프라이트)'], ['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어 전체'], ['name', '이름에 글자가 들어간 스프라이트']],
+        position: [['time', '시간에 따라 재생'], ['input', '입력 값으로 위치 정하기 (0~1, 앞 모듈이나 연결된 값)']],
+        playMode: [['once', '한 번'], ['loop', '반복'], ['pingpong', '왕복'], ['reverse', '거꾸로 한 번'], ['while', '조건 동안만 (조건이 꺼지면 되감기)']],
+        retrigger: [['restart', '처음부터 다시'], ['ignore', '무시'], ['flip', '지금 위치에서 반대 방향으로']],
+        atEnd: [['hold', '마지막 값 유지'], ['reset', '원래 값으로']]
+      },
+      paramLabels: { clipId: '클립', applyTo: '적용 대상', targetSpriteId: '대상 스프라이트', targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자',
+        stagger: '대상마다 시차 (초)', position: '재생 위치', playMode: '재생 방식', speed: '속도 (배)', retrigger: '다시 발동하면', atEnd: '끝나면', endSignal: '끝나면 보낼 신호' },
+      paramTypes: { clipId: 'clip', targetSpriteId: 'sprite', targetLayerId: 'layer', targetName: 'text', endSignal: 'signal-out' },
+      paramRanges: { stagger: [0, 5, 0.05], speed: [0.05, 10, 0.05] },
+      paramShowIf: { targetSpriteId: ['applyTo', 'sprite'], targetLayerId: ['applyTo', 'layer'], targetName: ['applyTo', 'name'], stagger: ['applyTo', 'layer', 'name'],
+        playMode: ['position', 'time'], speed: ['position', 'time'], retrigger: ['position', 'time'] }
+    },
     timeline_keyframes: {
       category: 'timing', name: '타임라인 키프레임', icon: 'TL',
       description: '타임라인에 기록된 키프레임 보간 애니메이션을 모듈 단위로 실행하고 제어합니다.',
@@ -961,7 +980,7 @@
     value_link: {
       category: 'logic', name: '값 연결 (입력 → 가공 → 출력)', icon: 'VAL',
       description: '입력 값(마우스, 스크롤, 시간, 변수, 다른 스프라이트…)을 가공 목록대로 바꿔 이 스프라이트나 다른 스프라이트들의 속성, 색, 글자, 변수로 보냅니다.',
-      defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x',
+      defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x', sourceClipId: '', outClipId: '',
         steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 800, outMin: 0, outMax: 1, clamp: true, ease: 'linear' }],
         sourceWhen: 'always', sourceRadius: 120, sourceValue: 0,
         target: 'self', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
@@ -973,27 +992,27 @@
           ['key_held', '키를 누르고 있음 (1/0)'], ['in_view', '화면에 조금이라도 보임 (1/0)'], ['wheel_delta', '이번 프레임의 휠 움직임'], ['constant', '고정값'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
-          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
+          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['clip_progress', '클립 진행률 (0~1)'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
         sourceProp: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
           ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백']],
         target: [['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어의 모든 스프라이트'], ['name', '이름에 글자가 들어간 스프라이트 모두']],
         outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
-          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['visible', '보이기 (0이면 숨김)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
+          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['visible', '보이기 (0이면 숨김)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)'], ['clipPosition', '클립 재생 위치 (0~1)']],
         outputMode: [['set', '그 값으로 정하기'], ['add', '원래 값에 더하기'], ['multiply', '원래 값에 곱하기']],
         signalWhen: [['rise', '0에서 바뀔 때'], ['fall', '0으로 돌아갈 때'], ['while', '0이 아닌 동안 매 프레임'], ['change', '값이 바뀔 때마다']],
         textMode: [['number', '숫자로'], ['reveal', '원래 글자의 앞에서부터 그 수만큼']],
         sourceWhen: [['always', '항상'], ['hover', '마우스가 올라와 있을 때만 (아니면 0)'], ['near', '마우스가 가까울 때만 (아니면 0)']],
         onStop: [['hold', '그 자리에 멈춤'], ['reset', '바로 원래대로'], ['ease', '부드럽게 원래대로']]
       },
-      paramLabels: { sourceValue: '값', source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
+      paramLabels: { sourceValue: '값', source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceClipId: '읽을 클립', outClipId: '움직일 클립', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
         onStop: '멈추면 (더하기·곱하기)', returnTime: '돌아가는 시간 (초)', target: '보낼 대상', targetSpriteId: '대상 스프라이트',
         targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자', stagger: '대상마다 입력에 더할 값 (시차)', outputProperty: '출력', outputMode: '쓰는 방식', outVar: '넣을 변수',
         outColorMin: '0일 때 색 (비우면 지금 색)', outColorMax: '1일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자',
         outSignal: '보낼 신호 ({value} 자리에 값)', signalWhen: '보내는 때', textMode: '글자 모양', textSeparator: '천 단위 쉼표', textCursor: '커서 글자', sourceKey: '키' },
-      paramTypes: { outSignal: 'signal-out', sourceKey: 'key', textCursor: 'text', varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
+      paramTypes: { sourceClipId: 'clip', outClipId: 'clip', outSignal: 'signal-out', sourceKey: 'key', textCursor: 'text', varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
       paramEmpty: { outSignal: '고르세요', outColorMin: '지금 색', varName: '고르세요', outVar: '고르세요', sourceSpriteId: '이 스프라이트', targetSpriteId: '고르세요', targetLayerId: '이 레이어' },
       paramShowIf: {
-        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'],
+        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'], sourceClipId: ['source', 'clip_progress'], outClipId: ['outputProperty', 'clipPosition'],
         sourceRadius: ['sourceWhen', 'near'], sourceKey: ['source', 'key_held'], sourceValue: ['source', 'constant'],
         outSignal: ['outputProperty', 'signal'], signalWhen: ['outputProperty', 'signal'], textMode: ['outputProperty', 'text'],
         textSeparator: ['textMode', 'number'], textCursor: ['textMode', 'reveal'], onStop: ['outputMode', 'add', 'multiply'], returnTime: ['onStop', 'ease'],
@@ -1367,29 +1386,29 @@
       if (this.keyframes[prop].length === 0) delete this.keyframes[prop];
     }
 
+    // A track's value at a frame (keys sorted by frame).
+    static trackValue(kfs, frame) {
+      if (frame <= kfs[0].frame) return kfs[0].value;
+      if (frame >= kfs[kfs.length - 1].frame) return kfs[kfs.length - 1].value;
+      for (let i = 0; i < kfs.length - 1; i++) {
+        const k0 = kfs[i], k1 = kfs[i + 1];
+        if (frame >= k0.frame && frame <= k1.frame) {
+          let t = (frame - k0.frame) / ((k1.frame - k0.frame) || 1);
+          if (k1.ease === 'ease' || !k1.ease) t = t * t * (3 - 2 * t);
+          else if (k1.ease === 'step') t = 0;
+          else if (k1.ease === 'in') t = t * t;
+          else if (k1.ease === 'out') t = 1 - (1 - t) * (1 - t);
+          return typeof k0.value === 'string' ? Sprite.mixHex(k0.value, k1.value, t) : k0.value + (k1.value - k0.value) * t;
+        }
+      }
+      return kfs[kfs.length - 1].value;
+    }
+
     evaluateKeyframes(frame) {
       for (const prop in this.keyframes) {
         const kfs = this.keyframes[prop];
         if (!kfs || kfs.length === 0) continue;
-        let val = kfs[0].value;
-        if (frame <= kfs[0].frame) {
-          val = kfs[0].value;
-        } else if (frame >= kfs[kfs.length - 1].frame) {
-          val = kfs[kfs.length - 1].value;
-        } else {
-          for (let i = 0; i < kfs.length - 1; i++) {
-            const k0 = kfs[i], k1 = kfs[i + 1];
-            if (frame >= k0.frame && frame <= k1.frame) {
-              let t = (frame - k0.frame) / (k1.frame - k0.frame);
-              if (k1.ease === 'ease' || !k1.ease) t = t * t * (3 - 2 * t);
-              else if (k1.ease === 'step') t = 0;
-              else if (k1.ease === 'in') t = t * t;
-              else if (k1.ease === 'out') t = 1 - (1 - t) * (1 - t);
-              val = typeof k0.value === 'string' ? Sprite.mixHex(k0.value, k1.value, t) : k0.value + (k1.value - k0.value) * t;
-              break;
-            }
-          }
-        }
+        const val = Sprite.trackValue(kfs, frame);
         const t = Sprite.modTrack(prop);
         if (t) {
           // A module setting: the module reads it on its next run.
@@ -2289,7 +2308,167 @@
 
     setFrame(frame) {
       this.currentFrame = Math.max(0, Math.min(this.totalFrames, frame));
+      if (this._clipEdit) { this.showClipFrame(this.currentFrame); return; }
       this.layers.forEach(l => l.evaluateKeyframes(this.currentFrame));
+    }
+
+    // ---------------- Clips ----------------
+    // A clip owns its keyframes: { id, name, color, length, mode, slots:
+    // [{ id, name, spriteId, tracks }] }. mode 'relative' adds positions and
+    // angles to the sprite's own values and multiplies sizes, so one clip can
+    // move any sprite from where it is; 'absolute' uses the values as they are.
+    static cleanClips(list) {
+      if (!Array.isArray(list)) return [];
+      const num = Sprite.num, str = Sprite.str;
+      const track = kfs => (Array.isArray(kfs) ? kfs : []).filter(k => k && isFinite(k.frame) && (typeof k.value === 'number' || typeof k.value === 'string'))
+        .map(k => ({ frame: Math.max(0, Math.round(Number(k.frame))), value: typeof k.value === 'number' ? k.value : String(k.value), ease: ['ease', 'linear', 'step', 'in', 'out'].includes(k.ease) ? k.ease : 'ease' }))
+        .sort((a, b) => a.frame - b.frame);
+      return list.filter(c => c && typeof c === 'object').map(c => ({
+        id: str(c.id) || 'clip_' + Math.random().toString(36).slice(2, 9),
+        name: str(c.name) || '클립',
+        color: str(c.color) || '#a78bfa',
+        length: Math.max(1, Math.round(num(c.length, 30))),
+        mode: c.mode === 'absolute' ? 'absolute' : 'relative',
+        slots: (Array.isArray(c.slots) ? c.slots : []).filter(sl => sl && typeof sl === 'object').map(sl => ({
+          id: str(sl.id) || 'slot_' + Math.random().toString(36).slice(2, 9),
+          name: str(sl.name) || '',
+          spriteId: str(sl.spriteId) || '',
+          tracks: Object.fromEntries(Object.entries(sl.tracks || {}).map(([k, v]) => [String(k), track(v)]).filter(([, v]) => v.length))
+        }))
+      }));
+    }
+
+    getClip(id) { return (this.clips || []).find(c => c.id === id) || null; }
+
+    addClip(name, mode = 'relative', length = 30) {
+      const clip = { id: 'clip_' + Math.random().toString(36).slice(2, 9), name: name || '클립 ' + ((this.clips || []).length + 1),
+        color: ['#a78bfa', '#38bdf8', '#34d399', '#fbbf24', '#f472b6'][(this.clips || []).length % 5], length: Math.max(1, Math.round(length)), mode, slots: [] };
+      (this.clips || (this.clips = [])).push(clip);
+      return clip;
+    }
+
+    // Where the timeline's keys go: the document timeline (sprite.keyframes)
+    // or, while a clip is being edited, the sprite's slot in that clip.
+    keyStore(sprite, create = false) {
+      if (!this._clipEdit || !sprite) return sprite ? sprite.keyframes : {};
+      const clip = this.getClip(this._clipEdit.clipId);
+      if (!clip) return {};
+      let slot = clip.slots.find(sl => sl.spriteId === sprite.id);
+      if (!slot && create) { slot = { id: 'slot_' + Math.random().toString(36).slice(2, 9), name: sprite.name, spriteId: sprite.id, tracks: {} }; clip.slots.push(slot); }
+      return slot ? slot.tracks : {};
+    }
+
+    // Keys in a relative clip are differences from the sprite's own value.
+    clipKeyValue(sprite, prop, value) {
+      const clip = this._clipEdit && this.getClip(this._clipEdit.clipId);
+      if (!clip || clip.mode !== 'relative' || typeof value !== 'number') return value;
+      const base = this._clipEdit.base.get(sprite.id);
+      if (!base || base[prop] === undefined) return value;
+      return DocumentModel.relativeProps().mul.includes(prop) ? (base[prop] ? value / base[prop] : 1) : DocumentModel.relativeProps().add.includes(prop) ? value - base[prop] : value;
+    }
+
+    static relativeProps() { return { add: ['x', 'y', 'rotation'], mul: ['scaleX', 'scaleY', 'width', 'height'] }; }
+
+    addKey(sprite, prop, frame, value, ease = 'ease') {
+      if (!this._clipEdit) { sprite.addKeyframe(prop, frame, value, ease); return; }
+      const tracks = this.keyStore(sprite, true);
+      const v = this.clipKeyValue(sprite, prop, value);
+      const list = tracks[prop] || (tracks[prop] = []);
+      const at = list.find(k => k.frame === frame);
+      if (at) { at.value = v; at.ease = ease; } else { list.push({ frame, value: v, ease }); list.sort((a, b) => a.frame - b.frame); }
+    }
+
+    removeKey(sprite, prop, frame) {
+      if (!this._clipEdit) { sprite.removeKeyframe(prop, frame); return; }
+      const tracks = this.keyStore(sprite);
+      if (!tracks[prop]) return;
+      tracks[prop] = tracks[prop].filter(k => k.frame !== frame);
+      if (!tracks[prop].length) delete tracks[prop];
+    }
+
+    // Edit a clip on the timeline: the ruler becomes the clip's length and
+    // the sprites show the clip from their own values (kept in base, put
+    // back when editing ends). null: back to the document timeline.
+    editClip(clipId) {
+      if (this._clipEdit) {
+        for (const [id, b] of this._clipEdit.base) { const sp = this.findSpriteById(id); if (sp) { Object.assign(sp, b); sp.resetRuntime && sp.resetRuntime(); sp._wrapCache = null; } }
+        this.totalFrames = this._clipEdit.totalFrames;
+        this.currentFrame = Math.min(this._clipEdit.frame, this.totalFrames);
+        this._clipEdit = null;
+        this.layers.forEach(l => l.evaluateKeyframes(this.currentFrame));
+      }
+      const clip = clipId && this.getClip(clipId);
+      if (!clip) return;
+      const base = new Map();
+      for (const l of this.layers) for (const sp of l.sprites) base.set(sp.id, DocumentModel.clipBaseOf(sp));
+      this._clipEdit = { clipId: clip.id, base, totalFrames: this.totalFrames, frame: this.currentFrame };
+      this.totalFrames = clip.length;
+      this.setFrame(0);
+    }
+
+    get editingClip() { return this._clipEdit ? this.getClip(this._clipEdit.clipId) : null; }
+
+    static clipBaseOf(sp) {
+      const b = {};
+      for (const k of ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'opacity', 'fill', 'stroke', 'fontSize', 'cornerRadius', 'strokeWidth']) if (sp[k] !== undefined) b[k] = sp[k];
+      return b;
+    }
+
+    // While editing a clip: every sprite = its own values + the clip at this frame.
+    showClipFrame(frame) {
+      const ed = this._clipEdit, clip = ed && this.getClip(ed.clipId);
+      if (!clip) return;
+      const rel = DocumentModel.relativeProps();
+      for (const [id, b] of ed.base) {
+        const sp = this.findSpriteById(id);
+        if (!sp) continue;
+        Object.assign(sp, b);
+        const slot = clip.slots.find(sl => sl.spriteId === id);
+        for (const [prop, kfs] of Object.entries((slot && slot.tracks) || {})) {
+          if (!kfs.length || Sprite.modTrack(prop)) continue;
+          const v = Sprite.trackValue(kfs, frame);
+          if (clip.mode === 'relative' && typeof v === 'number' && rel.add.includes(prop)) sp[prop] = b[prop] + v;
+          else if (clip.mode === 'relative' && typeof v === 'number' && rel.mul.includes(prop)) sp[prop] = b[prop] * v;
+          else sp[prop] = v;
+        }
+        if (sp.resetRuntime) sp.resetRuntime();
+        sp._wrapCache = null;
+      }
+    }
+
+    // Move the document timeline's keys between two frames of some sprites
+    // into a new clip (frames start again at 0).
+    clipFromRange(spriteIds, start, end, name, mode = 'relative') {
+      start = Math.max(0, Math.round(start)); end = Math.max(start + 1, Math.round(end));
+      const clip = this.addClip(name, mode, end - start);
+      for (const id of spriteIds) {
+        const sp = this.findSpriteById(id);
+        if (!sp) continue;
+        const tracks = {};
+        for (const [prop, kfs] of Object.entries(sp.keyframes || {})) {
+          if (!Array.isArray(kfs) || !kfs.length) continue;
+          const inside = kfs.filter(k => k.frame >= start && k.frame <= end);
+          if (!inside.length) continue;
+          const v0 = Sprite.trackValue(kfs, start);
+          const rel = DocumentModel.relativeProps();
+          const conv = v => mode !== 'relative' || typeof v !== 'number' ? v : rel.add.includes(prop) ? v - v0 : rel.mul.includes(prop) ? (v0 ? v / v0 : 1) : v;
+          const list = inside.map(k => ({ frame: k.frame - start, value: conv(k.value), ease: k.ease || 'ease' }));
+          if (list[0].frame > 0) list.unshift({ frame: 0, value: conv(v0), ease: 'ease' });
+          tracks[prop] = list;
+          sp.keyframes[prop] = kfs.filter(k => k.frame < start || k.frame > end);
+          if (!sp.keyframes[prop].length) { delete sp.keyframes[prop]; if (v0 !== undefined && mode === 'relative' && !Sprite.modTrack(prop)) sp[prop] = v0; }
+        }
+        if (Object.keys(tracks).length) clip.slots.push({ id: 'slot_' + Math.random().toString(36).slice(2, 9), name: sp.name, spriteId: sp.id, tracks });
+      }
+      return clip;
+    }
+
+    // "스크롤로 재생": the playhead follows the page scroll (top = 0, bottom = last frame).
+    followScroll(scrollY, viewportHeight) {
+      const range = Math.max(1, (this.height || 0) - (viewportHeight || 0));
+      const f = Math.round(Math.max(0, Math.min(1, (scrollY || 0) / range)) * this.totalFrames);
+      if (f !== this.currentFrame) { this.setFrame(f); return true; }
+      return false;
     }
 
     stepFrame(delta = 1) {
@@ -2452,10 +2631,12 @@
     restoreHistoryEntry(entry) {
       const selLayerId = this.selectedLayerId, selSpriteId = this.selectedSpriteId;
       const frame = this.currentFrame;
+      const editing = this._clipEdit ? this._clipEdit.clipId : null;
       this.loadFromData(JSON.parse(entry), false);
       if (selLayerId && this.getLayer(selLayerId)) this.selectedLayerId = selLayerId;
       if (selSpriteId && this.findSpriteById(selSpriteId)) this.selectedSpriteId = selSpriteId;
       this.currentFrame = frame;
+      if (editing && this.getClip(editing)) { this.editClip(editing); this.setFrame(frame); }
     }
 
     // Undo snapshots exclude selection/playhead so selecting does not count as an edit.
@@ -2499,6 +2680,15 @@
       this.fonts = Array.isArray(data.fonts) ? data.fonts.filter(f => f && f.family && f.src).map(f => ({ family: String(f.family), src: String(f.src) })) : [];
 
       this.layers = (data.layers || []).map(lData => new Layer(lData));
+      // Node graph: where its nodes are and which sprites it shows.
+      this.nodeLayout = {};
+      if (data.nodeLayout && typeof data.nodeLayout === 'object') {
+        for (const [k, v] of Object.entries(data.nodeLayout)) if (v && isFinite(v.x) && isFinite(v.y)) this.nodeLayout[String(k)] = { x: Number(v.x), y: Number(v.y) };
+      }
+      this.nodeView = data.nodeView === 'all' ? 'all' : 'selected';
+      this.clips = DocumentModel.cleanClips(data.clips);
+      this.timelineDriver = data.timelineDriver === 'scroll' ? 'scroll' : 'time';
+      this._clipEdit = null;
       this.selectedLayerId = str(data.selectedLayerId) || (this.layers.length > 0 ? this.layers[0].id : null);
       const selL = this.getSelectedLayer();
       this.selectedSpriteId = selL && selL.sprites.length > 0 ? selL.sprites[0].id : null;
@@ -2854,6 +3044,19 @@
     }
 
     _toJSONRaw() {
+      if (this._clipEdit) {
+        const ed = this._clipEdit;
+        this._clipEdit = null;
+        const show = new Map([...ed.base].map(([id]) => { const sp = this.findSpriteById(id); return [id, sp ? DocumentModel.clipBaseOf(sp) : null]; }));
+        for (const [id, b] of ed.base) { const sp = this.findSpriteById(id); if (sp) Object.assign(sp, b); }
+        const keepTotal = this.totalFrames, keepFrame = this.currentFrame;
+        this.totalFrames = ed.totalFrames; this.currentFrame = Math.min(ed.frame, ed.totalFrames);
+        try { return this._toJSONRaw(); } finally {
+          this.totalFrames = keepTotal; this.currentFrame = keepFrame;
+          for (const [id, b] of show) { const sp = this.findSpriteById(id); if (sp && b) Object.assign(sp, b); }
+          this._clipEdit = ed;
+        }
+      }
       return {
         name: this.name, width: this.width, height: this.height,
         backgroundColor: this.backgroundColor, transparentBackground: this.transparentBackground,
@@ -2865,6 +3068,10 @@
         fonts: (this.fonts || []).map(f => ({ family: f.family, src: f.src })),
         views: JSON.parse(JSON.stringify(this.views || {})),
         linkViews: this.linkViews !== false,
+        nodeLayout: JSON.parse(JSON.stringify(this.nodeLayout || {})),
+        nodeView: this.nodeView === 'all' ? 'all' : 'selected',
+        clips: JSON.parse(JSON.stringify(this.clips || [])),
+        timelineDriver: this.timelineDriver === 'scroll' ? 'scroll' : 'time',
         layers: this.layers.map(l => l.toJSON())
       };
     }
@@ -2887,6 +3094,27 @@
       this.origLayer = null;
       this.origPathPoints = null;
       this.snapGuides = [];
+    }
+
+    // The drag was refused: say which modules set the value and offer a way out.
+    static async explainLock(lock) {
+      const app = window.jspenApp, names = [...new Set(lock.by.map(b => b.label))];
+      const choice = await StudioModal.choose(`${names.join(', ')}이(가) 이 값을 정하고 있어 직접 옮길 수 없습니다.`, [
+        ['unlink', '연결 끊고 직접 값으로', '그 모듈을 끕니다 (노드 그래프에서 OUTPUT과의 연결이 끊깁니다). 다시 이으면 켜집니다.'],
+        ['show', '연결 노드 보기', '노드 그래프에서 그 모듈을 보여줍니다.']
+      ], '모듈이 정하는 값');
+      if (!app || !choice) return;
+      const mods = lock.by.filter(b => b.modId).map(b => app.doc.findSpriteById(b.spriteId)?.modules?.find(m => m.id === b.modId)).filter(Boolean);
+      if (choice === 'unlink') {
+        for (const m of mods) m.enabled = false;
+        app.doc.saveState();
+        StudioToast.show(`${names.join(', ')}을(를) 껐습니다. 이제 옮길 수 있습니다.`);
+      } else if (mods.length) {
+        app.doc.selectedModuleId = mods[0].id;
+        app.doc.selectedNodeId = 'node_' + mods[0].id;
+        if (!app.nodeVisible) app.setEditorView('split');
+      }
+      app.refreshUI();
     }
 
     getTarget() {
@@ -2960,6 +3188,16 @@
       if (target.pathPoints) {
         this.origPathPoints = JSON.parse(JSON.stringify(target.pathPoints));
       }
+      // A place or angle a module overwrites cannot be dragged: a drag there
+      // would jump back as soon as the module runs.
+      this.locked = null;
+      const engine = typeof window !== 'undefined' && window.jspenApp && window.jspenApp.moduleEngine;
+      const props = mode === 'body' ? ['x', 'y'] : mode === 'rot' ? ['rotation'] : [];
+      if (engine && engine.drivers && props.length && typeof target.addKeyframe === 'function') {
+        const drv = engine.drivers(target);
+        const by = props.filter(k => drv[k] && drv[k].state === 'set').flatMap(k => drv[k].by);
+        if (by.length) this.locked = { by, target };
+      }
     }
 
     drag(wx, wy, shiftKey = false) {
@@ -2968,6 +3206,15 @@
       if (!target) return;
       const dx = wx - this.startPos.x;
       const dy = wy - this.startPos.y;
+      if (this.locked) {
+        // A click still selects; a real drag asks what to do.
+        if (Math.hypot(dx, dy) * (window.jspenApp?.renderer?.zoom || 1) < 4) return;
+        const lock = this.locked;
+        this.locked = null;
+        this.mode = null;
+        TransformBox.explainLock(lock);
+        return;
+      }
 
       if (this.mode === 'body') {
         let nx = this.origLayer.x + dx;
@@ -3185,18 +3432,20 @@
         }
       }
 
-      if (this.doc.autoKey && this.doc.isPlaying === false) {
+      // Editing a clip: every change is a key of the clip.
+      const inClip = !!this.doc._clipEdit && typeof target.addKeyframe === 'function';
+      if ((this.doc.autoKey || inClip) && this.doc.isPlaying === false) {
         const frame = this.doc.currentFrame;
-        const tracks = target.keyframes || {};
+        const tracks = (this.doc.keyStore ? this.doc.keyStore(target) : target.keyframes) || {};
         ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height'].forEach(p => {
           if (target[p] === this.origLayer[p]) return;
           const animated = Array.isArray(tracks[p]) && tracks[p].length > 0;
           // Arranging things at frame 0 is layout, not animation: no keys
           // until a property is animated or the playhead is elsewhere.
-          if (!animated && frame === 0) return;
+          if (!animated && frame === 0 && !inClip) return;
           // First key away from frame 0: keep where it started as the start key.
-          if (!animated) target.addKeyframe(p, 0, this.origLayer[p]);
-          target.addKeyframe(p, frame, target[p]);
+          if (!animated && frame !== 0) this.doc.addKey(target, p, 0, this.origLayer[p]);
+          this.doc.addKey(target, p, frame, target[p]);
         });
       }
 
@@ -5222,6 +5471,7 @@
     static actionTakesTime(step) {
       if (!step) return false;
       if (step.type === 'wait') return (Number(step.seconds) || 0) > 0;
+      if (step.type === 'play_clip') return !!step.wait && (step.how || 'play') !== 'stop' && step.how !== 'start' && step.how !== 'end';
       return ['move_by', 'move_to', 'rotate_by', 'scale_to', 'fade_to', 'color_to', 'reset', 'animate_var'].includes(step.type) && (Number(step.duration) || 0) > 0;
     }
 
@@ -5381,6 +5631,29 @@
             this.queueNavigation(this.bus.time + dur / 2, tgt, { smooth: false });
           } else if (typeof this.onNavigateAnchor === 'function') this.onNavigateAnchor(tgt, { smooth: step.transition !== 'instant', duration: dur });
           return true;
+        }
+        case 'play_clip': {
+          const clip = (this.doc.clips || []).find(c => c.id === step.clipId);
+          if (!clip) return true;
+          const key = 'act~' + sprite.id + '~' + clip.id + '~' + (step.applyTo || 'original') + '~' + (step.targetSpriteId || '');
+          this._actClips = this._actClips || {};
+          if (st.from === null) {
+            st.from = true;
+            const run = this._actClips[key] || (this._actClips[key] = { clipId: clip.id, ownerId: sprite.id, t: 0, dir: 0, mode: 'once', total: clip.length,
+              p: { applyTo: step.applyTo || 'original', targetSpriteId: step.targetSpriteId || '' } });
+            run.speed = Math.max(0.01, num(step.speed, 1));
+            const how = step.how || 'play';
+            if (how === 'play') { run.t = 0; run.dir = 1; }
+            else if (how === 'reverse') { run.t = clip.length; run.dir = -1; }
+            else if (how === 'stop') run.dir = 0;
+            else if (how === 'start') { run.t = 0; run.dir = 0; }
+            else if (how === 'end') { run.t = clip.length; run.dir = 0; }
+            run.ended = null;
+          }
+          // "끝날 때까지 기다리기": the next step starts when the clip has ended.
+          if (!step.wait) return true;
+          const run = this._actClips[key];
+          return !run || !run.dir;
         }
         case 'trigger': tgt.runtime.isTriggered = true; this.bus.activeTriggerTargets.add(tgt.id); return true;
         case 'toggle_state': sprite.runtime.toggleState = !!num(step.value); return true;
@@ -5564,6 +5837,11 @@
     writeLinkOutput(tgt, owner, mod, p, v) {
       const prop = p.outputProperty || 'none';
       if (prop === 'none') return;
+      if (prop === 'clipPosition') {
+        const clip = (this.doc.clips || []).find(c => c.id === p.outClipId);
+        if (clip && isFinite(v)) this.applyClip(clip, this.clipPairs(owner, null, { applyTo: 'original' }, clip), Math.max(0, Math.min(1, v)) * clip.length, 'link~' + mod.id);
+        return;
+      }
       if (prop === 'signal') {
         // Rising (0 -> not 0), falling, or every frame while not 0.
         const rt = tgt.runtime, k = '_sig_' + mod.id, was = !!rt[k], on = v !== 0;
@@ -6339,6 +6617,7 @@
         case 'index': return ctx.targetIndex !== undefined ? ctx.targetIndex : (ctx.index || 0);
         case 'audio_level': return Math.max(ModuleEngine.audioLevel('microphone'), ModuleEngine.audioLevel('document'));
         case 'stack': return ctx.value;
+        case 'clip_progress': return (this._clipProgress && this._clipProgress[p.sourceClipId]) || 0;
         default: return m.x;
       }
     }
@@ -6709,7 +6988,7 @@
     //              (click / signal), otherwise while (a trigger already
     //              lasts for its own active window)
     static instantCondition(cond) {
-      return ['on_click', 'on_signal', 'on_wheel', 'on_swipe', 'on_view_enter', 'on_view_exit', 'on_hover_exit', 'on_release'].includes(cond);
+      return ['on_click', 'on_signal', 'on_wheel', 'on_swipe', 'on_view_enter', 'on_view_exit', 'on_hover_exit', 'on_release', 'on_clip_end'].includes(cond);
     }
 
     // Conditions that are already true at the start (nothing has left yet).
@@ -6858,6 +7137,10 @@
       if (cond === 'on_press' || cond === 'on_release') {
         const m = bus.mouse, held = !!m.isDown && this.isPointInside(m.pressX, m.pressY, sprite);
         return cond === 'on_press' ? held : !held;
+      }
+      if (cond === 'on_clip_end') {
+        const id = mod.params?.condClip;
+        return !!id && (bus.signals.has('~clip_end:' + id) || bus.prevSignals?.has?.('~clip_end:' + id) || false);
       }
       if (cond === 'on_var') {
         const p = mod.params || {};
@@ -7051,15 +7334,23 @@
 
           // Layer modules (added with the layer's +fx) apply to every sprite of
           // the layer, before the sprite's own modules.
+          // Settings wired to another module's value (node graph) follow it.
+          for (const m of sprite.modules || []) if (m.binds) this.applyBinds(m);
           const stack = this.expandStack((layer.modules && layer.modules.length) ? [...layer.modules, ...(sprite.modules || [])] : (sprite.modules || []), sprite);
+          let ran = null;
+          if (!this._modValues) this._modValues = new Map();
           for (const mod of stack) {
-            if (!mod.enabled) continue;
+            // The value each module passed down, for the settings wired to it.
+            if (ran) this._modValues.set(ran._presetOf || ran.id, ctx.value);
+            ran = mod;
+            if (!mod.enabled) { ran = null; continue; }
             if (this.disabledModuleIds && this.disabledModuleIds.has(mod._presetOf || mod.id)) continue;
             // Action blocks keep running after their trigger (a move takes time).
             if (mod.type === 'action_rules') { this.runActions(sprite, mod, mod.params || {}, ctx.gateOpen && this.actionFired(mod, sprite), dt); continue; }
             const open = ctx.gateOpen && this.evaluateCondition(mod, sprite, this.bus);
             // A preset's blocks report as the preset (module status panel).
             if (mod._presetOf && sprite.runtime._cond && sprite.runtime._cond[mod.id]) sprite.runtime._cond[mod._presetOf] = sprite.runtime._cond[mod.id];
+            if (!open && mod.type === 'clip_player') { this.runClipPlayer(sprite, layer, mod, mod.params || {}, false, ctx, dt); continue; }
             if (!open) {
               if (sprite.runtime._fx && sprite.runtime._fx[mod.id]) this.stopFx(sprite, mod, mod.params || {}, dt);
               continue;
@@ -7356,6 +7647,10 @@
                 ctx.value = st.playing ? 1 : 0;
                 break;
               }
+
+              case 'clip_player':
+                this.runClipPlayer(sprite, layer, mod, p, true, ctx, dt);
+                break;
 
               case 'timeline_keyframes': {
                 // Its own playhead: e.g. "click → play the animation once".
@@ -7707,8 +8002,228 @@
               }
             }
           }
+          if (ran) this._modValues.set(ran._presetOf || ran.id, ctx.value);
         }
       }
+      if (this._actClips) this.runActionClips(dt);
+    }
+
+    // ---------------- Clips ----------------
+    // The clip player module. on: its condition this frame.
+    runClipPlayer(sprite, layer, mod, p, on, ctx, dt) {
+      const clip = (this.doc.clips || []).find(c => c.id === p.clipId);
+      if (!clip) return;
+      const rt = sprite.runtime;
+      rt._clipRuns = rt._clipRuns || {};
+      const pairs = this.clipPairs(sprite, layer, p, clip);
+      const stagger = Math.max(0, Number(p.stagger) || 0) * (this.doc.fps || 30) * (['layer', 'name'].includes(p.applyTo) ? 1 : 0);
+      const total = clip.length + stagger * Math.max(0, pairs.length - 1);
+      let run = rt._clipRuns[mod.id];
+      if (!run) run = rt._clipRuns[mod.id] = { t: 0, dir: 0, mode: 'once', total, was: false, started: false };
+      run.total = total;
+      run.speed = Math.max(0.01, Number(p.speed) || 1);
+      const key = 'clip~' + mod.id;
+      if (p.position === 'input') {
+        if (!on) return;
+        run.t = Math.max(0, Math.min(1, Number(ctx.value) || 0)) * total;
+        this.applyClip(clip, pairs, run.t, key, stagger);
+        ctx.value = total ? run.t / total : 0;
+        return;
+      }
+      const mode = p.playMode || 'once';
+      const rise = on && !run.was;
+      run.was = on;
+      if (mode === 'while') {
+        run.mode = 'while';
+        run.dir = on ? (run.t < total ? 1 : 0) : (run.t > 0 ? -1 : 0);
+        run.started = run.started || on;
+      } else if (rise) {
+        const playing = run.dir !== 0;
+        if (playing && p.retrigger === 'ignore') { /* keep going */ }
+        else if (playing && p.retrigger === 'flip') run.dir = -run.dir;
+        else {
+          run.mode = mode === 'reverse' ? 'once' : mode;
+          run.t = mode === 'reverse' ? total : 0;
+          run.dir = mode === 'reverse' ? -1 : 1;
+          run.started = true;
+        }
+      }
+      if (!run.started) return;
+      if (this.stepClipRun(run, dt)) this.clipEnded(clip, run, sprite, p);
+      const finished = !run.dir && mode !== 'while' && (run.t >= total || (mode === 'reverse' && run.t <= 0));
+      if (finished && p.atEnd === 'reset') { this.clearClip(pairs, key); run.started = false; ctx.value = 0; return; }
+      this.applyClip(clip, pairs, run.t, key, stagger);
+      ctx.value = total ? run.t / total : 0;
+    }
+
+    // Clips started by action blocks (play_clip): advanced after the modules.
+    runActionClips(dt) {
+      for (const [key, run] of Object.entries(this._actClips || {})) {
+        const clip = (this.doc.clips || []).find(c => c.id === run.clipId);
+        const owner = this.doc.findSpriteById(run.ownerId);
+        if (!clip || !owner) { delete this._actClips[key]; continue; }
+        const layer = this.doc.layers.find(l => l.sprites.includes(owner));
+        const pairs = this.clipPairs(owner, layer, run.p, clip);
+        run.total = clip.length;
+        if (this.stepClipRun(run, dt)) this.clipEnded(clip, run, owner, run.p);
+        this.applyClip(clip, pairs, run.t, key);
+      }
+    }
+
+    // The sprites a clip plays on, each with the slot it plays.
+    clipPairs(owner, layer, p, clip) {
+      if (!clip) return [];
+      const by = id => this.doc.findSpriteById(id);
+      const apply = p.applyTo || 'original';
+      if (apply === 'original') return clip.slots.map(sl => ({ sp: by(sl.spriteId), slot: sl })).filter(x => x.sp && x.sp.runtime);
+      const slot = clip.slots[0];
+      if (!slot) return [];
+      let list;
+      if (apply === 'self') list = [owner];
+      else if (apply === 'sprite') list = p.targetSpriteId ? [by(p.targetSpriteId)] : [];
+      else if (apply === 'layer') { const l = p.targetLayerId ? this.doc.layers.find(x => x.id === p.targetLayerId) : layer; list = l ? l.sprites : []; }
+      else { const part = String(p.targetName || '').trim(); list = part ? this.doc.layers.flatMap(l => l.sprites).filter(x => String(x.name || '').includes(part)) : []; }
+      return list.filter(x => x && x.runtime).map(sp => ({ sp, slot }));
+    }
+
+    clipTargets(owner, layer, p) {
+      return this.clipPairs(owner, layer, p, (this.doc.clips || []).find(c => c.id === p.clipId)).map(x => x.sp);
+    }
+
+    // Put a clip's values at frame t on its sprites. key: who plays it (its
+    // own offsets, so two players add up and stopping removes only its own).
+    applyClip(clip, pairs, t, key, staggerFrames = 0) {
+      const rel = clip.mode === 'relative';
+      (this._clipProgress || (this._clipProgress = {}))[clip.id] = clip.length ? Math.max(0, Math.min(1, t / clip.length)) : 0;
+      pairs.forEach(({ sp, slot }, i) => {
+        const rt = sp.runtime;
+        const f = Math.max(0, Math.min(clip.length, t - i * staggerFrames));
+        rt._clipOffs = rt._clipOffs || {};
+        for (const [prop, kfs] of Object.entries(slot.tracks || {})) {
+          if (!kfs.length) continue;
+          const v = Sprite.trackValue(kfs, f);
+          const mt = Sprite.modTrack(prop);
+          if (mt) {
+            // A module setting: that module on the slot's sprite, else the first of its type.
+            const src = this.doc.findSpriteById(slot.spriteId);
+            const type = src && ((src.modules || []).find(m => m.id === mt.modId) || {}).type;
+            const mod = (sp.modules || []).find(m => m.id === mt.modId) || (type && (sp.modules || []).find(m => m.type === type));
+            if (mod) (mod.params || (mod.params = {}))[mt.key] = v;
+            continue;
+          }
+          const id = key + ':' + prop;
+          if (prop === 'scaleX' || prop === 'scaleY') {
+            // Scale returns to rest every frame.
+            if (typeof v === 'number') rt[prop] = rel ? rt[prop] * v : v * (rt[prop] / (sp[prop] || 1));
+            continue;
+          }
+          if (rel && typeof v === 'number' && (prop === 'x' || prop === 'y' || prop === 'rotation')) {
+            rt[prop] = (rt[prop] || 0) + v - (rt._clipOffs[id] || 0);
+            rt._clipOffs[id] = v;
+            continue;
+          }
+          if (!(id in (rt._clipStart || {}))) (rt._clipStart = rt._clipStart || {})[id] = prop in rt ? rt[prop] : sp[prop];
+          if (prop in rt && typeof v === 'number') rt[prop] = v;
+          else { sp[prop] = v; if (prop === 'fontSize') sp._wrapCache = null; }
+        }
+      });
+    }
+
+    // Take back what a player put on its sprites ("끝나면: 원래 값으로").
+    clearClip(pairs, key) {
+      for (const { sp } of pairs) {
+        const rt = sp.runtime;
+        for (const [id, v] of Object.entries(rt._clipOffs || {})) if (id.startsWith(key + ':')) { const prop = id.slice(key.length + 1); rt[prop] -= v; delete rt._clipOffs[id]; }
+        for (const [id, v] of Object.entries(rt._clipStart || {})) if (id.startsWith(key + ':')) {
+          const prop = id.slice(key.length + 1);
+          if (prop in rt) rt[prop] = v; else sp[prop] = v;
+          delete rt._clipStart[id];
+        }
+      }
+    }
+
+    // One step of a clip run: { t, dir, mode, speed, total }. Returns true on
+    // the frame it reaches its end (forward to the end, or back to 0).
+    stepClipRun(run, dt) {
+      if (!run.dir) return false;
+      run.t += run.dir * dt * (this.doc.fps || 30) * (run.speed || 1);
+      const end = run.total;
+      if (run.mode === 'loop') { if (run.t > end) run.t %= end || 1; if (run.t < 0) run.t = end + (run.t % (end || 1)); return false; }
+      if (run.mode === 'pingpong') {
+        if (run.t > end) { run.t = 2 * end - run.t; run.dir = -1; }
+        if (run.t < 0) { run.t = -run.t; run.dir = 1; }
+        return false;
+      }
+      if (run.t >= end && run.dir > 0) { run.t = end; run.dir = 0; return true; }
+      if (run.t <= 0 && run.dir < 0) { run.t = 0; run.dir = 0; return run.mode !== 'while'; }
+      return false;
+    }
+
+    clipEnded(clip, run, owner, p) {
+      this.bus.emitSignal('~clip_end:' + clip.id, owner.id);
+      this.bus.emitSignal(String((p && p.endSignal) || ('clip_end_' + clip.name)), owner.id);
+      run.ended = this.bus.time;
+    }
+
+    // Who moves each property of `target` while modules run, for the editor
+    // (inspector and node marks, canvas lock): { [prop]: { state, by } }.
+    // state: 'key' = keyframes, 'add' = modules add to the value (it can still
+    // be moved), 'set' = a module overwrites it (moving it does nothing).
+    drivers(target) {
+      const out = {}, rank = { key: 1, add: 2, set: 3 };
+      const note = (prop, state, by) => {
+        for (const k of prop === 'scale' ? ['scaleX', 'scaleY'] : [prop]) {
+          const o = out[k] || (out[k] = { state: null, by: [] });
+          if (!o.state || rank[state] > rank[o.state]) o.state = state;
+          o.by.push(by);
+        }
+      };
+      for (const [k, kfs] of Object.entries(target.keyframes || {})) if (Array.isArray(kfs) && kfs.length && !Sprite.modTrack(k)) note(k, 'key', { label: '키프레임' });
+      // Engine modules that put the sprite somewhere themselves.
+      const places = { physics_body: 1, path_follower: 1, follow_target: 1, wall_bounce: 1, distance_rope: 1 };
+      for (const layer of this.doc.layers) {
+        for (const sp of layer.sprites) {
+          for (const mod of [...(layer.modules || []), ...(sp.modules || [])]) {
+            if (mod.enabled === false) continue;
+            const by = { modId: mod.id, spriteId: sp.id, label: (sp === target ? '' : sp.name + ' › ') + (mod.name || mod.type) };
+            const blocks = ModuleEngine.isPreset(mod.type) ? this.expandPreset(mod, sp) : [mod];
+            for (const b of blocks) {
+              const p = b.params || {};
+              if (b.type === 'value_link' && p.outputProperty && p.outputProperty !== 'none' && this.linkTargets(sp, layer, p).includes(target)) {
+                note(p.outputProperty, ['add', 'offset', 'multiply'].includes(p.outputMode) ? 'add' : 'set', by);
+              } else if (b.type === 'clip_player' && this.clipTargets(sp, layer, p).includes(target)) {
+                const clip = (this.doc.clips || []).find(c => c.id === p.clipId);
+                for (const slot of (clip && clip.slots) || []) for (const k of Object.keys(slot.tracks || {})) if (!Sprite.modTrack(k)) note(k, clip.mode === 'absolute' ? 'set' : 'add', by);
+              } else if (sp === target && places[b.type]) { note('x', 'set', by); note('y', 'set', by); }
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+    // A module's settings wired to other modules' values (mod.binds, made in
+    // the node graph): the value that module passed down last, or its own
+    // number before it has run.
+    applyBinds(mod) {
+      if (!this._modValues) this._modValues = new Map();
+      for (const [k, b] of Object.entries(mod.binds)) {
+        if (!b || !b.modId) continue;
+        let v = this._modValues.get(b.modId);
+        if (v === undefined) {
+          const src = this.doc.layers.flatMap(l => l.sprites).flatMap(sp => sp.modules || []).find(m => m.id === b.modId);
+          v = src ? ModuleEngine.staticValue(src) : null;
+        }
+        if (v !== null && v !== undefined && isFinite(v)) (mod.params || (mod.params = {}))[k] = v;
+      }
+    }
+
+    // The number a module gives before it runs: a calculation's result or its value setting.
+    static staticValue(mod) {
+      const p = mod.params || {};
+      if (mod.type === 'math_calculate') return ModuleEngine.mathResult(p);
+      const v = parseFloat(p.value);
+      return p.value !== undefined && p.value !== '' && isFinite(v) ? v : null;
     }
 
     isPointInside(wx, wy, sprite) {
@@ -7957,14 +8472,15 @@
 
         let last = performance.now(), frameAcc = 0;
         const step = (dt) => {
-          if (hasKeyframes && model.fps > 0) {
+          const r = artboard.getBoundingClientRect(), s = scaleOf(r) || 1;
+          engine.bus.scroll.scrollY = Math.max(0, -r.top / s);
+          model.viewportHeight = window.innerHeight / s;
+          if (hasKeyframes && model.timelineDriver === 'scroll') model.followScroll(engine.bus.scroll.scrollY, model.viewportHeight);
+          else if (hasKeyframes && model.fps > 0) {
             frameAcc += dt;
             const iv = 1 / model.fps;
             while (frameAcc >= iv) { frameAcc -= iv; model.stepFrame(1); }
           }
-          const r = artboard.getBoundingClientRect(), s = scaleOf(r) || 1;
-          engine.bus.scroll.scrollY = Math.max(0, -r.top / s);
-          model.viewportHeight = window.innerHeight / s;
           engine.update(dt, pointer.mw, pointer.ms, pointer.isDown, pointer.clicked, pointer.press);
           pointer.clicked = false;
           engine.forms.sync(model);
@@ -8057,10 +8573,12 @@
       if (!usedTypes) return src;
       const has = (...types) => types.some(t => usedTypes.has(t));
       const dropMethods = new Set([
+        'drivers', // editor only
         ...(has('custom_script') ? [] : ['compileScript', 'scriptSprite', 'runScript']),
         ...(has('action_rules') ? [] : ['actionTakesTime', 'actionFired', 'runActions', 'applyActionHolds', 'runActionStep']),
         ...(has('value_link', 'value_transform') ? [] : ['linkTargets', 'runTransforms', 'addFx', 'flushFx', 'writeLinkOutput']),
-        ...(has('form_submit') ? [] : ['submitForm'])
+        ...(has('form_submit') ? [] : ['submitForm']),
+        ...(has('clip_player', 'action_rules', 'value_link') ? [] : ['clipPairs', 'clipTargets', 'applyClip', 'clearClip', 'stepClipRun', 'clipEnded', 'runClipPlayer', 'runActionClips'])
       ]);
       const out = [];
       let where = null, keep = true, labels = false, inDropped = false;
@@ -8398,7 +8916,10 @@ ${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJS
   function loop(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    if (hasKeyframes && model.fps > 0) {
+    if (hasKeyframes && model.timelineDriver === 'scroll') {
+      const r = canvas.getBoundingClientRect(), scale = r.height ? model.height / r.height : 1;
+      if (model.followScroll(Math.max(0, -r.top * scale), window.innerHeight * scale)) player.dirty = true;
+    } else if (hasKeyframes && model.fps > 0) {
       frameAcc += dt;
       const interval = 1 / model.fps;
       while (frameAcc >= interval) {
@@ -9227,6 +9748,8 @@ ${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJS
               enabled: true,
               params: JSON.parse(JSON.stringify(def.defaultParams || {}))
             };
+            // A clip player starts on the newest clip.
+            if (mKey === 'clip_player' && (this.doc.clips || []).length) newMod.params.clipId = this.doc.clips[this.doc.clips.length - 1].id;
             target.modules.push(newMod);
             // Select what the module was added to, so the inspector shows the
             // new module's settings straight away.
@@ -10080,6 +10603,7 @@ ${sprite.type === 'text' ? `
         on_press: ['누르고 있을 때', '이 스프라이트를 누르고 있는 동안 작동합니다 (터치 포함).'],
         on_release: ['눌렀다 뗄 때', '이 스프라이트를 누른 뒤 손을 떼면 작동합니다.'],
         on_var: ['변수가 조건에 맞을 때', '변수 값이 정한 조건에 맞으면 작동합니다 (예: 점수가 10 이상).'],
+        on_clip_end: ['클립이 끝났을 때', '고른 클립이 끝까지 재생되면 작동합니다 (클립 재생 모듈이나 동작 블록의 클립 재생).'],
         timeline_active: ['타임라인 구간 안에서', '타임라인 재생 위치가 지정한 프레임 구간 안에 있을 때 작동합니다.']
       };
     }
@@ -10152,9 +10676,9 @@ ${sprite.type === 'text' ? `
         });
         // Auto Key: an edit on an animated property (or away from frame 0) is keyed.
         input.addEventListener('change', () => {
-          if (!doc.autoKey) return;
-          const animated = (sprite.keyframes[prop] || []).length > 0;
-          if (!animated && doc.currentFrame === 0) return;
+          if (!doc.autoKey && !doc._clipEdit) return;
+          const animated = (doc.keyStore(sprite)[prop] || []).length > 0;
+          if (!animated && doc.currentFrame === 0 && !doc._clipEdit) return;
           this.toggleKey(sprite, prop, 'set');
         });
       }
@@ -10177,16 +10701,16 @@ ${sprite.type === 'text' ? `
 
     toggleKey(sprite, prop, how) {
       const doc = this.doc, frame = doc.currentFrame;
-      const has = (sprite.keyframes[prop] || []).some(k => k.frame === frame);
+      const has = (doc.keyStore(sprite)[prop] || []).some(k => k.frame === frame);
       const cur = InspectorPanelUI.keyValue(sprite, prop);
       const value = Sprite.colorProps().includes(prop) || Sprite.isHexColor(cur) ? String(cur || '#000000') : Number(cur) || 0;
       const label = sprite.trackLabel(prop);
       if (how === 'remove' || (how === 'toggle' && has)) {
         if (!has) return;
-        sprite.removeKeyframe(prop, frame);
+        doc.removeKey(sprite, prop, frame);
         StudioToast.show(`${label}: ${frame}프레임 키 삭제`, 1200);
       } else {
-        sprite.addKeyframe(prop, frame, value);
+        doc.addKey(sprite, prop, frame, value);
         if (how !== 'set' || !has) StudioToast.show(`${label}: ${frame}프레임에 키 추가`, 1200);
       }
       doc.saveState();
@@ -10207,8 +10731,22 @@ ${sprite.type === 'text' ? `
     updateKeyButtons() {
       const sprite = this.doc.getSelectedSprite(false);
       const frame = this.doc.currentFrame;
+      // Fields a module moves: purple edge = added to, purple fill + lock = overwritten.
+      const engine = window.jspenApp && window.jspenApp.moduleEngine;
+      const drv = sprite && engine && engine.drivers ? engine.drivers(sprite) : {};
       this.el.querySelectorAll('.jspen-key-btn').forEach(btn => {
-        const prop = btn.dataset.keyProp, kfs = (sprite && sprite.keyframes[prop]) || [];
+        const d = drv[btn.dataset.keyProp];
+        const inp = this.el.querySelector(`[data-key-prop="${CSS.escape(btn.dataset.keyProp)}"]:not(.jspen-key-btn)`);
+        const f = inp && (inp.closest('.blender-scrub-group') || inp);
+        if (!f) return;
+        const state = d && d.state !== 'key' ? d.state : null;
+        f.classList.toggle('drv-add', state === 'add');
+        f.classList.toggle('drv-set', state === 'set');
+        if (state) f.title = (state === 'set' ? '모듈이 이 값을 정합니다 (직접 바꿀 수 없음): ' : '모듈이 이 값에 움직임을 더합니다: ') + d.by.map(b => b.label).join(', ');
+        else if (f.title && /^모듈이 이 값/.test(f.title)) f.title = '';
+      });
+      this.el.querySelectorAll('.jspen-key-btn').forEach(btn => {
+        const prop = btn.dataset.keyProp, kfs = (sprite && this.doc.keyStore(sprite)[prop]) || [];
         const on = kfs.some(k => k.frame === frame), animated = kfs.length > 0;
         btn.textContent = on ? '◆' : (animated ? '◈' : '◇');
         btn.classList.toggle('is-key', on);
@@ -10269,6 +10807,12 @@ ${sprite.type === 'text' ? `
                 <option value="">(${escapeHtml(f.empty || '없음')})</option>
                 ${ctx.allSprites.map(sp => `<option value="${escapeHtml(sp.id)}" ${value === sp.id ? 'selected' : ''}>${escapeHtml(sp.name)}</option>`).join('')}
               </select>`);
+      }
+      if (type === 'clip') {
+        return row(`<select class="ps-select" ${at}>
+                <option value="">(${escapeHtml(f.empty || '고르세요')})</option>
+                ${(this.doc.clips || []).map(c => `<option value="${escapeHtml(c.id)}" ${value === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${c.slots.length}개 대상, ${c.length}프레임)</option>`).join('')}
+              </select>`, (this.doc.clips || []).length ? '' : '<div class="ps-help-text" style="font-size:10.5px;color:#71717a;margin:-2px 0 4px;">클립이 없습니다. 타임라인 머리의 목록에서 "+ 새 클립"으로 만드세요.</div>');
       }
       if (type === 'layer') {
         return row(`<select class="ps-select" ${at}>
@@ -10340,17 +10884,21 @@ ${sprite.type === 'text' ? `
     // it (signals) or changes and reads it (variables).
     static linkCatalog(doc) {
       const signals = new Map(), vars = new Map();
+      // cur: the sprite and module being scanned (outRefs / inRefs, for the node graph).
+      let cur = null;
       const add = (map, name, side, who) => {
         name = String(name ?? '').trim();
         if (!name || name === '*') return;
-        if (!map.has(name)) map.set(name, { out: [], in: [] });
+        if (!map.has(name)) map.set(name, { out: [], in: [], outRefs: [], inRefs: [] });
         map.get(name)[side].push(who);
+        map.get(name)[side + 'Refs'].push(cur);
       };
       const S = (n, side, who) => add(signals, n, side, who), V = (n, side, who) => add(vars, n, side, who);
       // Senders that send a default name when theirs is left empty.
       const fallback = { collision_detector: { signalName: 'collision' }, viewport_visibility: { signalName: 'visible' }, timer_interval: { signalName: 'timer_tick' },
         signal_relay: { outputSignal: 'signal_relayed' }, form_submit: { successSignal: 'form_success', errorSignal: 'form_error' } };
       const scan = (m, owner, sp) => {
+        cur = { spriteId: sp ? sp.id : null, modId: m.id };
         const def = MODULE_REGISTRY[m.type] || {}, p = m.params || {}, d = def.defaultParams || {};
         const val = k => (p[k] !== undefined ? p[k] : d[k]);
         const who = owner + ' › ' + (m.name || def.name || m.type);
@@ -10368,6 +10916,7 @@ ${sprite.type === 'text' ? `
         }[m.type] || [];
         for (const n of fixed) S(n, 'out', who);
         if (m.type === 'keyboard_trigger') S('key_' + (val('targetKey') || 'ArrowRight'), 'out', who);
+        if (m.type === 'clip_player' && !p.endSignal) { const c = (doc.clips || []).find(x => x.id === p.clipId); if (c) S('clip_end_' + c.name, 'out', who); }
         if (m.type === 'global_variable' && val('action') !== 'read') S('var_' + (val('varName') || 'var'), 'out', who);
         if (m.type === 'click_gesture') S(p.signalName || ('gesture_' + (val('gestureType') || 'click')), 'out', who);
         if (m.type === 'step_sequencer') for (let i = 1; i <= Math.min(32, Number(val('stepCount')) || 0); i++) S((val('signalPrefix') || 'step_') + i, 'out', who);
@@ -10390,16 +10939,17 @@ ${sprite.type === 'text' ? `
       for (const l of doc.layers) {
         for (const m of l.modules || []) scan(m, l.name + ' (레이어)');
         for (const sp of l.sprites) {
+          cur = { spriteId: sp.id, modId: null };
           if (sp.type === 'screen_trigger') S(sp.signalName || ('trig_' + sp.id), 'out', sp.name);
           for (const m of sp.modules || []) scan(m, sp.name, sp);
         }
       }
       // A sender with a name pattern ("step_{step}") counts for every name it can send.
       const patterns = [...signals.entries()].filter(([n, e]) => /\{[^{}]+\}/.test(n) && e.out.length)
-        .map(([n, e]) => [new RegExp('^' + n.split(/\{[^{}]+\}/).map(x => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('.+') + '$'), e.out]);
+        .map(([n, e]) => [new RegExp('^' + n.split(/\{[^{}]+\}/).map(x => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('.+') + '$'), e.out, e.outRefs]);
       for (const [n, e] of signals) {
         if (e.out.length || /\{[^{}]+\}/.test(n)) continue;
-        for (const [re, outs] of patterns) if (re.test(n)) e.out.push(...outs);
+        for (const [re, outs, refs] of patterns) if (re.test(n)) { e.out.push(...outs); e.outRefs.push(...refs); }
       }
       return { signals, vars };
     }
@@ -10564,6 +11114,13 @@ ${sprite.type === 'text' ? `
         trigger: { group: '신호 · 변수', label: '다른 스프라이트 트리거', defaults: { spriteId: '' }, fields: { spriteId: { type: 'sprite', label: '대상', empty: '이 스프라이트' } } },
         set_filter: { group: '모양', label: '필터 정하기', defaults: { spriteId: '', filter: 'blur', value: 4 },
           fields: { spriteId: who, filter: { label: '필터', options: [['blur', '흐림'], ['brightness', '밝기'], ['contrast', '대비'], ['saturate', '채도'], ['grayscale', '흑백'], ['sepia', '세피아'], ['hueRotate', '색조 회전'], ['invert', '반전'], ['opacity', '투명도']] }, value: { label: '값' } } },
+        play_clip: { group: '움직이기', label: '클립 재생', defaults: { clipId: '', how: 'play', applyTo: 'original', targetSpriteId: '', speed: 1, wait: false },
+          fields: { clipId: { type: 'clip', label: '클립', empty: '고르세요' },
+            how: { label: '하기', options: [['play', '처음부터 재생'], ['reverse', '거꾸로 재생'], ['stop', '멈추기'], ['start', '처음으로'], ['end', '끝으로']] },
+            applyTo: { label: '적용 대상', options: [['original', '원래 대상'], ['self', '이 스프라이트'], ['sprite', '다른 스프라이트']] },
+            targetSpriteId: { type: 'sprite', label: '대상 스프라이트', empty: '고르세요', showIf: ['applyTo', 'sprite'] },
+            speed: { label: '속도', unit: '배', range: [0.05, 10, 0.05] },
+            wait: { label: '끝날 때까지 기다리기' } } },
         go_to: { group: '소리 · 이동', label: '섹션으로 스크롤', defaults: { spriteId: '', transition: 'smooth', duration: 0.6 },
           fields: { spriteId: { type: 'sprite', label: '보여줄 섹션', empty: '고르세요' }, transition: { label: '전환', options: [['smooth', '부드럽게 스크롤'], ['instant', '바로'], ['fade', '어두워졌다 밝아지며']] }, duration: time } }
       };
@@ -10682,6 +11239,7 @@ ${sprite.type === 'text' ? `
         case 'wait': return `${n(st.seconds)}초 기다리기`;
         case 'sound': return `효과음: ${(MODULE_REGISTRY.synth_sfx.paramOptions.sound.find(o => o[0] === st.sound) || [0, st.sound])[1]}`;
         case 'open_link': return `${st.url || '(주소 없음)'} 열기 · ${st.newTab === false ? '현재 창' : '새 탭'}`;
+        case 'play_clip': { const c = (window.jspenApp?.doc?.clips || []).find(x => x.id === st.clipId); return c ? `'${c.name}' ${({ play: '재생', reverse: '거꾸로 재생', stop: '멈추기', start: '처음으로', end: '끝으로' })[st.how || 'play']}${st.wait ? ' (끝날 때까지 기다림)' : ''}` : '재생할 클립을 고르세요'; }
         case 'go_to': return st.spriteId ? `${t}(으)로 ${({ instant: '바로 이동', fade: '페이드로 이동' })[st.transition] || '스크롤'}` : '보여줄 섹션을 고르세요';
         case 'trigger': return `${t}: 트리거`;
         case 'toggle_state': return `토글 상태: ${Number(st.value) ? '켜짐' : '꺼짐'}`;
@@ -10862,7 +11420,8 @@ ${sprite.type === 'text' ? `
         on_wheel: `휠${{ down: '↓', up: '↑', any: '↕' }[p.condWheelDir || 'down']}`, on_swipe: `밀기${{ up: '↑', down: '↓', left: '←', right: '→', any: '' }[p.condSwipeDir || 'up']}`,
         on_signal: `신호 ${ModuleEngine.conditionSignal(mod) === '*' ? '*' : ModuleEngine.conditionSignal(mod)}`, on_trigger: '트리거', on_toggle: '토글', timeline_active: '구간',
         on_view_enter: '보이면', on_view_exit: '나가면', on_hover_exit: '마우스 나감', on_press: '누름', on_release: '뗌',
-        on_var: `${p.condVar || '변수'} ${p.condCompare || '>='} ${p.condValueVar || (p.condValue ?? 0)}` }[c] || c;
+        on_var: `${p.condVar || '변수'} ${p.condCompare || '>='} ${p.condValueVar || (p.condValue ?? 0)}`,
+        on_clip_end: `클립 끝: ${((typeof window !== 'undefined' && window.jspenApp?.doc?.clips) || []).find(x => x.id === p.condClip)?.name || '?'}` }[c] || c;
       if (c === 'always') return base;
       const mode = ModuleEngine.resolveConditionMode(mod);
       return base + ({ while: '', latch: '→계속', toggle: '→켜기/끄기', duration: `→${Math.max(0.05, Number(p.conditionDuration) || 1)}초` }[mode] || '');
@@ -10939,6 +11498,8 @@ ${sprite.type === 'text' ? `
             <label class="ps-prop-label">보여야 하는 비율 (%):</label>
             <input type="number" class="ps-input" id="modCondViewRatio" min="1" max="100" step="5" value="${escapeHtml(p.condViewRatio || 15)}">
           </div>`;
+      } else if (cond === 'on_clip_end') {
+        extra = `<div class="ps-prop-row"><label class="ps-prop-label">클립:</label><select class="ps-select" id="modCondClip"><option value="">(고르세요)</option>${(this.doc.clips || []).map(c => `<option value="${escapeHtml(c.id)}" ${p.condClip === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></div>`;
       } else if (cond === 'on_var') {
         const catalog = InspectorPanelUI.linkCatalog(this.doc);
         extra = `
@@ -11016,6 +11577,7 @@ ${sprite.type === 'text' ? `
       q('#modCondStart')?.addEventListener('change', e => set({ condStartFrame: Math.max(0, parseInt(e.target.value, 10) || 0) }));
       q('#modCondViewRatio')?.addEventListener('change', e => set({ condViewRatio: Math.max(1, Math.min(100, parseFloat(e.target.value) || 15)) }));
       q('#modCondCompare')?.addEventListener('change', e => set({ condCompare: e.target.value }));
+      q('#modCondClip')?.addEventListener('change', e => set({ condClip: e.target.value }));
       q('#modCondValue')?.addEventListener('change', e => set({ condValue: parseFloat(e.target.value) || 0 }));
       for (const [id, key] of [['#modCondVar', 'condVar'], ['#modCondValueVar', 'condValueVar']]) {
         q(id)?.addEventListener('change', e => {
@@ -11583,6 +12145,7 @@ ${sprite.type === 'text' ? `
       this.cb = callbacks;
       this.frameWidth = 10;
       this.rowHeight = 24;
+      TimelineUI.doc = doc;
       this.showAll = false;
       this.collapsed = false;
       this.draggingKeyframe = null;
@@ -11632,7 +12195,7 @@ ${sprite.type === 'text' ? `
             <button class="tl-btn ${loop ? 'active' : ''}" id="tlLoop" title="루프 반복 재생">⟳</button>
           </div>
 
-          <div class="tl-controls-right"></div>
+          <div class="tl-controls-right">${this.renderClipControls()}</div>
         </div>
 
         <div class="tl-body">
@@ -11665,7 +12228,91 @@ ${sprite.type === 'text' ? `
       this.initEvents();
     }
 
+    // What the timeline edits: the document timeline or one clip.
+    renderClipControls() {
+      const clips = this.doc.clips || [], ed = this.doc.editingClip;
+      const opts = [['', '문서 타임라인'], ...clips.map(c => [c.id, '클립: ' + c.name]), ['__new__', '+ 새 클립'], ['__range__', '+ 문서 타임라인 구간을 클립으로…']];
+      const sel = `<select class="tl-select" id="tlClip" title="타임라인에서 편집할 것: 문서 타임라인 또는 클립">${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${(ed ? ed.id : '') === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`;
+      if (!ed) {
+        return sel + `<select class="tl-select" id="tlDriver" title="문서 타임라인을 움직이는 것 (미리보기·내보내기)"><option value="time" ${this.doc.timelineDriver !== 'scroll' ? 'selected' : ''}>시간으로 재생</option><option value="scroll" ${this.doc.timelineDriver === 'scroll' ? 'selected' : ''}>스크롤로 재생</option></select>`;
+      }
+      return sel + `<span class="tl-clip-chip" style="background:${escapeHtml(ed.color)}">클립 편집 중</span>
+        <select class="tl-select" id="tlClipMode" title="값 방식"><option value="relative" ${ed.mode !== 'absolute' ? 'selected' : ''}>상대값 (제자리에서)</option><option value="absolute" ${ed.mode === 'absolute' ? 'selected' : ''}>절대값</option></select>
+        <button class="tl-btn" id="tlClipRename" title="클립 이름 바꾸기">✎</button>
+        <button class="tl-btn" id="tlClipDelete" title="클립 삭제">🗑</button>`;
+    }
+
+    // The clip list after the document changed (opened file, undo, new clip).
+    refreshClipControls() {
+      const box = this.el && this.el.querySelector('.tl-controls-right');
+      if (!box) return;
+      box.innerHTML = this.renderClipControls();
+      this.bindClipControls();
+      const total = this.el.querySelector('#tlTotalFrames');
+      if (total && document.activeElement !== total) total.value = this.doc.totalFrames;
+    }
+
+    bindClipControls() {
+      const app = window.jspenApp, doc = this.doc;
+      const after = () => { doc.saveState(); this.render(); if (app) app.refreshUI(); };
+      this.el.querySelector('#tlClip')?.addEventListener('change', async e => {
+        const v = e.target.value;
+        if (app && app.moduleEngine && app.moduleEngine.active) app.toggleModulePreview(false);
+        if (v === '__new__') {
+          const name = await StudioModal.prompt('새 클립 이름', '클립 ' + ((doc.clips || []).length + 1), '새 클립');
+          if (!name) { this.render(); return; }
+          const clip = doc.addClip(name, 'relative', 30);
+          doc.saveState();
+          doc.editClip(clip.id);
+          StudioToast.show(`'${clip.name}' 편집 중: 스프라이트를 움직이면 이 클립의 키가 됩니다.`, 3500);
+        } else if (v === '__range__') {
+          const ids = [...(doc.selectedSpriteIds && doc.selectedSpriteIds.size ? doc.selectedSpriteIds : [doc.selectedSpriteId])].filter(Boolean);
+          if (!ids.length) { StudioToast.show('먼저 옮길 스프라이트를 고르세요.'); this.render(); return; }
+          const range = await StudioModal.prompt('옮길 구간 (시작-끝 프레임)', `0-${doc.totalFrames}`, '구간을 클립으로');
+          const m = range && /^\s*(\d+)\s*[-~]\s*(\d+)\s*$/.exec(range);
+          if (!m) { this.render(); return; }
+          const name = await StudioModal.prompt('클립 이름', '클립 ' + ((doc.clips || []).length + 1), '구간을 클립으로');
+          if (!name) { this.render(); return; }
+          const clip = doc.clipFromRange(ids, +m[1], +m[2], name, 'relative');
+          doc.saveState();
+          StudioToast.show(clip.slots.length ? `'${clip.name}'에 ${clip.slots.length}개 스프라이트의 키를 옮겼습니다. 클립 재생 모듈로 재생하세요.` : '그 구간에 키가 없습니다.', 3500);
+        } else {
+          doc.editClip(v || null);
+        }
+        this.render();
+        if (app) app.refreshUI();
+      });
+      this.el.querySelector('#tlDriver')?.addEventListener('change', e => { doc.timelineDriver = e.target.value === 'scroll' ? 'scroll' : 'time'; after(); });
+      this.el.querySelector('#tlClipMode')?.addEventListener('change', e => {
+        const clip = doc.editingClip;
+        if (!clip) return;
+        clip.mode = e.target.value === 'absolute' ? 'absolute' : 'relative';
+        doc.setFrame(doc.currentFrame);
+        after();
+      });
+      this.el.querySelector('#tlClipRename')?.addEventListener('click', async () => {
+        const clip = doc.editingClip;
+        const name = clip && await StudioModal.prompt('클립 이름', clip.name, '이름 바꾸기');
+        if (name) { clip.name = name; after(); }
+      });
+      this.el.querySelector('#tlClipDelete')?.addEventListener('click', async () => {
+        const clip = doc.editingClip;
+        if (!clip) return;
+        let uses = 0;
+        for (const l of doc.layers) for (const sp of l.sprites) for (const m of sp.modules || []) {
+          if (m.type === 'clip_player' && m.params?.clipId === clip.id) uses++;
+          if (m.params?.condClip === clip.id || m.params?.sourceClipId === clip.id || m.params?.outClipId === clip.id) uses++;
+          for (const st of m.params?.steps || []) if (st.type === 'play_clip' && st.clipId === clip.id) uses++;
+        }
+        if (!await StudioModal.confirm(`'${clip.name}' 클립을 삭제할까요?${uses ? ` 이 클립을 쓰는 모듈·블록이 ${uses}개 있습니다.` : ''}`, '클립 삭제')) return;
+        doc.editClip(null);
+        doc.clips = doc.clips.filter(c => c !== clip);
+        after();
+      });
+    }
+
     bindButtons() {
+      this.bindClipControls();
       this.el.querySelector('#tlJumpStart')?.addEventListener('click', () => { this.doc.setFrame(0); this.onSeek(); });
       this.el.querySelector('#tlStepPrev')?.addEventListener('click', () => { this.doc.stepFrame(-1); this.onSeek(); });
       this.el.querySelector('#tlPlayPause')?.addEventListener('click', () => { this.doc.togglePlay(); this.render(); });
@@ -11707,8 +12354,9 @@ ${sprite.type === 'text' ? `
         this.onSeek();
       });
       this.el.querySelector('#tlTotalFrames')?.addEventListener('change', e => {
-        const val = Math.max(10, Math.min(9999, parseInt(e.target.value, 10) || 120));
+        const val = Math.max(this.doc.editingClip ? 1 : 10, Math.min(9999, parseInt(e.target.value, 10) || 120));
         this.doc.totalFrames = val;
+        if (this.doc.editingClip) { this.doc.editingClip.length = val; this.doc.saveState(); }
         if (this.doc.currentFrame > val) this.doc.setFrame(val);
         this.render();
         if (window.jspenApp) window.jspenApp.refreshUI();
@@ -11725,9 +12373,12 @@ ${sprite.type === 'text' ? `
     // The basic channels, then every other property that has keys.
     static trackProps(sprite) {
       const base = ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'opacity'];
-      const keyed = p => sprite && sprite.keyframes && (sprite.keyframes[p] || []).length;
+      // Keys of the document timeline, or of the clip being edited.
+      const doc = TimelineUI.doc;
+      const store = sprite ? ((doc && doc.keyStore ? doc.keyStore(sprite) : sprite.keyframes) || {}) : {};
+      const keyed = p => (store[p] || []).length;
       const more = sprite ? Sprite.animatableProps().filter(p => !base.includes(p) && keyed(p)) : [];
-      const mods = sprite ? Object.keys(sprite.keyframes || {}).filter(p => Sprite.modTrack(p) && keyed(p)) : [];
+      const mods = sprite ? Object.keys(store).filter(p => Sprite.modTrack(p) && keyed(p)) : [];
       return base.concat(more, mods);
     }
 
@@ -11823,8 +12474,8 @@ ${sprite.type === 'text' ? `
         ctx.strokeRect(0, py, w, this.rowHeight);
 
         const summaryFrames = new Set();
-        for (const p in sprite.keyframes) {
-          for (const k of sprite.keyframes[p]) summaryFrames.add(k.frame);
+        for (const p in this.doc.keyStore(sprite)) {
+          for (const k of this.doc.keyStore(sprite)[p]) summaryFrames.add(k.frame);
         }
         for (const f of summaryFrames) {
           const cx = f * this.frameWidth + 12;
@@ -11842,7 +12493,7 @@ ${sprite.type === 'text' ? `
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
           ctx.strokeRect(0, sy, w, this.rowHeight);
 
-          const kfs = sprite.keyframes[p] || [];
+          const kfs = this.doc.keyStore(sprite)[p] || [];
           for (const k of kfs) {
             const cx = k.frame * this.frameWidth + 12;
             const isCur = k.frame === this.doc.currentFrame;
@@ -11938,7 +12589,7 @@ ${sprite.type === 'text' ? `
 
           if (clickedRow >= 1 && clickedRow <= PROPS.length) {
             const p = PROPS[clickedRow - 1];
-            const kfs = sprite.keyframes[p] || [];
+            const kfs = this.doc.keyStore(sprite)[p] || [];
             const targetKf = kfs.find(k => Math.abs(k.frame * this.frameWidth + 12 - mx) <= 8);
             if (targetKf) {
               // Start dragging keyframe
@@ -12463,159 +13114,175 @@ ${sprite.type === 'text' ? `
     }
 
     // relayout: forget the nodes' positions and lay them out again (자동 정렬).
+    // ---- The graph is a view of the document ----
+    // Nodes and wires are rebuilt from the document every time; drawing or
+    // cutting a wire edits the document (connect / disconnect) and rebuilds.
+    // Only node positions (doc.nodeLayout) and the view (doc.nodeView) are
+    // the graph's own data.
+    static spriteProps() { return [['x', 'X 위치'], ['y', 'Y 위치'], ['rotation', '회전'], ['scale', '크기'], ['opacity', '투명도'], ['fill', '채우기 색']]; }
+    static spriteEvents() { return [['on_click', '클릭'], ['on_hover', '마우스 올림'], ['on_hover_exit', '마우스 나감'], ['on_press', '누름'], ['on_release', '뗌'], ['on_view_enter', '화면 진입']]; }
+
+    // Sprites in view: all of them, or the selected one (its link group)
+    // and every sprite wired to it.
+    shownSprites(cat) {
+      const all = this.doc.layers.flatMap(l => l.sprites);
+      if (this.doc.nodeView === 'all') return all;
+      const sel = this.doc.getSelectedSprite() || all[0];
+      if (!sel) return [];
+      const ids = new Set(sel.linkGroup ? all.filter(s => s.linkGroup === sel.linkGroup).map(s => s.id) : [sel.id]);
+      const near = new Set(ids);
+      const owner = new Map();
+      for (const s of all) for (const m of s.modules || []) owner.set(m.id, s.id);
+      const pair = (a, b) => { if (!a || !b) return; if (ids.has(a)) near.add(b); if (ids.has(b)) near.add(a); };
+      for (const s of all) {
+        for (const m of s.modules || []) {
+          const p = m.params || {};
+          if (m.type === 'value_link') {
+            if (p.target === 'sprite') pair(s.id, p.targetSpriteId);
+            if (p.source === 'sprite_prop' && p.sourceSpriteId) pair(s.id, p.sourceSpriteId);
+          }
+          for (const b of Object.values(m.binds || {})) pair(s.id, owner.get(b && b.modId));
+        }
+      }
+      for (const map of [cat.signals, cat.vars]) {
+        for (const e of map.values()) {
+          const outs = (e.outRefs || []).map(r => r && r.spriteId), ins = (e.inRefs || []).map(r => r && r.spriteId);
+          for (const a of outs) for (const b of ins) pair(a, b);
+        }
+      }
+      return all.filter(s => near.has(s.id));
+    }
+
     syncFromDoc({ relayout = false } = {}) {
-      const existingPositions = new Map();
-      if (!relayout) {
-        for (const n of this.nodes) {
-          existingPositions.set(n.id, { x: n.x, y: n.y });
-        }
-      }
+      if (relayout || !this.doc.nodeLayout) this.doc.nodeLayout = {};
+      const layout = this.doc.nodeLayout;
+      const at = (id, x, y) => layout[id] ? { x: layout[id].x, y: layout[id].y } : { x, y };
+      const cat = InspectorPanelUI.linkCatalog(this.doc);
+      const shown = this.shownSprites(cat);
+      this.updateToolbarSpriteSelector(this.doc.getSelectedSprite() || shown[0]);
+      const nodes = [], wires = [];
+      const wire = (kind, fromNode, fromPort, toNode, toPort) =>
+        wires.push({ id: [kind, fromNode, fromPort, toNode, toPort].join('|'), kind, fromNode, fromPort, toNode, toPort });
 
-      this.nodes = [];
-      const newWires = [];
+      nodes.push({ id: 'output_master', category: 'output', type: 'output_master', title: '최종 출력 (OUTPUT)', badge: 'MASTER', x: 0, y: 0,
+        inputs: [{ name: 'In', type: 'flow', label: '← 연결된 모듈 작동', hint: '여기까지 선으로 이어진 모듈만 작동합니다. 선을 끊으면 그 모듈이 꺼지고, 꺼진 상태는 파일에 저장됩니다.' }],
+        outputs: [], params: {} });
 
-      // Output Master Node (Header: OUTPUT)
-      const masterPos = existingPositions.get('output_master') || { x: 860, y: 120 };
-      this.nodes.push({
-        id: 'output_master',
-        category: 'output',
-        type: 'output_master',
-        title: '최종 출력 (OUTPUT)',
-        badge: 'MASTER',
-        x: masterPos.x, y: masterPos.y,
-        inputs: [{ name: 'In', type: 'flow', label: '← 연결된 모듈 작동',
-          hint: '여기까지 선으로 이어진 모듈만 미리보기와 내보낸 결과에서 작동합니다.' }],
-        outputs: [],
-        params: {}
-      });
+      // Which modules send or read signals and variables.
+      const sends = new Map(), writes = new Map(), reads = new Map();
+      const note = (map, ref, name) => { if (ref && ref.modId) { if (!map.has(ref.modId)) map.set(ref.modId, []); map.get(ref.modId).push(name); } };
+      for (const [n, e] of cat.signals) for (const r of e.outRefs || []) note(sends, r, n);
+      for (const [n, e] of cat.vars) { for (const r of e.outRefs || []) note(writes, r, n); for (const r of e.inRefs || []) note(reads, r, n); }
 
-      const selSprite = this.doc.getSelectedSprite();
-      let targetSprites = [];
-
-      if (selSprite) {
-        if (selSprite.linkGroup) {
-          for (const ly of this.doc.layers) {
-            for (const sp of ly.sprites) {
-              if (sp.linkGroup === selSprite.linkGroup && !targetSprites.some(ts => ts.id === sp.id)) {
-                targetSprites.push(sp);
-              }
-            }
-          }
-        } else {
-          targetSprites = [selSprite];
-        }
-      } else {
-        for (const ly of this.doc.layers) {
-          if (ly.sprites.length > 0) {
-            targetSprites = [ly.sprites[0]];
-            break;
-          }
-        }
-      }
-
-      this.updateToolbarSpriteSelector(targetSprites[0]);
-
+      const props = NodeEditorUI.spriteProps(), events = NodeEditorUI.spriteEvents();
+      const engine = window.jspenApp && window.jspenApp.moduleEngine;
       let curY = 60;
-      for (const sprite of targetSprites) {
-        const spNodeId = 'sp_' + sprite.id;
-        const spPos = existingPositions.get(spNodeId) || { x: 80, y: curY };
-        this.nodes.push({
-          id: spNodeId,
-          category: 'output',
-          type: 'output_sprite',
-          spriteId: sprite.id,
-          title: sprite.name + (sprite.linkGroup ? ` ([링크그룹${sprite.linkGroup})` : ''),
-          badge: sprite.type === 'screen_trigger' ? 'TRIG' : 'SPRITE',
-          x: spPos.x, y: spPos.y,
-          inputs: [],
-          outputs: [{ name: 'Flow', type: 'flow', label: '모듈 시작 →', hint: '이 스프라이트의 첫 모듈로 이어집니다.' }],
-          params: {}
-        });
+      for (const sprite of shown) {
+        const spId = 'sp_' + sprite.id, p0 = at(spId, 80, curY);
+        // Same marks as the inspector: what moves each property.
+        const drv = engine && engine.drivers ? engine.drivers(sprite) : {};
+        const mark = k => { const d = drv[k === 'scale' ? 'scaleX' : k]; return d && d.state !== 'key' ? d.state : (d ? 'key' : ''); };
+        nodes.push({ id: spId, category: 'output', type: 'output_sprite', spriteId: sprite.id,
+          title: sprite.name + (sprite.linkGroup ? ` ([링크그룹${sprite.linkGroup})` : ''), badge: sprite.type === 'screen_trigger' ? 'TRIG' : 'SPRITE',
+          x: p0.x, y: p0.y,
+          inputs: props.map(([k, l]) => ({ name: 'prop_' + k, type: 'prop', label: '← ' + l, drv: mark(k),
+            hint: `여기에 값을 이으면 이 스프라이트의 ${l}을(를) 그 값으로 움직입니다 (값 연결 모듈이 생깁니다).` +
+              ({ set: ' 지금은 모듈이 이 값을 정합니다.', add: ' 지금은 모듈이 이 값에 움직임을 더합니다.', key: ' 키프레임이 있습니다.' }[mark(k)] || '') })),
+          outputs: [{ name: 'Flow', type: 'flow', label: '모듈 시작 →', hint: '이 스프라이트의 첫 모듈로 이어집니다.' },
+            ...props.map(([k, l]) => ({ name: 'val_' + k, type: 'prop', label: l + ' →', hint: `이 스프라이트의 지금 ${l}. 다른 스프라이트의 속성에 이으면 그 속성이 따라 움직입니다.` })),
+            ...events.map(([k, l]) => ({ name: 'evt_' + k, type: 'event', label: l + ' →', hint: `이 스프라이트를 ${l}하면. 모듈의 '언제'에 이으면 그때 작동합니다.` }))],
+          params: {} });
 
-        let modX = 360;
-        let prevModNodeId = spNodeId;
-        for (const mod of (sprite.modules || [])) {
-          const mNodeId = 'node_' + mod.id;
-          const mPos = existingPositions.get(mNodeId) || { x: modX, y: curY };
+        let modX = 360, prev = spId;
+        for (const mod of sprite.modules || []) {
+          const nId = 'node_' + mod.id, pos = at(nId, modX, curY);
           const def = MODULE_REGISTRY[mod.type] || {};
-          const cat = def.category || 'motion';
-
-          // Inputs: the chain from the previous module, then one socket per
-          // number setting shown on the node (a wire there sets that value).
-          const modInputs = [{ name: 'In', type: 'flow', label: '← 이전', hint: '앞 모듈에서 이어집니다. 최종 출력(OUTPUT)까지 이어져야 작동합니다.' }];
-          for (const k of NodeEditorUI.nodeNumberKeys(mod)) modInputs.push({ name: 'param_' + k, type: 'float', paramKey: k });
-
-          const modOutputs = [{ name: 'Out', type: 'flow', label: '다음 →', hint: '다음에 작동할 모듈이나 최종 출력(OUTPUT)으로 이어집니다.' }];
-          // A number other nodes can use: the result of a calculation, or a module's value.
-          if (NodeEditorUI.nodeValue({ type: mod.type, params: mod.params || {} }) !== null) {
-            modOutputs.push({ name: 'Result', type: 'float', label: '값', hint: '이 노드의 숫자입니다. 다른 노드의 설정 소켓(왼쪽 회색 점)에 이으면 그 설정이 이 값으로 바뀝니다.' });
-          }
-
-          this.nodes.push({
-            id: mNodeId,
-            category: cat,
-            type: mod.type,
-            modId: mod.id,
-            spriteId: sprite.id,
-            title: mod.name,
-            badge: def.icon || 'MOD',
-            x: mPos.x, y: mPos.y,
-            inputs: modInputs,
-            outputs: modOutputs,
-            params: mod.params || {}
-          });
-
-          newWires.push({
-            id: 'w_' + Math.random().toString(36).substr(2, 7),
-            fromNode: prevModNodeId, fromPort: 'Flow',
-            toNode: mNodeId, toPort: 'In'
-          });
-          prevModNodeId = mNodeId;
+          const p = mod.params || {};
+          const ins = [{ name: 'In', type: 'flow', label: '← 이전', hint: '앞 모듈에서 이어집니다. 최종 출력(OUTPUT)까지 이어져야 작동합니다.' }];
+          if (p.condition !== undefined || def.defaultParams?.condition !== undefined)
+            ins.push({ name: 'When', type: 'event', label: '← 언제', hint: '스프라이트의 클릭·호버 같은 이벤트나 다른 모듈의 신호를 이으면 그때 작동합니다.' });
+          if (mod.type === 'value_link') ins.push({ name: 'Src', type: 'prop', label: '← 입력 속성', hint: '스프라이트의 속성을 이으면 그 값을 입력으로 씁니다.' });
+          if (reads.has(mod.id) || mod.type === 'action_rules') ins.push({ name: 'VarIn', type: 'var', label: '← 변수 읽기', hint: '변수를 쓰는 모듈을 이으면 그 변수를 읽습니다.' });
+          for (const k of NodeEditorUI.nodeNumberKeys(mod)) ins.push({ name: 'param_' + k, type: 'float', paramKey: k });
+          const outs = [{ name: 'Out', type: 'flow', label: '다음 →', hint: '다음에 작동할 모듈이나 최종 출력(OUTPUT)으로 이어집니다.' }];
+          if (NodeEditorUI.nodeValue({ type: mod.type, params: p }) !== null || ['value_link', 'value_transform', 'clip_player'].includes(mod.type))
+            outs.push({ name: 'Result', type: 'float', label: '값', hint: '이 노드의 숫자입니다. 다른 노드의 설정 소켓(왼쪽 회색 점)에 이으면 그 설정이 이 값을 따라갑니다.' });
+          if (mod.type === 'value_link') outs.push({ name: 'Tgt', type: 'prop', label: '대상 속성 →', hint: '스프라이트의 속성 입력에 이으면 그 속성을 움직입니다.' });
+          if (sends.has(mod.id)) outs.push({ name: 'Sig', type: 'event', label: '신호 →', hint: `보내는 신호: ${sends.get(mod.id).join(', ')}` });
+          if (writes.has(mod.id)) outs.push({ name: 'VarOut', type: 'var', label: '변수 →', hint: `쓰는 변수: ${writes.get(mod.id).join(', ')}` });
+          nodes.push({ id: nId, category: def.category || 'motion', type: mod.type, modId: mod.id, spriteId: sprite.id,
+            title: mod.name, badge: def.icon || 'MOD', x: pos.x, y: pos.y, inputs: ins, outputs: outs, params: p });
+          if (mod.enabled !== false) { wire('flow', prev, prev === spId ? 'Flow' : 'Out', nId, 'In'); prev = nId; }
           modX += 270;
         }
-
-        if (prevModNodeId !== spNodeId) {
-          newWires.push({
-            id: 'w_' + Math.random().toString(36).substr(2, 7),
-            fromNode: prevModNodeId, fromPort: 'Out',
-            toNode: 'output_master', toPort: 'In'
-          });
-        }
-
-        curY += 240;
+        if (prev !== spId) wire('flow', prev, 'Out', 'output_master', 'In');
+        curY += 300;
       }
 
-      // OUTPUT sits to the right of the longest module chain. A position the
-      // user chose is kept unless it now covers a module node.
-      const master = this.nodes[0];
-      const others = this.nodes.slice(1);
-      const rightmost = others.length ? Math.max(...others.map(n => n.x)) : 80;
-      const covers = others.some(n => Math.abs(n.x - master.x) < 250 && Math.abs(n.y - master.y) < 170);
-      if (!existingPositions.has('output_master') || covers) {
-        master.x = rightmost + 300;
-        master.y = 60;
-      }
-
-      // Preserve existing valid wires
-      if (this.wires.length === 0) {
-        this.wires = newWires;
-      } else {
-        // Wires to nodes or sockets that no longer exist are dropped.
-        const byId = new Map(this.nodes.map(n => [n.id, n]));
-        const hasPort = (id, port, out) => { const n = byId.get(id); return !!n && (out ? n.outputs : n.inputs).some(p => p.name === port); };
-        this.wires = this.wires.filter(w => hasPort(w.fromNode, w.fromPort, true) && hasPort(w.toNode, w.toPort, false));
-        for (const nw of newWires) {
-          if (!this.wires.some(w => w.toNode === nw.toNode && w.toPort === nw.toPort)) {
-            this.wires.push(nw);
+      // Wires that stand for the modules' own settings.
+      const has = id => nodes.some(n => n.id === id);
+      const propOf = k => (props.some(([x]) => x === k) ? k : null);
+      for (const sprite of shown) {
+        for (const mod of sprite.modules || []) {
+          const nId = 'node_' + mod.id, p = mod.params || {};
+          for (const [k, b] of Object.entries(mod.binds || {})) if (b && has('node_' + b.modId)) wire('param', 'node_' + b.modId, 'Result', nId, 'param_' + k);
+          if (mod.type === 'value_link') {
+            const tgt = p.target === 'sprite' ? p.targetSpriteId : (!p.target || p.target === 'self') ? sprite.id : null;
+            if (tgt && has('sp_' + tgt) && propOf(p.outputProperty)) wire('value', nId, 'Tgt', 'sp_' + tgt, 'prop_' + p.outputProperty);
+            const src = p.source === 'sprite_prop' ? (p.sourceSpriteId || sprite.id) : null;
+            if (src && has('sp_' + src) && propOf(p.sourceProp || 'x')) wire('value', 'sp_' + src, 'val_' + (p.sourceProp || 'x'), nId, 'Src');
+          }
+          if (events.some(([c]) => c === p.condition)) wire('event', 'sp_' + sprite.id, 'evt_' + p.condition, nId, 'When');
+          if (p.condition === 'on_signal') {
+            const e = cat.signals.get(ModuleEngine.conditionSignal(mod));
+            for (const r of (e && e.outRefs) || []) if (r && r.modId && r.modId !== mod.id && has('node_' + r.modId)) wire('signal', 'node_' + r.modId, 'Sig', nId, 'When');
+          }
+          for (const v of reads.get(mod.id) || []) {
+            const e = cat.vars.get(v);
+            for (const r of (e && e.outRefs) || []) if (r && r.modId && r.modId !== mod.id && has('node_' + r.modId)) wire('var', 'node_' + r.modId, 'VarOut', nId, 'VarIn');
           }
         }
       }
+      // Sprite nodes show their wired ports and the common ones (X, Y, click);
+      // the + on the node shows every property and event.
+      const used = new Set(wires.flatMap(w => [w.fromNode + '|' + w.fromPort, w.toNode + '|' + w.toPort]));
+      const common = ['Flow', 'prop_x', 'prop_y', 'val_x', 'val_y', 'evt_on_click'];
+      this.expandedSprites = this.expandedSprites || new Set();
+      for (const n of nodes) {
+        if (n.type !== 'output_sprite') continue;
+        n.expanded = this.expandedSprites.has(n.spriteId);
+        if (n.expanded) continue;
+        const keep = p => common.includes(p.name) || used.has(n.id + '|' + p.name);
+        n.inputs = n.inputs.filter(keep);
+        n.outputs = n.outputs.filter(keep);
+      }
+      this.nodes = nodes;
+      this.wires = [...new Map(wires.map(w => [w.id, w])).values()];
+
+      // OUTPUT sits to the right of the longest module chain unless placed.
+      const master = nodes[0], others = nodes.slice(1);
+      if (layout.output_master) Object.assign(master, layout.output_master);
+      else { master.x = (others.length ? Math.max(...others.map(n => n.x)) : 80) + 300; master.y = 60; }
     }
 
     updateToolbarSpriteSelector(curSel) {
       const tb = this.container.querySelector('.node-editor-toolbar .ne-title-group');
       if (!tb) return;
-
+      let viewEl = tb.querySelector('#neViewMode');
+      if (!viewEl) {
+        viewEl = document.createElement('select');
+        viewEl.id = 'neViewMode';
+        viewEl.className = 'form-control form-control-sm';
+        viewEl.title = '노드 그래프에 보일 스프라이트';
+        viewEl.style.cssText = 'background:#18181b;color:#f4f4f5;border:1px solid #3f3f46;height:24px;font-size:11px;border-radius:2px;margin-left:8px;';
+        viewEl.innerHTML = '<option value="selected">선택한 것과 이어진 것</option><option value="all">전체</option>';
+        tb.appendChild(viewEl);
+        viewEl.addEventListener('change', () => {
+          this.doc.nodeView = viewEl.value === 'all' ? 'all' : 'selected';
+          this.syncFromDoc(); this.render(); this.fitView();
+        });
+      }
+      viewEl.value = this.doc.nodeView === 'all' ? 'all' : 'selected';
       let selEl = tb.querySelector('#neSpriteFilter');
       if (!selEl) {
         selEl = document.createElement('select');
@@ -12623,18 +13290,10 @@ ${sprite.type === 'text' ? `
         selEl.className = 'form-control form-control-sm';
         selEl.style.cssText = 'background:#18181b;color:#f4f4f5;border:1px solid #3f3f46;height:24px;font-size:11px;border-radius:2px;max-width:170px;margin-left:8px;';
         tb.appendChild(selEl);
-
         selEl.addEventListener('change', () => {
-          const chosenId = selEl.value;
-          if (chosenId) {
-            this.doc.selectedSpriteId = chosenId;
-            this.syncFromDoc();
-            this.render();
-            this.cb.onUpdate();
-          }
+          if (selEl.value) this.selectSprite(selEl.value);
         });
       }
-
       let options = '';
       for (const ly of this.doc.layers) {
         for (const sp of ly.sprites) {
@@ -12646,58 +13305,228 @@ ${sprite.type === 'text' ? `
       selEl.innerHTML = options || '<option value="">스프라이트 없음</option>';
     }
 
+    // Selecting in the graph selects on the canvas (and the other way round:
+    // the app rebuilds the graph when the selection changes).
+    selectSprite(id) {
+      const l = this.doc.layers.find(x => x.sprites.some(s => s.id === id));
+      if (!l) return;
+      this.doc.selectedLayerId = l.id;
+      this.doc.selectedSpriteId = id;
+      if (this.cb.onSelect) this.cb.onSelect();
+      else { this.syncFromDoc(); this.render(); this.cb.onUpdate(); }
+    }
+
+    // Modules that run (connected to OUTPUT = enabled).
     getActiveModuleIds() {
-      const activeMods = new Set();
-      const visited = new Set(['output_master']);
-      const queue = ['output_master'];
-
-      while (queue.length > 0) {
-        const curId = queue.shift();
-        for (const w of this.wires) {
-          if (w.toNode === curId) {
-            const fromId = w.fromNode;
-            const node = this.nodes.find(n => n.id === fromId);
-            if (node && node.modId) activeMods.add(node.modId);
-            if (!visited.has(fromId)) {
-              visited.add(fromId);
-              queue.push(fromId);
-            }
-          }
-        }
-      }
-      return activeMods;
+      const on = new Set();
+      for (const l of this.doc.layers) for (const s of l.sprites) for (const m of s.modules || []) if (m.enabled !== false) on.add(m.id);
+      return on;
     }
 
-    // Module nodes present in the graph but not connected to OUTPUT.
-    getDisabledModuleIds() {
-      const active = this.getActiveModuleIds();
-      const disabled = new Set();
-      for (const n of this.nodes) {
-        if (n.modId && !active.has(n.modId)) disabled.add(n.modId);
-      }
-      return disabled;
-    }
+    // Kept for callers: disconnected modules are now saved as disabled
+    // (mod.enabled = false), so nothing extra is disabled here.
+    getDisabledModuleIds() { return new Set(); }
 
+    // Setting sockets show the value of the node wired into them.
     evaluateParamWires() {
-      // Propagate connected parameter sockets
-      for (const w of this.wires) {
-        if (w.toPort && w.toPort.startsWith('param_')) {
-          const paramKey = w.toPort.replace('param_', '');
-          const fromN = this.nodes.find(n => n.id === w.fromNode);
-          const toN = this.nodes.find(n => n.id === w.toNode);
-          if (fromN && toN) {
-            const val = NodeEditorUI.nodeValue(fromN);
-            if (val === null) continue;
-            if (!toN.params) toN.params = {};
-            toN.params[paramKey] = val;
-            if (toN.modId) {
-              const sp = this.doc.findSpriteById(toN.spriteId);
-              const mod = sp?.modules?.find(m => m.id === toN.modId);
-              if (mod) mod.params[paramKey] = val;
-            }
-          }
+      for (const n of this.nodes) {
+        if (!n.modId) continue;
+        const mod = this.modOf(n.modId);
+        for (const [k, b] of Object.entries((mod && mod.binds) || {})) {
+          const src = b && this.modOf(b.modId);
+          const v = src ? ModuleEngine.staticValue(src) : null;
+          if (v === null) continue;
+          mod.params[k] = v;
         }
       }
+    }
+
+    modOf(modId) {
+      for (const l of this.doc.layers) for (const s of l.sprites) { const m = (s.modules || []).find(x => x.id === modId); if (m) return m; }
+      return null;
+    }
+    spriteOfMod(modId) {
+      for (const l of this.doc.layers) for (const s of l.sprites) if ((s.modules || []).some(x => x.id === modId)) return s;
+      return null;
+    }
+
+    // Draw a wire: change the document so the rebuilt graph has it.
+    // Returns false (and says why) when the two ports cannot be joined.
+    connect(fromNode, fromPort, toNode, toPort) {
+      const ok = this.applyConnect(fromNode, fromPort, toNode, toPort);
+      if (ok) this.commit();
+      return ok;
+    }
+
+    applyConnect(fromNode, fromPort, toNode, toPort) {
+      // A node outside the current view (e.g. picked from a list): look in the whole document.
+      if (!this.nodes.some(n => n.id === fromNode) || !this.nodes.some(n => n.id === toNode)) {
+        const view = this.doc.nodeView;
+        this.doc.nodeView = 'all';
+        this.syncFromDoc();
+        this.doc.nodeView = view;
+      }
+      const from = this.nodes.find(n => n.id === fromNode), to = this.nodes.find(n => n.id === toNode);
+      if (!from || !to || from === to) return false;
+      const fromMod = from.modId && this.modOf(from.modId), toMod = to.modId && this.modOf(to.modId);
+      const fromSp = this.doc.findSpriteById(from.spriteId), toSp = to.spriteId && this.doc.findSpriteById(to.spriteId);
+      const say = msg => { StudioToast.show(msg); return false; };
+      const prop = (port, pre) => port.startsWith(pre) ? port.slice(pre.length) : null;
+      // Flow: the order of a sprite's modules, and what reaches OUTPUT.
+      if (toPort === 'In') {
+        if (fromPort !== 'Out' && fromPort !== 'Flow') return say('흐름(흰 점)끼리만 이을 수 있습니다.');
+        if (to.type === 'output_master') {
+          if (!fromMod) return false;
+          fromMod.enabled = true;
+          return true;
+        }
+        if (!toMod || !toSp) return false;
+        if (fromSp !== toSp) return say('모듈 순서는 같은 스프라이트 안에서만 바꿀 수 있습니다. 다른 스프라이트와는 신호나 값으로 이으세요.');
+        const list = toSp.modules;
+        list.splice(list.indexOf(toMod), 1);
+        list.splice(fromMod ? list.indexOf(fromMod) + 1 : 0, 0, toMod);
+        toMod.enabled = true;
+        if (fromMod) fromMod.enabled = true;
+        return true;
+      }
+      // A setting follows another node's value.
+      if (toPort.startsWith('param_')) {
+        if (fromPort !== 'Result' || !fromMod || !toMod) return say('설정 소켓에는 노드의 "값"을 이으세요.');
+        toMod.binds = Object.assign({}, toMod.binds, { [toPort.slice(6)]: { modId: fromMod.id } });
+        return true;
+      }
+      // Values: a value link moves a sprite property.
+      const tgtProp = prop(toPort, 'prop_');
+      if (tgtProp) {
+        if (fromPort === 'Tgt' && fromMod) {
+          Object.assign(fromMod.params, { target: toSp === fromSp ? 'self' : 'sprite', targetSpriteId: toSp === fromSp ? '' : toSp.id, outputProperty: tgtProp });
+          return true;
+        }
+        const srcProp = prop(fromPort, 'val_');
+        if (!srcProp || !fromSp) return say('속성 입력에는 스프라이트의 속성이나 값 연결의 "대상 속성"을 이으세요.');
+        if (fromSp === toSp && srcProp === tgtProp) return false;
+        const def = MODULE_REGISTRY.value_link;
+        fromSp.modules.push({ id: 'mod_' + Math.random().toString(36).slice(2, 11), type: 'value_link', name: `${fromSp.name} ${srcProp} → ${toSp.name} ${tgtProp}`, enabled: true,
+          params: Object.assign(JSON.parse(JSON.stringify(def.defaultParams)), { source: 'sprite_prop', sourceSpriteId: fromSp.id, sourceProp: srcProp,
+            target: toSp === fromSp ? 'self' : 'sprite', targetSpriteId: toSp === fromSp ? '' : toSp.id, outputProperty: tgtProp, outputMode: 'set', steps: [] }) });
+        return true;
+      }
+      if (toPort === 'Src') {
+        const srcProp = prop(fromPort, 'val_');
+        if (!srcProp || !toMod) return say('입력 속성에는 스프라이트의 속성을 이으세요.');
+        Object.assign(toMod.params, { source: 'sprite_prop', sourceSpriteId: fromSp.id, sourceProp: srcProp });
+        return true;
+      }
+      // Events and signals: when a module runs.
+      if (toPort === 'When') {
+        if (!toMod) return false;
+        const cond = prop(fromPort, 'evt_');
+        if (cond) {
+          if (fromSp === toSp) { toMod.params.condition = cond; return true; }
+          const label = (NodeEditorUI.spriteEvents().find(([c]) => c === cond) || [])[1] || cond;
+          const name = `${fromSp.name}_${label}`.replace(/\s+/g, '_');
+          if (!fromSp.modules.some(m => m.wireHelper && m.params?.condition === cond && (m.params.steps || []).some(s => s.type === 'emit' && s.signal === name))) {
+            const def = MODULE_REGISTRY.action_rules;
+            fromSp.modules.push({ id: 'mod_' + Math.random().toString(36).slice(2, 11), type: 'action_rules', name: `${label}하면 '${name}' 보내기`, enabled: true, wireHelper: true,
+              params: Object.assign(JSON.parse(JSON.stringify(def.defaultParams)), { condition: cond, steps: [{ type: 'emit', signal: name }] }) });
+          }
+          Object.assign(toMod.params, { condition: 'on_signal', condSignal: name });
+          return true;
+        }
+        if (fromPort === 'Sig' && fromMod) {
+          const cat = InspectorPanelUI.linkCatalog(this.doc);
+          const name = [...cat.signals.entries()].find(([n, e]) => !/\{[^{}]+\}/.test(n) && (e.outRefs || []).some(r => r && r.modId === fromMod.id))?.[0];
+          if (!name) return false;
+          Object.assign(toMod.params, { condition: 'on_signal', condSignal: name });
+          return true;
+        }
+        return say("'언제'에는 스프라이트의 이벤트나 모듈의 신호를 이으세요.");
+      }
+      if (toPort === 'VarIn') {
+        if (fromPort !== 'VarOut' || !fromMod || !toMod) return say('변수 읽기에는 변수를 쓰는 모듈을 이으세요.');
+        const cat = InspectorPanelUI.linkCatalog(this.doc);
+        const name = [...cat.vars.entries()].find(([, e]) => (e.outRefs || []).some(r => r && r.modId === fromMod.id))?.[0];
+        return !!name && NodeEditorUI.setReadVar(toMod, name);
+      }
+      return false;
+    }
+
+    // Point a module's variable reading at `name`.
+    static setReadVar(mod, name) {
+      const p = mod.params || (mod.params = {});
+      if (p.condition === 'on_var') { p.condVar = name; return true; }
+      if (p.source === 'variable') { p.varName = name; return true; }
+      if (mod.type === 'action_rules') {
+        const st = (p.steps || []).find(s => s.type === 'if_var' || s.type === 'show_var');
+        if (st) { st.varName = name; return true; }
+        p.steps = [...(p.steps || []), { type: 'show_var', varName: name }];
+        return true;
+      }
+      const def = MODULE_REGISTRY[mod.type] || {};
+      const k = Object.entries(def.paramTypes || {}).find(([key, t]) => t === 'var' && key !== 'outVar' && mod.type !== 'global_variable')?.[0];
+      if (!k) return false;
+      p[k] = name;
+      return true;
+    }
+
+    // Cut a wire: undo what drawing it put in the document.
+    disconnect(w) {
+      if (this.applyDisconnect(w)) this.commit();
+    }
+
+    applyDisconnect(w) {
+      const toNode = this.nodes.find(n => n.id === w.toNode);
+      const toMod = toNode && toNode.modId && this.modOf(toNode.modId);
+      const fromNode = this.nodes.find(n => n.id === w.fromNode);
+      const fromMod = fromNode && fromNode.modId && this.modOf(fromNode.modId);
+      switch (w.kind) {
+        case 'flow': {
+          // Everything above the cut no longer reaches OUTPUT.
+          const sp = this.doc.findSpriteById((toNode && toNode.spriteId) || (fromNode && fromNode.spriteId));
+          if (!sp) return false;
+          const on = (sp.modules || []).filter(m => m.enabled !== false);
+          const cut = fromMod ? on.indexOf(fromMod) : -1;
+          for (let i = 0; i <= cut; i++) on[i].enabled = false;
+          return cut >= 0;
+        }
+        case 'param':
+          if (!toMod || !toMod.binds) return false;
+          delete toMod.binds[w.toPort.slice(6)];
+          if (!Object.keys(toMod.binds).length) delete toMod.binds;
+          return true;
+        case 'value':
+          if (w.fromPort === 'Tgt' && fromMod) { fromMod.params.outputProperty = 'none'; return true; }
+          if (w.toPort === 'Src' && toMod) { Object.assign(toMod.params, { source: 'constant', sourceSpriteId: '' }); return true; }
+          return false;
+        case 'event':
+          if (!toMod) return false;
+          toMod.params.condition = 'always';
+          return true;
+        case 'signal': {
+          if (!toMod) return false;
+          const name = ModuleEngine.conditionSignal(toMod);
+          toMod.params.condition = 'always';
+          // A sender made by drawing a wire goes when nothing listens to it any more.
+          const cat = InspectorPanelUI.linkCatalog(this.doc);
+          if (fromMod && fromMod.wireHelper && !(cat.signals.get(name)?.in || []).length) {
+            const sp = this.spriteOfMod(fromMod.id);
+            if (sp) sp.modules = sp.modules.filter(m => m !== fromMod);
+          }
+          return true;
+        }
+        case 'var':
+          if (!toMod) return false;
+          return NodeEditorUI.setReadVar(toMod, '');
+      }
+      return false;
+    }
+
+    // After a graph edit: one undo step, then everything redraws from the document.
+    commit() {
+      this.doc.saveState();
+      this.syncFromDoc();
+      this.render();
+      this.cb.onUpdate();
     }
 
     render() {
@@ -12721,7 +13550,7 @@ ${sprite.type === 'text' ? `
         const mainOutputs = n.outputs || [];
 
         return `
-          <div class="graph-node ${escapeHtml(catClass)} ${n.type === 'output_master' ? 'node-output' : ''} ${n.id === this.doc.selectedNodeId ? 'selected' : ''}" id="${escapeHtml(n.id)}" style="left:${escapeHtml(n.x)}px; top:${escapeHtml(n.y)}px;">
+          <div class="graph-node ${escapeHtml(catClass)} ${n.type === 'output_master' ? 'node-output' : ''} ${n.id === this.doc.selectedNodeId || (n.type === 'output_sprite' && n.spriteId === this.doc.selectedSpriteId) ? 'selected' : ''}" id="${escapeHtml(n.id)}" style="left:${escapeHtml(n.x)}px; top:${escapeHtml(n.y)}px;">
             <div class="graph-node-header">
               <span class="graph-node-title">
                 <span class="graph-node-badge">${escapeHtml(n.badge)}</span>
@@ -12730,6 +13559,7 @@ ${sprite.type === 'text' ? `
               <div style="display:flex;align-items:center;gap:6px;">
                 <span style="font-size:9px;font-weight:700;color:${isActive ? '#e4e4e7' : '#52525b'};">${isActive ? '● ON' : '○ OFF'}</span>
                 ${n.type !== 'output_master' && n.type !== 'output_sprite' ? `<button class="graph-node-close" data-act="del-node" data-node-id="${escapeHtml(n.id)}">✕</button>` : ''}
+                ${n.type === 'output_sprite' ? `<button class="graph-node-close" data-act="toggle-ports" data-sprite-id="${escapeHtml(n.spriteId)}" title="${n.expanded ? '연결된 것과 자주 쓰는 것만 보기' : '모든 속성·이벤트 보기'}">${n.expanded ? '−' : '+'}</button>` : ''}
               </div>
             </div>
             
@@ -12737,7 +13567,7 @@ ${sprite.type === 'text' ? `
               <div class="graph-ports-col graph-inputs">
                 ${mainInputs.map(p => `
                   <div class="graph-port-row" title="${escapeHtml(p.hint || p.name)}">
-                    <div class="graph-port graph-port-input port-${escapeHtml(p.type || 'flow')}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}"></div>
+                    <div class="graph-port graph-port-input port-${escapeHtml(p.type || 'flow')}${p.drv ? ' port-drv-' + escapeHtml(p.drv) : ''}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}"></div>
                     <span class="graph-port-label">${escapeHtml(p.label || p.name)}</span>
                   </div>
                 `).join('')}
@@ -12896,7 +13726,7 @@ ${sprite.type === 'text' ? `
         const d = this.calculateWirePath(p1.x, p1.y, p2.x, p2.y);
         const isAct = toN.id === 'output_master' || (toN.modId && activeMods.has(toN.modId)) || w.toPort?.startsWith('param_');
 
-        paths += `<path id="wire_${escapeHtml(w.id)}" d="${escapeHtml(d)}" class="graph-wire ${isAct ? 'wire-active' : ''}" data-wire-id="${escapeHtml(w.id)}" data-from="${escapeHtml(w.fromNode)}" data-to="${escapeHtml(w.toNode)}" title="클릭하여 연결 끊기" />`;
+        paths += `<path id="wire_${escapeHtml(w.id)}" d="${escapeHtml(d)}" class="graph-wire wire-${escapeHtml(w.kind || 'flow')} ${isAct ? 'wire-active' : ''}" data-wire-id="${escapeHtml(w.id)}" data-from="${escapeHtml(w.fromNode)}" data-to="${escapeHtml(w.toNode)}" title="클릭하여 연결 끊기" />`;
       }
 
       svg.innerHTML = paths;
@@ -12948,17 +13778,16 @@ ${sprite.type === 'text' ? `
     deleteNode(nId) {
       if (nId === 'output_master' || nId.startsWith('sp_')) return;
       const node = this.nodes.find(n => n.id === nId);
-      if (node && node.modId) {
-        for (const l of this.doc.layers) {
-          for (const s of l.sprites) {
-            s.modules = (s.modules || []).filter(m => m.id !== node.modId);
-          }
+      if (!node || !node.modId) return;
+      for (const l of this.doc.layers) {
+        for (const s of l.sprites) {
+          s.modules = (s.modules || []).filter(m => m.id !== node.modId);
+          // Settings that followed the deleted node keep their last value.
+          for (const m of s.modules) if (m.binds) for (const [k, b] of Object.entries(m.binds)) if (b && b.modId === node.modId) delete m.binds[k];
         }
       }
-      this.nodes = this.nodes.filter(n => n.id !== nId);
-      this.wires = this.wires.filter(w => w.fromNode !== nId && w.toNode !== nId);
-      this.render();
-      this.cb.onUpdate();
+      if (this.doc.selectedNodeId === nId) this.doc.selectedNodeId = null;
+      this.commit();
     }
 
     bindEventsOnce() {
@@ -12995,10 +13824,8 @@ ${sprite.type === 'text' ? `
       svg.addEventListener('click', e => {
         const wireEl = e.target.closest('.graph-wire[data-wire-id]');
         if (wireEl) {
-          const wId = wireEl.dataset.wireId;
-          this.wires = this.wires.filter(w => w.id !== wId);
-          this.renderWires();
-          this.cb.onUpdate();
+          const w = this.wires.find(x => x.id === wireEl.dataset.wireId);
+          if (w) this.disconnect(w);
         }
       });
 
@@ -13028,6 +13855,16 @@ ${sprite.type === 'text' ? `
       });
 
       nodesLayer.addEventListener('click', e => {
+        const portsBtn = e.target.closest('[data-act="toggle-ports"]');
+        if (portsBtn) {
+          e.stopPropagation();
+          const id = portsBtn.dataset.spriteId;
+          this.expandedSprites = this.expandedSprites || new Set();
+          if (this.expandedSprites.has(id)) this.expandedSprites.delete(id); else this.expandedSprites.add(id);
+          this.syncFromDoc();
+          this.render();
+          return;
+        }
         const delBtn = e.target.closest('[data-act="del-node"]');
         if (delBtn) {
           e.stopPropagation();
@@ -13048,13 +13885,14 @@ ${sprite.type === 'text' ? `
           let startNodeId = nId;
           let startPortName = pName;
           let startX = 0, startY = 0;
+          let unplugged = null;
 
           // Socket Detach: If dragging an input port that already has a connection, unplug it!
           if (isInput) {
             const existingWire = this.wires.find(w => w.toNode === nId && w.toPort === pName);
             if (existingWire) {
+              unplugged = existingWire;
               this.wires = this.wires.filter(w => w.id !== existingWire.id);
-              const fromN = this.nodes.find(n => n.id === existingWire.fromNode);
               startNodeId = existingWire.fromNode;
               startPortName = existingWire.fromPort;
               const pStart = this.getPortCoord(existingWire.fromNode, existingWire.fromPort, true);
@@ -13082,17 +13920,14 @@ ${sprite.type === 'text' ? `
             window.removeEventListener('mouseup', onPortUp);
 
             const targetPort = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.graph-port-input');
-            if (targetPort && targetPort.dataset.node !== startNodeId) {
-              this.wires.push({
-                id: 'w_' + Math.random().toString(36).substr(2, 7),
-                fromNode: startNodeId,
-                fromPort: startPortName,
-                toNode: targetPort.dataset.node,
-                toPort: targetPort.dataset.port
-              });
-              this.renderWires();
-              this.cb.onUpdate();
-            }
+            const same = unplugged && targetPort && targetPort.dataset.node === unplugged.toNode && targetPort.dataset.port === unplugged.toPort;
+            if (same) { this.renderWires(); return; }
+            // Unplugging moves the wire: the old connection goes, the new one comes.
+            const cut = unplugged ? this.applyDisconnect(unplugged) : false;
+            const made = targetPort && targetPort.dataset.node !== startNodeId &&
+              this.applyConnect(startNodeId, startPortName, targetPort.dataset.node, targetPort.dataset.port);
+            if (cut || made) this.commit();
+            else this.renderWires();
           };
 
           window.addEventListener('mousemove', onPortMove);
@@ -13108,6 +13943,7 @@ ${sprite.type === 'text' ? `
           if (!node) return;
           this.doc.selectedNodeId = node.id;
           if (node.modId) this.doc.selectedModuleId = node.modId;
+          const pickSprite = node.spriteId && node.spriteId !== this.doc.selectedSpriteId;
           
           nodesLayer.querySelectorAll('.graph-node').forEach(el => el.classList.toggle('selected', el.id === node.id));
           this.cb.onUpdate();
@@ -13126,6 +13962,14 @@ ${sprite.type === 'text' ? `
           const onNodeUp = () => {
             window.removeEventListener('mousemove', onNodeMove);
             window.removeEventListener('mouseup', onNodeUp);
+            const moved = node.x !== origX || node.y !== origY;
+            if (moved) (this.doc.nodeLayout || (this.doc.nodeLayout = {}))[node.id] = { x: Math.round(node.x), y: Math.round(node.y) };
+            // Picking a node of another sprite selects that sprite (canvas too).
+            if (pickSprite) {
+              const l = this.doc.layers.find(x => x.sprites.some(sp => sp.id === node.spriteId));
+              if (l) { this.doc.selectedLayerId = l.id; this.doc.selectedSpriteId = node.spriteId; }
+              if (this.cb.onSelect) this.cb.onSelect();
+            }
           };
 
           window.addEventListener('mousemove', onNodeMove);
@@ -13236,7 +14080,8 @@ ${sprite.type === 'text' ? `
 
     severWiresIntersecting(p1, p2) {
       let severedCount = 0;
-      this.wires = this.wires.filter(w => {
+      const hits = [];
+      this.wires.forEach(w => {
         const fromN = this.nodes.find(n => n.id === w.fromNode);
         const toN = this.nodes.find(n => n.id === w.toNode);
         if (!fromN || !toN) return true;
@@ -13255,17 +14100,12 @@ ${sprite.type === 'text' ? `
         if (maxX < kMinX || minX > kMaxX || maxY < kMinY || minY > kMaxY) return true;
 
         const hit = this.lineIntersect(p1.x, p1.y, p2.x, p2.y, x1, y1, x2, y2);
-        if (hit) {
-          severedCount++;
-          return false;
-        }
+        if (hit) hits.push(w);
         return true;
       });
-
-      if (severedCount > 0) {
-        this.renderWires();
-        this.cb.onUpdate();
-      }
+      // Flow cuts first from the bottom of the chain, so each cut sees the chain as drawn.
+      for (const w of hits.reverse()) if (this.applyDisconnect(w)) severedCount++;
+      if (severedCount > 0) this.commit();
     }
 
     lineIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
@@ -13397,51 +14237,17 @@ ${sprite.type === 'text' ? `
     }
 
     createNodeFromPreset(p) {
-      const nId = 'node_' + Math.random().toString(36).substr(2, 7);
-      const spawnX = Math.round((-this.pan.x + 380) / this.zoom);
-      const spawnY = Math.round((-this.pan.y + 180) / this.zoom);
-
       const sp = this.doc.getSelectedSprite() || this.doc.layers[0]?.sprites[0];
-      let newModId = null;
-      if (sp && p.cat !== 'output') {
-        if (!sp.modules) sp.modules = [];
-        const newMod = {
-          id: 'mod_' + Math.random().toString(36).substr(2, 9),
-          type: p.type,
-          name: p.name,
-          enabled: true,
-          params: {}
-        };
-        sp.modules.push(newMod);
-        newModId = newMod.id;
-      }
-
-      this.nodes.push({
-        id: nId,
-        category: p.cat,
-        type: p.type,
-        modId: newModId,
-        spriteId: sp?.id,
-        title: p.name,
-        badge: p.icon,
-        x: spawnX, y: spawnY,
-        inputs: p.in || [],
-        outputs: p.out || [],
-        params: {}
-      });
-
-      if (this.nodes.some(n => n.id === 'output_master')) {
-        this.wires.push({
-          id: 'w_' + Math.random().toString(36).substr(2, 7),
-          fromNode: nId,
-          fromPort: (p.out && p.out[0]) ? p.out[0].name : 'Flow',
-          toNode: 'output_master',
-          toPort: 'In'
-        });
-      }
-
-      this.render();
-      this.cb.onUpdate();
+      if (!sp || p.cat === 'output' || !MODULE_REGISTRY[p.type]) return;
+      if (!sp.modules) sp.modules = [];
+      const def = MODULE_REGISTRY[p.type];
+      const mod = { id: 'mod_' + Math.random().toString(36).substr(2, 9), type: p.type, name: def.name || p.name, enabled: true,
+        params: JSON.parse(JSON.stringify(def.defaultParams || {})) };
+      sp.modules.push(mod);
+      (this.doc.nodeLayout || (this.doc.nodeLayout = {}))['node_' + mod.id] =
+        { x: Math.round((-this.pan.x + 380) / this.zoom), y: Math.round((-this.pan.y + 180) / this.zoom) };
+      this.doc.selectedModuleId = mod.id;
+      this.commit();
     }
   }
 
@@ -15418,7 +16224,8 @@ ${sprite.type === 'text' ? `
           this.moduleEngine.disabledModuleIds = this.nodeEditor.getDisabledModuleIds();
           this.renderCanvas();
         },
-        onToggleNodeMode: () => this.toggleNodeMode()
+        onToggleNodeMode: () => this.toggleNodeMode(),
+        onSelect: () => this.refreshUI()
       });
       this.renderEditorTabs();
 
@@ -16236,6 +17043,8 @@ ${sprite.type === 'text' ? `
       if (on === this.moduleEngine.active) return;
       if (on) {
         if (this.editorView === 'node') this.setEditorView('canvas');
+        // The preview plays the document: stop editing a clip first.
+        if (this.doc._clipEdit) { this.doc.editClip(null); this.refreshUI(); this.timeline.render(); }
         this.focusPane = 'canvas';
         this._previewSnapshot = {
           data: this.doc.toJSON(),
@@ -17046,6 +17855,7 @@ ${sprite.type === 'text' ? `
       this.inspector.render();
       this.timeline.renderTracks();
       this.timeline.renderCanvases();
+      if (this.timeline.refreshClipControls) this.timeline.refreshClipControls();
       this.optionBar.render();
       this.toolbox.render();
       if (this.nodeEditor && this.nodeVisible) {
@@ -17676,7 +18486,10 @@ ${sprite.type === 'text' ? `
 
         // Live module preview: run the module engine every frame.
         if (this.moduleEngine.active) {
-          if (this.doc.isPlaying) {
+          if (this.doc.timelineDriver === 'scroll' && !this.doc._clipEdit) {
+            const r0 = this.renderer;
+            this.doc.followScroll(Math.max(0, -r0.panY / r0.zoom), this.canvas.height / r0.zoom);
+          } else if (this.doc.isPlaying) {
             frameAcc += dt;
             const frameInterval = 1 / this.doc.fps;
             while (frameAcc >= frameInterval) {
