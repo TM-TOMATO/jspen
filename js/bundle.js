@@ -188,6 +188,39 @@
     }
   }
 
+  // Studio preferences kept between runs (shortcuts, tutorial seen, status
+  // panel). In a browser they live in localStorage. The desktop profile is
+  // off the record, so there the shell keeps them in a settings file: it hands
+  // them to the page as window.JSPenSettings when it loads and takes changes
+  // through saveSetting, which accepts only the names and values it knows.
+  const StudioSettings = {
+    _desktop: NativeBridge.isDesktop ? Object.assign({}, typeof window.JSPenSettings === 'object' ? window.JSPenSettings : null) : null,
+
+    get(key) {
+      if (this._desktop) return typeof this._desktop[key] === 'string' ? this._desktop[key] : null;
+      try { return localStorage.getItem(key); } catch (e) { return null; /* storage blocked */ }
+    },
+
+    set(key, value) {
+      value = String(value);
+      if (this._desktop) {
+        this._desktop[key] = value;
+        NativeBridge.call('saveSetting', key, value);
+        return;
+      }
+      try { localStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
+    },
+
+    remove(key) {
+      if (this._desktop) {
+        delete this._desktop[key];
+        NativeBridge.call('saveSetting', key, '');
+        return;
+      }
+      try { localStorage.removeItem(key); } catch (e) { /* storage blocked */ }
+    }
+  };
+
   // ==========================================================================
   // Studio Modal & Toast Engine (Replacing all native browser dialogs)
   // ==========================================================================
@@ -795,6 +828,7 @@
       category: 'content', name: '영상 (Video)', icon: 'VID',
       description: '사각형 안에 영상 파일(URL 또는 프로젝트 폴더의 상대 경로)을 재생합니다. 모서리 둥글기를 따릅니다. 내보낸 웹사이트에서는 진짜 <video>가 됩니다.',
       defaultParams: { condition: 'always', videoUrl: '', fit: 'cover', playOn: 'load', listenSignal: '', signalAction: 'play', loop: true, muted: true, controls: false, rate: 1, startAt: 0 },
+      desktopNotes: { videoUrl: '데스크톱 앱은 네트워크와 프로젝트 폴더를 읽지 않아서, 영상은 스튜디오와 미리보기 창에서는 재생되지 않고 내보낸 웹사이트에서 재생됩니다.' },
       paramOptions: { fit: [['cover', '꽉 채우기 (잘림)'], ['contain', '전체 보이기'], ['fill', '늘려 맞추기']],
         playOn: [['load', '시작하자마자'], ['visible', '화면에 보일 때만'], ['click', '누를 때마다 재생/정지'], ['signal', '신호를 받으면'], ['never', '재생 안 함 (첫 장면만)']],
         signalAction: [['play', '처음부터 재생'], ['toggle', '재생/정지 전환'], ['pause', '정지']] },
@@ -857,10 +891,11 @@
     },
     audio_clip: {
       category: 'audio', name: '오디오 파일 재생', icon: 'AUD',
-      description: '오디오 파일(URL)을 클릭, 진입, 트리거, 신호 시점에 재생합니다.',
+      description: '오디오 파일(문서에 넣은 파일 또는 URL)을 클릭, 진입, 트리거, 신호 시점에 재생합니다.',
       defaultParams: { condition: 'always', audioUrl: '', volume: 0.8, trigger: 'click', listenSignal: '', loop: false },
+      desktopNotes: { audioUrl: 'URL로 넣은 소리는 데스크톱 앱에서는 들리지 않고, 내보낸 웹사이트에서 재생됩니다. 여기서도 들으려면 파일을 넣으세요.' },
       paramOptions: { trigger: [['cond', '위의 발동 조건이 될 때'],['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']] },
-      paramLabels: { audioUrl: '오디오 URL', volume: '볼륨 (0~1)', trigger: '재생 시점', listenSignal: '수신 신호 (신호 수신 시)', loop: '반복 재생' }
+      paramLabels: { audioUrl: '오디오', volume: '볼륨 (0~1)', trigger: '재생 시점', listenSignal: '수신 신호 (신호 수신 시)', loop: '반복 재생' }
     },
     // ---------------- Web interaction modules ----------------
     scroll_progress: {
@@ -1066,7 +1101,7 @@
     meta('toggle_switch', { inputSignal: 'signal-in' }, null, { inputSignal: '받을 신호' }, { inputSignal: '없음: 클릭하면 전환' });
     meta('counter_accumulator', { inputSignal: 'signal-in' }, null, { inputSignal: '받을 신호' }, { inputSignal: '없음: 클릭하면 증가' });
     meta('synth_sfx', { listenSignal: 'signal-in' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
-    meta('audio_clip', { listenSignal: 'signal-in' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
+    meta('audio_clip', { listenSignal: 'signal-in', audioUrl: 'audio' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
     meta('global_variable', { varName: 'var', listenSignal: 'signal-in', displayTemplate: 'template' },
       { listenSignal: ['fireOn', 'signal'], value: ['action', 'set', 'add'], fireOn: ['action', 'set', 'add', 'toggle'] },
       { varName: '변수', listenSignal: '받을 신호', displayTemplate: '값을 글자로 표시' }, { varName: '고르세요', listenSignal: '고르세요' });
@@ -2205,6 +2240,15 @@
       this.historyIndex = -1;
       this.maxHistory = 40;
       this.maxHistoryChars = 40 * 1024 * 1024; // ~80MB of UTF-16 strings at most
+      // Embedded files (images, fonts, audio) are kept once for the whole undo
+      // history; a snapshot holds a short reference to each (packHistory).
+      this.historyAssets = new Map();   // reference -> data URL
+      this._assetRefs = new Map();      // data URL -> reference
+      this._assetSeq = 0;
+      this._entryRefs = new Map();      // history entry -> the references it holds
+      // The tag differs every run, so text in a file cannot pose as a reference.
+      this._assetTag = '@@jspen-asset:' + Math.random().toString(36).slice(2, 10) + ':';
+      this.historyHold = null;          // a copy of the history that may be put back (preview, failed open)
 
       this.totalFrames = 100;
       this.fps = 30;
@@ -2422,19 +2466,93 @@
       this.layers.forEach((l, i) => { l.zIndex = i; });
     }
 
+    // A snapshot as stored in the history: the document as JSON, with every
+    // embedded file replaced by its reference. A 5MB image then costs 5MB once
+    // instead of 5MB for each of the 40 undo steps.
+    packHistory(data) {
+      const refs = new Set();
+      const swap = o => {
+        if (!o || typeof o !== 'object') return;
+        for (const k of Object.keys(o)) {
+          const v = o[k];
+          if (typeof v !== 'string' || v.length < 1024 || !v.startsWith('data:')) continue;
+          let ref = this._assetRefs.get(v);
+          if (!ref) {
+            ref = this._assetTag + (++this._assetSeq) + '@@';
+            this._assetRefs.set(v, ref);
+            this.historyAssets.set(ref, v);
+          }
+          refs.add(ref);
+          o[k] = ref;
+        }
+      };
+      for (const f of data.fonts || []) swap(f);
+      for (const l of data.layers || []) {
+        for (const m of l.modules || []) swap(m && m.params);
+        for (const sp of l.sprites || []) {
+          swap(sp);
+          for (const m of sp.modules || []) swap(m && m.params);
+        }
+      }
+      const entry = JSON.stringify(data);
+      if (refs.size) this._entryRefs.set(entry, refs);
+      return entry;
+    }
+
+    // The full JSON of a history entry (references replaced by their files).
+    unpackHistory(entry) {
+      if (!this.historyAssets.size) return entry;
+      return entry.split(this._assetTag).map((part, i) => {
+        if (!i) return part;
+        const end = part.indexOf('@@');
+        const file = end < 0 ? undefined : this.historyAssets.get(this._assetTag + part.slice(0, end + 2));
+        return file === undefined ? this._assetTag + part : JSON.stringify(file).slice(1, -1) + part.slice(end + 2);
+      }).join('');
+    }
+
+    // Forget embedded files no history entry refers to any more (entries in
+    // historyHold count: they can still be put back).
+    pruneHistoryAssets() {
+      if (!this.historyAssets.size) return;
+      const used = new Set(), kept = new Map();
+      for (const entry of this.history.concat(this.historyHold || [])) {
+        const refs = this._entryRefs.get(entry);
+        if (!refs) continue;
+        kept.set(entry, refs);
+        for (const ref of refs) used.add(ref);
+      }
+      this._entryRefs = kept;
+      for (const [ref, file] of this.historyAssets) {
+        if (used.has(ref)) continue;
+        this.historyAssets.delete(ref);
+        this._assetRefs.delete(file);
+      }
+    }
+
+    // Characters the undo history holds: its snapshots plus the files they share.
+    historySize() {
+      let n = 0;
+      for (const h of this.history) n += h.length;
+      for (const file of this.historyAssets.values()) n += file.length;
+      return n;
+    }
+
     saveState() {
       this.syncViews();
-      const snapshot = JSON.stringify(this.historySnapshot());
+      const snapshot = this.packHistory(this.historySnapshot());
       // Clicking without changing anything must not add an undo step.
       if (this.historyIndex >= 0 && this.history[this.historyIndex] === snapshot) return;
       if (this.historyIndex < this.history.length - 1) {
         this.history = this.history.slice(0, this.historyIndex + 1);
       }
       this.history.push(snapshot);
-      // Bound history by count and by total size (large brush documents).
-      let total = this.history.reduce((n, h) => n + h.length, 0);
-      while (this.history.length > 1 && (this.history.length > this.maxHistory || total > this.maxHistoryChars)) {
-        total -= this.history.shift().length;
+      // Bound history by count and by total size (large brush documents, big
+      // embedded files that were replaced or deleted along the way).
+      while (this.history.length > this.maxHistory) this.history.shift();
+      this.pruneHistoryAssets();
+      while (this.history.length > 1 && this.historySize() > this.maxHistoryChars) {
+        this.history.shift();
+        this.pruneHistoryAssets();
       }
       this.historyIndex = this.history.length - 1;
     }
@@ -2470,7 +2588,7 @@
     undo() {
       if (this.historyIndex > 0) {
         this.historyIndex--;
-        this.restoreHistoryEntry(this.history[this.historyIndex]);
+        this.restoreHistoryEntry(this.unpackHistory(this.history[this.historyIndex]));
         return true;
       }
       return false;
@@ -2479,7 +2597,7 @@
     redo() {
       if (this.historyIndex < this.history.length - 1) {
         this.historyIndex++;
-        this.restoreHistoryEntry(this.history[this.historyIndex]);
+        this.restoreHistoryEntry(this.unpackHistory(this.history[this.historyIndex]));
         return true;
       }
       return false;
@@ -2529,6 +2647,7 @@
         this.historyIndex = -1;
         this.saveState();
         this.markSaved();
+        this.pruneHistoryAssets(); // the files of the document this one replaced
       }
     }
 
@@ -10029,7 +10148,9 @@ ${sprite.type === 'text' ? `
         type: def.paramTypes && def.paramTypes[key],
         options: def.paramOptions && def.paramOptions[key],
         range: def.paramRanges && def.paramRanges[key],
-        empty: def.paramEmpty && def.paramEmpty[key]
+        empty: def.paramEmpty && def.paramEmpty[key],
+        // Shown under the field in the desktop app only (what it cannot play or reach).
+        note: (NativeBridge.isDesktop && def.desktopNotes && def.desktopNotes[key]) || ''
       };
       if (key === 'targetSpriteId' || key === 'messageSpriteId') {
         f.type = 'sprite';
@@ -10182,6 +10303,20 @@ ${sprite.type === 'text' ? `
       group.style.setProperty('--fill', Math.max(0, Math.min(1, ((isFinite(v) ? v : min) - min) / (max - min))) * 100 + '%');
     }
 
+    // Settings whose value can be a file kept inside the document (a data URL).
+    static fileKinds() {
+      return {
+        audio: { name: '오디오', accept: 'audio/*,.mp3,.wav,.ogg,.m4a', maxBytes: 5 * 1024 * 1024,
+          mime: { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', weba: 'audio/webm' } }
+      };
+    }
+
+    // "1.2MB" for a base64 data URL.
+    static dataUrlSize(url) {
+      const bytes = Math.round(Math.max(0, String(url).length - String(url).indexOf(',') - 1) * 3 / 4);
+      return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(bytes / 1024)) + 'KB';
+    }
+
     renderParamField(f, key, value, ctx) {
       const step = ctx.step !== undefined ? ` data-step="${escapeHtml(ctx.step)}"` : '';
       const at = `data-param-key="${escapeHtml(key)}"${step}`;
@@ -10194,6 +10329,16 @@ ${sprite.type === 'text' ? `
               ${control}
             </div>${after}`;
       const type = f.type;
+      const note = f.note ? `<div class="jspen-link-note is-info">${escapeHtml(f.note)}</div>` : '';
+      if (InspectorPanelUI.fileKinds()[type]) {
+        // A URL, or a file kept inside the document.
+        const embedded = /^data:/i.test(String(value || ''));
+        const pick = `<button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;" data-param-file="${escapeHtml(key)}" data-file-kind="${escapeHtml(type)}">${embedded ? '바꾸기' : '파일 넣기'}</button>`;
+        return embedded
+          ? row(`<span style="flex:1;font-size:11px;color:#d4d4d8;" title="문서 안에 들어 있는 파일입니다">문서에 넣은 파일 · ${escapeHtml(InspectorPanelUI.dataUrlSize(value))}</span>${pick}
+              <button type="button" class="btn btn-secondary btn-sm" data-param-clear="${escapeHtml(key)}" title="파일을 문서에서 빼기">빼기</button>`)
+          : row(`<input type="text" class="ps-input" ${at} placeholder="URL" value="${escapeHtml(value ?? '')}">${pick}`, note);
+      }
       if (type === 'sprite') {
         return row(`<select class="ps-select" ${at}>
                 <option value="">(${escapeHtml(f.empty || '없음')})</option>
@@ -10262,7 +10407,7 @@ ${sprite.type === 'text' ? `
                 style="font-family:Consolas,'Courier New',monospace;font-size:11px;line-height:1.45;white-space:pre;tab-size:2;resize:vertical;min-height:140px;">${escapeHtml(value || '')}</textarea>
             </div>`;
       }
-      return row(`<input type="text" class="ps-input" ${at} value="${escapeHtml(value ?? '')}">`);
+      return row(`<input type="text" class="ps-input" ${at} value="${escapeHtml(value ?? '')}">`, note);
     }
 
     // ---- Signals and variables chosen from lists -------------------------------
@@ -11127,6 +11272,27 @@ ${sprite.type === 'text' ? `
             StudioToast.show('허용되지 않는 링크 형식입니다 (http, https, mailto, tel, # 만 지원).');
           }
         });
+
+        // Files kept inside the document
+        this.el.querySelectorAll('[data-param-file]').forEach(btn => btn.addEventListener('click', async () => {
+          const kind = InspectorPanelUI.fileKinds()[btn.dataset.fileKind];
+          const file = kind && await NativeBridge.pickFile(kind.accept, 'dataurl');
+          if (!file) return;
+          if (file.size > kind.maxBytes) {
+            StudioToast.show(`${kind.name} 파일이 너무 큽니다 (최대 ${Math.round(kind.maxBytes / 1048576)}MB). 더 큰 파일은 URL로 넣으세요.`, 4000);
+            return;
+          }
+          const mime = kind.mime[(file.name.split('.').pop() || '').toLowerCase()];
+          if (!mime) {
+            StudioToast.show(`지원하지 않는 ${kind.name} 형식입니다 (${Object.keys(kind.mime).join(', ')}).`, 4000);
+            return;
+          }
+          if (!mod.params) mod.params = {};
+          mod.params[btn.dataset.paramFile] = String(file.data).replace(/^data:[^;,]*/, 'data:' + mime);
+          this.doc.saveState();
+          this.render();
+          if (this.cb.onCanvasRender) this.cb.onCanvasRender();
+        }));
 
         // Colours that may also be left unset
         this.el.querySelectorAll('[data-param-clear]').forEach(btn => btn.addEventListener('click', () => {
@@ -13416,7 +13582,7 @@ ${sprite.type === 'text' ? `
 
     loadShortcuts() {
       try {
-        const saved = localStorage.getItem('jspen_custom_shortcuts');
+        const saved = StudioSettings.get('jspen_custom_shortcuts');
         if (saved) {
           const map = JSON.parse(saved);
           this.shortcuts = this.defaultShortcuts.map(s => ({
@@ -13433,7 +13599,7 @@ ${sprite.type === 'text' ? `
       try {
         const map = {};
         for (const s of this.shortcuts) map[s.id] = s.key;
-        localStorage.setItem('jspen_custom_shortcuts', JSON.stringify(map));
+        StudioSettings.set('jspen_custom_shortcuts', JSON.stringify(map));
       } catch (err) {}
     }
 
@@ -13548,7 +13714,7 @@ ${sprite.type === 'text' ? `
       this.el.querySelector('#btnResetShortcuts')?.addEventListener('click', async () => {
         const ok = await StudioModal.confirm('모든 단축키를 기본값으로 되돌리시겠습니까?', '단축키 초기화');
         if (ok) {
-          localStorage.removeItem('jspen_custom_shortcuts');
+          StudioSettings.remove('jspen_custom_shortcuts');
           this.shortcuts = JSON.parse(JSON.stringify(this.defaultShortcuts));
           this.render();
           StudioToast.show('단축키가 초기화되었습니다.');
@@ -15171,13 +15337,12 @@ ${sprite.type === 'text' ? `
     }
 
     markSeen() {
-      try { localStorage.setItem(Tutorial.storageKey(), 'seen'); } catch (e) { /* storage blocked */ }
+      StudioSettings.set(Tutorial.storageKey(), 'seen');
     }
 
     // First visit: a small offer, never in the way.
     offer() {
-      let seen = false;
-      try { seen = localStorage.getItem(Tutorial.storageKey()) === 'seen'; } catch (e) { /* storage blocked */ }
+      const seen = StudioSettings.get(Tutorial.storageKey()) === 'seen';
       if (seen || this.running || document.querySelector('.jspen-tutorial-offer')) return;
       const box = document.createElement('div');
       box.className = 'jspen-tutorial-offer';
@@ -15200,8 +15365,7 @@ ${sprite.type === 'text' ? `
     constructor(app) {
       this.app = app;
       this.last = 0;
-      let collapsed = false;
-      try { collapsed = localStorage.getItem('jspen.moduleHud') === 'collapsed'; } catch (e) { /* storage blocked */ }
+      const collapsed = StudioSettings.get('jspen.moduleHud') === 'collapsed';
       const el = document.createElement('div');
       el.className = 'jspen-module-hud' + (collapsed ? ' collapsed' : '');
       el.innerHTML = '<div class="hud-head"><span>모듈 상태 · 미리보기</span><button type="button" class="hud-fold" title="접기/펼치기">' + (collapsed ? '▸' : '▾') + '</button></div><div class="hud-body"></div>';
@@ -15209,7 +15373,7 @@ ${sprite.type === 'text' ? `
       el.querySelector('.hud-fold').addEventListener('click', () => {
         const c = el.classList.toggle('collapsed');
         el.querySelector('.hud-fold').textContent = c ? '▸' : '▾';
-        try { localStorage.setItem('jspen.moduleHud', c ? 'collapsed' : 'open'); } catch (e) { /* storage blocked */ }
+        StudioSettings.set('jspen.moduleHud', c ? 'collapsed' : 'open');
       });
       (app.canvas.parentElement || document.body).appendChild(el);
       this.el = el;
@@ -15356,6 +15520,31 @@ ${sprite.type === 'text' ? `
       this.fitToScreen(); // start with the whole artboard in view
       this.initEvents();
       this.startLoop();
+      this._recoveryEntry = null;
+      setInterval(() => this.autosave(), 30000);
+    }
+
+    // Desktop: a recovery copy of unsaved work. The shell keeps it next to its
+    // settings, offers it when the app starts after a crash or a power cut,
+    // and removes it once the document is saved or closed.
+    autosave() {
+      if (!NativeBridge.isDesktop || (this.moduleEngine && this.moduleEngine.active)) return;
+      const entry = this.isDirty() ? this.doc.history[this.doc.historyIndex] : null;
+      if (entry === this._recoveryEntry) return;
+      this._recoveryEntry = entry;
+      NativeBridge.call('saveRecovery', entry ? JSON.stringify(this.doc.toJSON()) : '');
+    }
+
+    // Called by the desktop shell with the recovery copy of the last run. The
+    // document has no file yet and counts as unsaved.
+    openRecovered(text) {
+      const ok = this.loadProjectFromJSON(text);
+      if (ok) {
+        this.setSaveTarget('');
+        this.doc.savedEntry = null;
+        StudioToast.show('저장하지 못했던 작업을 복구했습니다. 파일로 저장해 두세요.', 6000);
+      }
+      return ok;
     }
 
     toggleToolbox() {
@@ -15382,6 +15571,7 @@ ${sprite.type === 'text' ? `
       const backup = this.doc.toJSON();
       const backupHistory = this.doc.history.slice();
       const backupHistoryIndex = this.doc.historyIndex;
+      this.doc.historyHold = backupHistory;
       try {
         const data = typeof jsonObjOrString === 'string' ? JSON.parse(jsonObjOrString) : jsonObjOrString;
         if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -15403,6 +15593,8 @@ ${sprite.type === 'text' ? `
           this.nodeEditor.syncFromDoc();
           this.nodeEditor.render();
         }
+        this.doc.historyHold = null;
+        this.doc.pruneHistoryAssets();
         return true;
       } catch (err) {
         console.error('Failed to load project:', err);
@@ -15412,6 +15604,7 @@ ${sprite.type === 'text' ? `
           this.doc.historyIndex = backupHistoryIndex;
           this.refreshUI();
         } catch (_) { /* keep whatever state we have */ }
+        this.doc.historyHold = null;
         StudioToast.show('프로젝트 파일을 불러오지 못했습니다: ' + (err && err.message ? err.message : err), 3500);
         return false;
       }
@@ -15712,6 +15905,7 @@ ${sprite.type === 'text' ? `
     // Called by the desktop shell after a successful save.
     markSaved() {
       this.doc.markSaved();
+      this._recoveryEntry = null; // the shell removed the recovery copy with the save
     }
 
     isDirty() {
@@ -16078,7 +16272,7 @@ ${sprite.type === 'text' ? `
           sprite._wrapCache = null;
           if (isNew && this.doc.history.length > 0) {
             // Fold the edit into the "text created" undo step.
-            this.doc.history[this.doc.historyIndex] = JSON.stringify(this.doc.historySnapshot());
+            this.doc.history[this.doc.historyIndex] = this.doc.packHistory(this.doc.historySnapshot());
           } else {
             this.doc.saveState();
           }
@@ -16175,6 +16369,7 @@ ${sprite.type === 'text' ? `
         };
         this.moduleEngine.disabledModuleIds = this.nodeEditor ? this.nodeEditor.getDisabledModuleIds() : null;
         this.moduleEngine.scriptGate = code => this.isScriptTrusted(code);
+        this.doc.historyHold = this._previewSnapshot.history;
         this.moduleEngine.onScriptError = (sp, mod, err) => {
           StudioToast.show(`스크립트 오류 (${sp.name}): ${err && err.message ? err.message : err}`, 5000);
         };
@@ -16221,6 +16416,7 @@ ${sprite.type === 'text' ? `
           this.doc.loadFromData(snap.data, false);
           this.doc.history = snap.history;
           this.doc.historyIndex = snap.historyIndex;
+          this.doc.historyHold = null;
           this.doc.currentFrame = snap.data.currentFrame || 0;
           this.doc.selectedSpriteId = snap.data.selectedSpriteId || this.doc.selectedSpriteId;
           this.doc.selectedSpriteIds = snap.selectedSpriteIds;
