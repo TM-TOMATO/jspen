@@ -1131,6 +1131,67 @@
 
     static isHexColor(v) { return typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim()); }
 
+    static newId(prefix) { return prefix + '_' + Math.random().toString(36).slice(2, 11); }
+
+    // Copies (paste, duplicate, template insert) get a new id for every layer,
+    // sprite and module in `items` (plain data: layers and/or sprites), and
+    // whatever points at an old id inside the copy follows it: "...Id"
+    // settings, "trig_<sprite id>" signal names and "mod:<id>:<setting>"
+    // keyframe tracks. References to things outside the copy stay as they are.
+    static freshIds(items) {
+      const list = [].concat(items).filter(it => it && typeof it === 'object');
+      const layers = list.filter(it => Array.isArray(it.sprites));
+      const sprites = list.filter(it => !Array.isArray(it.sprites))
+        .concat(...layers.map(l => l.sprites.filter(sp => sp && typeof sp === 'object')));
+      const ids = new Map();
+      const renew = (o, prefix) => {
+        const id = Sprite.newId(prefix);
+        if (o.id !== undefined && o.id !== null && o.id !== '') ids.set(String(o.id), id);
+        o.id = id;
+        return id;
+      };
+      const mods = o => (Array.isArray(o.modules) ? o.modules.filter(m => m && typeof m === 'object') : []);
+      for (const l of layers) renew(l, 'layer');
+      for (const sp of sprites) renew(sp, 'sprite');
+      const owners = layers.concat(sprites);
+      // Module ids are looked up per owner first: older files can hold the same
+      // module id on two sprites.
+      const own = new Map(owners.map(o => [o, new Map(mods(o).map(m => [String(m.id), renew(m, 'mod')]))]));
+      for (const o of owners) {
+        const to = v => own.get(o).get(v) || ids.get(v);
+        const fix = (v, key) => {
+          if (typeof v === 'string') {
+            if (/Ids?$/.test(key) && to(v)) return to(v);
+            if (v.startsWith('trig_') && ids.has(v.slice(5))) return 'trig_' + ids.get(v.slice(5));
+            return v;
+          }
+          if (Array.isArray(v)) return v.map(x => fix(x, key));
+          if (v && typeof v === 'object') for (const k of Object.keys(v)) v[k] = fix(v[k], k);
+          return v;
+        };
+        for (const k of Object.keys(o)) if (typeof o[k] === 'string') o[k] = fix(o[k], k);
+        for (const m of mods(o)) fix(m, '');
+        const tracks = o.keyframes && typeof o.keyframes === 'object' ? o.keyframes : {};
+        for (const prop of Object.keys(tracks)) {
+          const t = Sprite.modTrack(prop);
+          if (!t || !to(t.modId)) continue;
+          tracks[`mod:${to(t.modId)}:${t.key}`] = tracks[prop];
+          delete tracks[prop];
+        }
+      }
+      return items;
+    }
+
+    // Keys of one track in frame order, one per frame (in place). Where two
+    // share a frame, `keep` (the key being moved) wins, otherwise the later one.
+    static settleKeyframes(list, keep) {
+      const byFrame = new Map();
+      for (const k of list) if (k !== keep) byFrame.set(k.frame, k);
+      if (keep) byFrame.set(keep.frame, keep);
+      list.splice(0, list.length, ...[...byFrame.values()].sort((a, b) => a.frame - b.frame));
+      return list;
+    }
+
     // Timeline / toast name of a track.
     trackLabel(prop) {
       const t = Sprite.modTrack(prop);
@@ -1175,7 +1236,7 @@
             : Sprite.num(v);
           if (frame !== undefined && value !== undefined) list.push(Object.assign({}, k, { frame, value }));
         }
-        out[prop] = list;
+        out[prop] = Sprite.settleKeyframes(list);
       }
       return out;
     }
@@ -1187,6 +1248,8 @@
         for (const k of ['id', 'type', 'name']) if (m[k] !== undefined) m[k] = Sprite.str(m[k]);
         if (m.params === undefined) continue;
         if (!m.params || typeof m.params !== 'object') m.params = {};
+        // Steps are read as objects everywhere (engine, inspector, signal lists).
+        if (Array.isArray(m.params.steps)) m.params.steps = m.params.steps.filter(st => st && typeof st === 'object');
         for (const k of ['color', 'fontFamily', 'fontWeight', 'targetSpriteId', 'messageSpriteId', 'pathSpriteId']) {
           if (m.params[k] !== undefined && m.params[k] !== null) m.params[k] = Sprite.str(m.params[k]);
         }
@@ -1569,10 +1632,9 @@
 
     clone() {
       const data = JSON.parse(JSON.stringify(this.toJSON()));
-      data.id = 'layer_' + Math.random().toString(36).substr(2, 9);
+      Sprite.freshIds(data);
       data.name = this.name + ' 복사본';
       for (const s of data.sprites) {
-        s.id = 'sprite_' + Math.random().toString(36).substr(2, 9);
         s.x += 20; s.y += 20;
       }
       return new Layer(data);
@@ -2532,6 +2594,11 @@
       }
     }
 
+    // Version of the .jspen format this build writes. Raise it whenever a
+    // change means an older build would drop or misread something; files
+    // without the field are from before it existed (version 0).
+    static formatVersion() { return 1; }
+
     // ---------------- Responsive views ----------------
     static viewNames() { return ['desktop', 'tablet', 'mobile']; }
     static viewWidths() { return { tablet: 768, mobile: 390 }; }
@@ -2855,6 +2922,7 @@
 
     _toJSONRaw() {
       return {
+        formatVersion: DocumentModel.formatVersion(),
         name: this.name, width: this.width, height: this.height,
         backgroundColor: this.backgroundColor, transparentBackground: this.transparentBackground,
         foregroundColor: this.foregroundColor, backgroundColorSecondary: this.backgroundColorSecondary,
@@ -8798,6 +8866,7 @@ ${this.getRuntimeSource(withEngine)}
           this.render();
         } else if (act === 'vis-layer' && layer) {
           layer.visible = !layer.visible;
+          this.doc.saveState();
           this.cb.onUpdate();
         } else if (act === 'select-layer' && layer) {
           this.doc.selectedLayerId = layer.id;
@@ -8849,6 +8918,7 @@ ${this.getRuntimeSource(withEngine)}
           this.cb.onUpdate();
         } else if (act === 'vis-sprite' && sprite) {
           sprite.visible = !sprite.visible;
+          this.doc.saveState();
           this.cb.onUpdate();
         } else if (act === 'select-sprite' && sprite) {
           this.doc.selectedLayerId = layerId;
@@ -8860,16 +8930,18 @@ ${this.getRuntimeSource(withEngine)}
           if (this.doc.selectedSpriteId === sprite.id) {
             this.doc.selectedSpriteId = layer.sprites.length > 0 ? layer.sprites[0].id : null;
           }
+          this.doc.saveState();
           this.cb.onUpdate();
         } else if (act === 'select-mod' && modId) {
           if (sprite) { this.doc.selectedSpriteId = sprite.id; } this.doc.selectedModuleId = modId;
           this.cb.onUpdate();
         } else if (act === 'toggle-mod' && sprite && modRow) {
           const mod = sprite.modules?.find(m => m.id === modId);
-          if (mod) { mod.enabled = !mod.enabled; this.cb.onUpdate(); }
+          if (mod) { mod.enabled = !mod.enabled; this.doc.saveState(); this.cb.onUpdate(); }
         } else if (act === 'del-mod' && sprite && modRow) {
           sprite.modules = sprite.modules?.filter(m => m.id !== modId);
           if (this.doc.selectedModuleId === modId) this.doc.selectedModuleId = null;
+          this.doc.saveState();
           this.cb.onUpdate();
                 } else if (act === 'toggle-sprite-fold' && sprite) {
           sprite.collapsed = !sprite.collapsed;
@@ -10326,12 +10398,36 @@ ${sprite.type === 'text' ? `
       }
       // A sender with a name pattern ("step_{step}") counts for every name it can send.
       const patterns = [...signals.entries()].filter(([n, e]) => /\{[^{}]+\}/.test(n) && e.out.length)
-        .map(([n, e]) => [new RegExp('^' + n.split(/\{[^{}]+\}/).map(x => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('.+') + '$'), e.out]);
+        .map(([n, e]) => [InspectorPanelUI.namePattern(n), e.out]);
       for (const [n, e] of signals) {
         if (e.out.length || /\{[^{}]+\}/.test(n)) continue;
         for (const [re, outs] of patterns) if (re.test(n)) e.out.push(...outs);
       }
       return { signals, vars };
+    }
+
+    // Matcher for a sender's name pattern ("step_{step}"): each {placeholder}
+    // stands for one or more characters. Names come from the file, and a
+    // regular expression built from one with many placeholders can keep the
+    // studio busy for minutes; this takes one pass whatever the name is.
+    static namePattern(pattern) {
+      const parts = String(pattern).split(/\{[^{}]+\}/);
+      const first = parts[0], last = parts[parts.length - 1], middle = parts.slice(1, -1);
+      return {
+        test(name) {
+          name = String(name);
+          if (parts.length === 1) return name === first;
+          if (!name.startsWith(first) || !name.endsWith(last)) return false;
+          const end = name.length - last.length;
+          let at = first.length;
+          for (const part of middle) {
+            const found = name.indexOf(part, at + 1);
+            if (found < 0 || found + part.length > end) return false;
+            at = found + part.length;
+          }
+          return at < end;
+        }
+      };
     }
 
     // What a built-in signal means.
@@ -11704,6 +11800,13 @@ ${sprite.type === 'text' ? `
       if (gcv.width !== gw || gcv.height !== gh) {
         gcv.width = gw; gcv.height = gh;
       }
+      // Every frame stays on screen: 10px a frame while there is room, narrower
+      // when the last frames would end up past the right edge.
+      const frameWidth = Math.max(0.5, Math.min(10, (gw - 24) / Math.max(1, this.doc.totalFrames)));
+      if (frameWidth !== this.frameWidth) {
+        this.frameWidth = frameWidth;
+        this.updatePlayheadPosition();
+      }
 
       this.drawRuler(rcv.getContext('2d'), rw, rh);
       this.drawGrid(gcv.getContext('2d'), gw, gh);
@@ -11717,19 +11820,21 @@ ${sprite.type === 'text' ? `
       ctx.font = '9px Consolas, monospace';
       ctx.textAlign = 'center';
 
+      // Frame numbers thin out when frames are narrow.
+      const labelEvery = [10, 20, 50, 100, 200, 500, 1000].find(n => n * this.frameWidth >= 28) || 2000;
       for (let f = 0; f <= total; f++) {
         const x = f * this.frameWidth + 12;
         if (x > w) break;
 
-        if (f % 10 === 0) {
+        if (f % labelEvery === 0) {
           ctx.strokeStyle = '#71717a';
           ctx.beginPath(); ctx.moveTo(x, h - 14); ctx.lineTo(x, h); ctx.stroke();
           ctx.fillStyle = '#a1a1aa';
           ctx.fillText(String(f), x, h - 16);
-        } else if (f % 5 === 0) {
+        } else if (f % (labelEvery / 2) === 0) {
           ctx.strokeStyle = '#52525b';
           ctx.beginPath(); ctx.moveTo(x, h - 8); ctx.lineTo(x, h); ctx.stroke();
-        } else {
+        } else if (this.frameWidth >= 3) {
           ctx.strokeStyle = '#33333b';
           ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h); ctx.stroke();
         }
@@ -11876,12 +11981,17 @@ ${sprite.type === 'text' ? `
                 const nx = ev.clientX - rect.left;
                 const newF = Math.max(0, Math.min(this.doc.totalFrames, Math.round((nx - 12) / this.frameWidth)));
                 targetKf.frame = newF;
+                // Playback reads a track in frame order, also while a key is dragged past another.
+                kfs.sort((a, b) => a.frame - b.frame);
                 this.doc.setFrame(newF);
                 this.onSeek();
               };
               const onKfUp = () => {
                 window.removeEventListener('mousemove', onKfMove);
                 window.removeEventListener('mouseup', onKfUp);
+                // Dropped on another key: the moved key replaces it.
+                Sprite.settleKeyframes(kfs, targetKf);
+                this.onSeek();
                 this.doc.saveState();
               };
               window.addEventListener('mousemove', onKfMove);
@@ -14722,15 +14832,17 @@ ${sprite.type === 'text' ? `
         const file = e.target.files?.[0];
         if (file) {
           const reader = new FileReader();
-          reader.onload = ev => {
+          reader.onload = async ev => {
+            let docData;
             try {
-              const docData = JSON.parse(ev.target.result);
-              this.applyTemplateData(docData, false);
-              this.close();
-              StudioToast.show(`'${file.name}' 템플릿이 적용되었습니다.`);
+              docData = JSON.parse(ev.target.result);
             } catch (err) {
               StudioToast.show('올바른 .jspen 프로젝트 파일이 아닙니다: ' + err.message);
+              return;
             }
+            if (!(await this.applyTemplateData(docData, false))) return;
+            this.close();
+            StudioToast.show(`'${file.name}' 템플릿이 적용되었습니다.`);
           };
           reader.readAsText(file);
         }
@@ -14741,8 +14853,7 @@ ${sprite.type === 'text' ? `
         btn.addEventListener('click', async () => {
           const file = btn.dataset.tplFile;
           const data = await this.loadTemplateFile(file);
-          if (data) {
-            this.applyTemplateData(data, true);
+          if (data && await this.applyTemplateData(data, true)) {
             this.close();
             StudioToast.show(`'${file}' 템플릿 레이어가 삽입되었습니다.`);
           }
@@ -14753,8 +14864,7 @@ ${sprite.type === 'text' ? `
         btn.addEventListener('click', async () => {
           const file = btn.dataset.tplFile;
           const data = await this.loadTemplateFile(file);
-          if (data) {
-            this.applyTemplateData(data, false);
+          if (data && await this.applyTemplateData(data, false)) {
             this.close();
             StudioToast.show(`'${file}' 프로젝트 템플릿이 로드되었습니다.`);
           }
@@ -14762,8 +14872,11 @@ ${sprite.type === 'text' ? `
       });
     }
 
-    applyTemplateData(docData, insertAsLayers = false) {
-      if (!docData) return;
+    // Returns true when the template was applied. Opening one as the project
+    // replaces the document, so unsaved work is asked about first; inserting
+    // layers does not wait for anything (callers insert several in a row).
+    async applyTemplateData(docData, insertAsLayers = false) {
+      if (!docData || typeof docData !== 'object') return false;
       if (insertAsLayers) {
         // Append layers with vertical offset below existing sprites
         let maxY = 0;
@@ -14773,27 +14886,38 @@ ${sprite.type === 'text' ? `
           }
         }
         const yOffset = maxY > 0 ? (maxY + 40) : 0;
-        const newLayers = (docData.layers || []).map(lData => {
+        // A second insert of the same template must not share ids with the first.
+        const copies = Sprite.freshIds(JSON.parse(JSON.stringify(Array.isArray(docData.layers) ? docData.layers : []))
+          .filter(l => l && typeof l === 'object' && (l.sprites === undefined || Array.isArray(l.sprites))));
+        const newLayers = copies.map(lData => {
           const layer = new Layer(lData);
-          layer.id = 'layer_' + Math.random().toString(36).substring(2, 9);
           for (const s of layer.sprites) {
-            s.id = 'sp_' + Math.random().toString(36).substring(2, 9);
             s.y = (s.y || 0) + yOffset;
           }
           return layer;
         });
 
         this.app.doc.layers.push(...newLayers);
+        // Fonts the template's text uses come along.
+        const fonts = (Array.isArray(docData.fonts) ? docData.fonts : []).filter(f => f && f.family && f.src)
+          .map(f => ({ family: String(f.family), src: String(f.src) }))
+          .filter(f => !(this.app.doc.fonts || []).some(d => d.family === f.family));
+        if (fonts.length) {
+          this.app.doc.fonts = (this.app.doc.fonts || []).concat(fonts);
+          this.app.loadDocumentFonts();
+        }
         if (yOffset > 0) {
           this.app.doc.height = Math.max(this.app.doc.height, maxY + (Sprite.num(docData.height, 0) || 800) + 100);
         }
         this.app.doc.saveState();
         this.app.refreshUI();
-      } else {
-        // Load entire document (a new, unsaved project)
-        this.app.loadProjectFromJSON(docData);
-        this.app.setSaveTarget('');
+        return true;
       }
+      // Load entire document (a new, unsaved project)
+      if (!(await this.app.confirmDiscard('템플릿을 프로젝트로 열면'))) return false;
+      if (!this.app.loadProjectFromJSON(docData)) return false;
+      this.app.setSaveTarget('');
+      return true;
     }
 
     close() {
@@ -15396,6 +15520,11 @@ ${sprite.type === 'text' ? `
           }
         }
         this.doc.loadFromData(data, true);
+        // A newer build may have saved things this one does not know and would
+        // leave out when it saves the file again.
+        if (Sprite.num(data.formatVersion, 0) > DocumentModel.formatVersion()) {
+          StudioModal.alert('이 파일은 더 새로운 버전의 JSPen Studio에서 저장한 파일입니다. 이 버전이 모르는 내용은 보이지 않고, 여기서 저장하면 그 내용이 파일에서 사라집니다. 원본을 지키려면 "다른 이름으로 저장"을 쓰세요.', '새 버전의 파일');
+        }
         this.loadDocumentFonts();
         this.fitToScreen(); // show the whole opened document, not the old view
         this.refreshUI();
@@ -15764,11 +15893,10 @@ ${sprite.type === 'text' ? `
       const activeLayer = this.doc.getSelectedLayer() || this.doc.layers[0];
       if (!activeLayer) return false;
       const clone = JSON.parse(JSON.stringify(this.clipboardSprite));
-      clone.id = 'sp_' + Math.random().toString(36).substring(2, 9);
+      Sprite.freshIds(clone);
       clone.name = clone.name + ' 복사본';
       clone.x = (clone.x || 0) + 24;
       clone.y = (clone.y || 0) + 24;
-      (clone.modules || []).forEach(m => { m.id = 'mod_' + Math.random().toString(36).substring(2, 9); });
       const added = activeLayer.addSprite(clone);
       this.doc.selectedSpriteId = added.id;
       this.doc.selectedSpriteIds = new Set([added.id]);
@@ -15796,8 +15924,9 @@ ${sprite.type === 'text' ? `
       if (fname && this.templateModal) {
         const data = await this.templateModal.loadTemplateFile(fname);
         if (data) {
-          this.templateModal.applyTemplateData(data, type !== 'full_landing');
-          if (typeof StudioToast !== 'undefined') StudioToast.show(`템플릿('${fname}')이 적용되었습니다.`);
+          if (await this.templateModal.applyTemplateData(data, type !== 'full_landing') && typeof StudioToast !== 'undefined') {
+            StudioToast.show(`템플릿('${fname}')이 적용되었습니다.`);
+          }
           return;
         }
       }
