@@ -51,11 +51,32 @@ def main():
     win = shell.MainWindow(OPENED)
     win.show()
     results = {}
+    lock_path = os.path.join(DATA, "recovery.lock")
+
+    def write_copy():
+        with open(RECOVERY, "w", encoding="utf-8") as f:
+            json.dump(left_behind, f)
+
+    def without_lock():
+        """A window that does not own the copy neither offers nor removes it."""
+        write_copy()
+        lock, win._recovery_lock = win._recovery_lock, None
+        offered = win.offer_recovery()
+        win.save_recovery("")
+        win._recovery_lock = lock
+        return [offered, len(questions), os.path.isfile(RECOVERY)]
+
     steps = [
         ("state", "JSON.stringify({name: jspenApp.doc.name, dirty: jspenApp.isDirty()})"),
         # Ctrl+S: the recovered document has no file yet, so it asks for one.
         ("save", "jspenApp.saveProject(); 'ok'"),
         ("pause", "'ok'"),
+        ("unsaved", lambda: [win.current_file, len(save_dialogs), os.path.isfile(RECOVERY)]),
+        # While this window runs, nobody else can own the copy.
+        ("second_owner", lambda: QLockFile(lock_path).tryLock(0)),
+        # Asked again (as at the next start), the answer is "no": the copy goes.
+        ("declined", lambda: [win.offer_recovery(), len(questions), os.path.exists(RECOVERY)]),
+        ("without_lock", without_lock),
     ]
     state = {"i": 0, "busy": False, "loaded": False}
 
@@ -63,10 +84,15 @@ def main():
         if not state["loaded"] or state["busy"]:
             return
         if state["i"] >= len(steps):
+            # Closing on purpose ("close without saving") leaves nothing to recover.
             win._close_confirmed = True
             app.quit()
             return
         key, code = steps[state["i"]]
+        if callable(code):
+            results[key] = code()
+            state["i"] += 1
+            return
         state["busy"] = True
 
         def done(result, key=key):
@@ -90,25 +116,17 @@ def main():
             failures.append(msg)
 
     doc = json.loads(results.get("state") or "{}")
-    check(len(questions) == 1 and "복구" in questions[0], f"recovery was not offered exactly once: {questions}")
     check(doc.get("name") == "recovered-doc", f"recovered document not opened: {doc}")
     check(doc.get("dirty") is True, f"recovered document counts as saved: {doc}")
-    check(win.current_file is None and len(save_dialogs) == 1, f"Ctrl+S did not ask for a file: {win.current_file}, {save_dialogs}")
-    check(os.path.isfile(RECOVERY), "the copy was removed although the work is still unsaved")
-
-    # The owner of the copy asks; "no" removes it.
-    check(win.offer_recovery() is False and len(questions) == 2, f"second offer: {questions}")
-    check(not os.path.exists(RECOVERY), "declined recovery copy was kept")
-
-    # A window that does not own the copy (the lock) leaves it alone.
-    with open(RECOVERY, "w", encoding="utf-8") as f:
-        json.dump(left_behind, f)
-    check(QLockFile(os.path.join(DATA, "recovery.lock")).tryLock(0) is False, "the recovery copy can have two owners")
-    lock, win._recovery_lock = win._recovery_lock, None
-    check(win.offer_recovery() is False and len(questions) == 2, "a window without the lock offered the copy")
-    win.save_recovery("")
-    check(os.path.isfile(RECOVERY), "a window without the lock removed the copy")
-    win._recovery_lock = lock
+    check(results.get("unsaved") == [None, 1, True],
+          f"after Ctrl+S on the recovered document [file, save dialogs, copy kept]: {results.get('unsaved')}")
+    check(results.get("second_owner") is False, "the recovery copy can have two owners")
+    check(results.get("declined") == [False, 2, False], f"declined offer [loaded, questions, copy left]: {results.get('declined')}")
+    check(results.get("without_lock") == [False, 2, True],
+          f"window without the lock [offered, questions, copy left]: {results.get('without_lock')}")
+    check(len(questions) == 2 and all("복구" in q for q in questions), f"questions asked: {questions}")
+    check(not os.path.exists(RECOVERY), "closing on purpose kept the recovery copy")
+    check(QLockFile(lock_path).tryLock(0), "the closed window still owns the recovery copy")
 
     print(json.dumps({"results": results, "questions": questions}, ensure_ascii=False, indent=2))
     if failures:
