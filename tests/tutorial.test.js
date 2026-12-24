@@ -229,6 +229,20 @@ test('skipped steps still leave something to work on; preview and node mode are 
   });
 });
 
+test('the card is out of the way of the canvas as soon as the tool is picked', async () => {
+  await studio(async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const t = jspenApp.tutorial;
+      t.start(); t.go(t.list.findIndex(x => /사각형 그리기/.test(x.title)));
+      const top = () => document.querySelector('.jspen-tutorial-card').getBoundingClientRect().top;
+      const before = top();
+      document.querySelector('#leftToolbox [data-t="shape"]').click();
+      return { before, after: top() }; // no timer has run in between
+    });
+    assert.ok(r.after > r.before + 100, JSON.stringify(r));
+  });
+});
+
 test('the tutorial can be closed at any step', async () => {
   await studio(async ({ page }) => {
     await page.evaluate(() => jspenApp.tutorial.start());

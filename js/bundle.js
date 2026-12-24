@@ -17949,7 +17949,9 @@ ${sprite.type === 'text' ? `
       this.go(0);
       this.timer = setInterval(() => this.tick(), 200);
       // Clicks, and dialogs opening or closing: react at once, not on the next tick.
-      this.onClick = () => setTimeout(() => this.tick(), 0);
+      // At once: the next press may come before a timer runs, and the card must
+      // be out of its way by then. Again later, for what the click sets off.
+      this.onClick = () => { this.tick(); setTimeout(() => this.tick(), 0); };
       document.addEventListener('click', this.onClick);
       this.observer = new MutationObserver(() => this.tick());
       this.observer.observe(document.body, { childList: true });
