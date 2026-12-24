@@ -47,7 +47,8 @@ test('studio preview: real inputs, validation, submit with a signal and a messag
   await page.mouse.click(bb.x + btn.x, bb.y + btn.y); await page.waitForTimeout(150);
   assert.equal(await msg(), '', 'invalid email blocks the submit');
   await page.fill('.jspen-form-overlay input[name="email"]', 'hong@example.com');
-  await page.mouse.click(bb.x + btn.x, bb.y + btn.y); await page.waitForTimeout(150);
+  await page.mouse.click(bb.x + btn.x, bb.y + btn.y);
+  await page.waitForFunction(() => jspenApp.doc.layers[0].sprites.find(x => x.name === '폼 결과 문구').text !== '', null, { timeout: 5000 }); // a busy computer shows it late
   assert.equal(await msg(), '전송되었습니다. 감사합니다!');
   assert.equal(await page.inputValue('.jspen-form-overlay input[name="name"]'), '', 'reset after success');
   await page.keyboard.press('Escape');
