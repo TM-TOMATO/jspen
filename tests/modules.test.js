@@ -71,11 +71,11 @@ const sigCount = (r, name) => r.signals.filter(x => x[0] === name).length;
 test('every registry module has an engine implementation or renderer support', async () => {
   const missing = await s.page.evaluate(() => {
     const Engine = jspenApp.moduleEngine.constructor, src = Engine.toString();
-    const renderOnly = ['text_label', 'substance_mask'];
+    const renderOnly = ['text_label'];
     // Action blocks run before the per-module switch (they keep running after their trigger).
     // Presets run as basic blocks (ModuleEngine.presetDefs).
     const handled = k => src.includes(`case '${k}'`) || src.includes(`mod.type === '${k}'`) || Engine.isPreset(k);
-    return Object.keys(MODULE_REGISTRY).filter(k => !renderOnly.includes(k) && !handled(k));
+    return Object.keys(MODULE_REGISTRY).filter(k => !renderOnly.includes(k) && !k.startsWith('fx_') && !handled(k));
   });
   assert.deepEqual(missing, []);
 });

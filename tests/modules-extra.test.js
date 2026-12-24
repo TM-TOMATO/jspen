@@ -116,7 +116,7 @@ test('a video module plays its frames on the canvas', async () => {
       rec.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
       rec.start(100);
       const t0 = performance.now();
-      await new Promise(res => { const iv = setInterval(() => { const t = (performance.now() - t0) / 1000; g.fillStyle = 'hsl(' + (t * 360) + ',80%,50%)'; g.fillRect(0, 0, 160, 90); if (t > 1.2) { clearInterval(iv); res(); } }, 33); });
+      await new Promise(res => { const iv = setInterval(() => { const t = (performance.now() - t0) / 1000; g.fillStyle = 'hsl(' + (t * 360) + ',80%,50%)'; g.fillRect(0, 0, 160, 90); if ((t > 1.2 && chunks.reduce((n, b) => n + b.size, 0) > 4000) || t > 15) { clearInterval(iv); res(); } }, 33); });
       rec.stop(); await new Promise(res => { rec.onstop = res; }); c.remove();
       const buf = new Uint8Array(await new Blob(chunks).arrayBuffer());
       let s = ''; for (const x of buf) s += String.fromCharCode(x);

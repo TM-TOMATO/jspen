@@ -53,7 +53,7 @@ test('the tutorial is followed by doing the steps, with the studio usable throug
     await page.evaluate(() => jspenApp.loadProjectFromJSON({ name: 't', width: 1200, height: 800, layers: [{ name: '레이어 1', sprites: [] }] }));
     await page.hover('.ps-menu-item:has-text("도움말")');
     await page.click('#mTutorial');
-    assert.equal((await card(page)).progress, '기본 · 1 / 25');
+    assert.equal((await card(page)).progress, '기본 · 1 / 30');
     await next(page);
     await next(page);
     assert.match(await title(page), /사각형/);
@@ -120,7 +120,7 @@ test('the tutorial is followed by doing the steps, with the studio usable throug
 
     // nodes: canvas and graph side by side, then two wires drawn by hand
     await waitTitle(page, /나란히/);
-    await page.click('#editorTabs [data-view="split-toggle"]');
+    await page.click('#workspaceTabs [data-workspace="nodes"]');
     await waitTitle(page, /선 긋기/);
     await page.waitForTimeout(300);
     const ids = await page.evaluate(() => {
@@ -165,6 +165,20 @@ test('the tutorial is followed by doing the steps, with the studio usable throug
     const player = await page.evaluate(id => jspenApp.doc.findSpriteById(id).modules.find(m => m.type === 'clip_player').params.clipId === jspenApp.doc.clips[0].id, ids.rect);
     assert.ok(player, 'the new clip player plays the new clip');
     await next(page);
+
+    // textures, effects, 3D
+    await waitTitle(page, /무늬 만들기/);
+    await page.click('[data-tx-new="cloud"]');
+    await waitTitle(page, /무늬 입히기/);
+    await page.click('[data-tx="apply"]');
+    await waitTitle(page, /화면 효과/);
+    await page.click(`#layersContainer .ps-sprite-sub-item[data-sprite-id="${ids.rect}"] .ps-btn-add-module`);
+    await page.click('.ps-module-card[data-key="fx_dissolve"]');
+    await waitTitle(page, /화면 전체 효과/);
+    assert.ok(await page.isVisible('.jspen-fx-stack[data-fx-where="screen"]'), 'the document tab is open');
+    await next(page);
+    assert.match(await title(page), /3D 모델/);
+    await next(page);
     assert.match(await title(page), /반응형/);
     await next(page);
     assert.match(await title(page), /스크롤로 재생/);
@@ -174,7 +188,7 @@ test('the tutorial is followed by doing the steps, with the studio usable throug
     await next(page);
     assert.equal(await page.$('.jspen-tutorial'), null, 'finished and removed');
     const r = await page.evaluate(() => jspenApp.doc.layers[0].sprites.map(sp => ({ type: sp.type, mods: sp.modules.map(m => m.type) })));
-    assert.deepEqual(r, [{ type: 'rect', mods: ['pulse_scale', 'value_link', 'clip_player'] }, { type: 'text', mods: ['action_rules', 'action_rules'] }]);
+    assert.deepEqual(r, [{ type: 'rect', mods: ['pulse_scale', 'value_link', 'clip_player', 'fx_dissolve'] }, { type: 'text', mods: ['action_rules', 'action_rules'] }]);
   });
 });
 
@@ -195,7 +209,7 @@ test('skipped steps still leave something to work on; preview and node mode are 
     await page.evaluate(() => jspenApp.toggleModulePreview(true));
     await step(/나란히/);
     assert.equal(await page.evaluate(() => !!jspenApp.moduleEngine.active), false);
-    await page.click('#editorTabs [data-view="split-toggle"]');
+    await page.click('#workspaceTabs [data-workspace="nodes"]');
     assert.equal(await page.evaluate(() => jspenApp.editorView), 'split');
     // skipping the wire steps: a text is made so they have both ends
     await next(page);
@@ -207,6 +221,11 @@ test('skipped steps still leave something to work on; preview and node mode are 
     await page.evaluate(() => { const c = jspenApp.doc.addClip('x'); jspenApp.doc.editClip(c.id); });
     await step(/클립 불러오기/);
     assert.equal(await page.evaluate(() => !!jspenApp.doc.editingClip), false);
+    // skipping the texture step: one is made to fill with
+    await step(/무늬 입히기/);
+    assert.equal(await page.evaluate(() => jspenApp.doc.textures.length), 1);
+    await page.click('[data-tx="apply"]');
+    assert.equal(await page.evaluate(() => jspenApp.tutorial.rect().fillType), 'texture');
   });
 });
 

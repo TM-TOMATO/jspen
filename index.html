@@ -11,79 +11,59 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22%23e4e4e7%22/></svg>">
 </head>
 <body class="ps-theme">
-  <!-- 1. Top Menu Bar (Acts as Frameless Window Title Bar) -->
+  <!-- 1. Top bar: menus, workspaces, screens, preview, export (and the frameless window's title bar) -->
   <header id="topMenuBar"></header>
 
-  <!-- 2. Tool Option Bar -->
-  <div id="toolOptionBar"></div>
-
-  <!-- 3. Main Workspace -->
+  <!-- 2. Areas: drawn by AreaLayout from the workspace's tree -->
   <div id="psWorkspace">
-    <!-- Left: Slim Photoshop 1-Column Toolbox -->
-    <aside id="leftToolbox"></aside>
+    <div id="areaRoot"></div>
+    <div id="floatLayer"></div>
+  </div>
 
-    <!-- Center: Viewport, Fullscreen Node Graph, & Bottom Timeline -->
-    <div id="centerArea">
-      <!-- Tabs: the canvas and the module nodes, one at a time or side by side -->
-      <div id="editorTabs" class="jspen-editor-tabs"></div>
-      <div id="editorPanes">
-      <main id="viewportContainer">
-        <canvas id="viewportCanvas"></canvas>
-      </main>
+  <!-- 3. Status bar -->
+  <footer id="statusBar"></footer>
 
-      <div id="editorPaneDivider" class="jspen-pane-divider hidden" title="끌어서 나눈 비율 조절 (더블 클릭: 반반)"></div>
-
-      <!-- Module node editor -->
-      <section id="nodeEditorContainer" class="hidden">
-        <div class="node-editor-toolbar">
-          <div class="ne-title-group">
-            <span class="ne-desc">출력(OUTPUT)에 이어진 모듈만 작동합니다</span>
-          </div>
-          <div class="ne-actions">
-            <button class="btn btn-primary btn-sm" id="btnNodeAddMenu">+ 노드 추가 (Shift+A)</button>
-            <button class="btn btn-secondary btn-sm" id="btnNodeCutKnife">나이프 자르기 (Ctrl+우클릭)</button>
-            <button class="btn btn-secondary btn-sm" id="btnNodeAutoLayout">자동 정렬</button>
-          </div>
-        </div>
-        <div id="nodeGraphArea">
-          <svg id="nodeWiresSvg"></svg>
-          <svg id="nodeKnifeSvg" class="node-knife-svg"></svg>
-          <div id="nodesLayer"></div>
-          <!-- Blender Style Add Node Search Menu -->
-          <div id="nodeSearchMenu" class="node-search-menu hidden">
-            <div class="nsm-header">
-              <input type="text" id="nsmSearchInput" placeholder="노드 검색 (Search Nodes)..." autocomplete="off" />
-            </div>
-            <div id="nsmCategories" class="nsm-body"></div>
-          </div>
-        </div>
-      </section>
+  <!-- Editors wait here while no area shows them -->
+  <div id="editorStore" hidden>
+    <section id="viewportEditor" class="jspen-editor">
+      <div id="toolOptionBar" class="jspen-head"></div>
+      <div class="jspen-viewport-row">
+        <aside id="leftToolbox"></aside>
+        <main id="viewportContainer">
+          <canvas id="viewportCanvas"></canvas>
+        </main>
       </div>
+    </section>
 
-      <!-- Krita Bottom Dock Splitter -->
-      <div id="kritaSplitterBottom" class="krita-splitter-h"></div>
+    <section id="layersContainer" class="jspen-editor"></section>
+    <section id="inspectorContainer" class="jspen-editor"></section>
+    <section id="bottomTimeline" class="jspen-editor"></section>
+    <section id="webEditor" class="jspen-editor"></section>
+    <section id="textureEditor" class="jspen-editor"></section>
 
-      <!-- Krita Bottom Dock Row -->
-      <div id="kritaDockBottom" class="krita-dock-row">
-        <section id="bottomTimeline" class="krita-docker"></section>
+    <section id="nodeEditorContainer" class="jspen-editor">
+      <div class="node-editor-toolbar jspen-head">
+        <div class="ne-title-group"></div>
+        <div class="ne-actions">
+          <button class="jspen-icon-btn" id="btnNodeAddMenu" title="노드 추가 (Shift+A)" aria-label="노드 추가">＋</button>
+          <button class="jspen-icon-btn" id="btnNodeCutKnife" title="나이프: Ctrl+우클릭으로 끌면 지나간 선이 끊깁니다" aria-label="나이프 자르기">✂&#xFE0E;</button>
+          <button class="jspen-icon-btn" id="btnNodeAutoLayout" title="자동 정렬" aria-label="자동 정렬">▦</button>
+          <button type="button" class="jspen-area-more" data-area-act="menu" aria-haspopup="menu" title="영역 나누기 · 합치기 · 접기 · 최대화" aria-label="영역 메뉴">⋮</button>
+        </div>
       </div>
-    </div>
-
-    <!-- Krita Right Dock Splitter -->
-    <div id="kritaSplitterRight" class="krita-splitter-v"></div>
-
-    <!-- Krita Right Dock Column -->
-    <aside id="kritaDockRight" class="krita-dock-column">
-      <section id="inspectorContainer" class="krita-docker"></section>
-      <div id="kritaSplitterRightInner" class="krita-splitter-h"></div>
-      <section id="layersContainer" class="krita-docker"></section>
-    </aside>
-
-    <!-- Floating Panels Container (When Detached/Floating) -->
-    <div id="kritaFloatingLayer"></div>
-
-    <!-- Krita Interactive Drop Preview Outline -->
-    <div id="kritaDropPreview" class="krita-drop-preview hidden"></div>
+      <div id="nodeGraphArea">
+        <svg id="nodeWiresSvg"></svg>
+        <svg id="nodeKnifeSvg" class="node-knife-svg"></svg>
+        <div id="nodesLayer"></div>
+        <!-- Blender Style Add Node Search Menu -->
+        <div id="nodeSearchMenu" class="node-search-menu hidden">
+          <div class="nsm-header">
+            <input type="text" id="nsmSearchInput" placeholder="노드 검색" autocomplete="off" />
+          </div>
+          <div id="nsmCategories" class="nsm-body"></div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Floating Eyedropper Loupe Swatch -->

@@ -473,15 +473,6 @@ input, select, textarea, button {
    5. Center Area (Viewport & Blender-Style Bottom Timeline)
    ========================================================================== */
 
-#centerArea {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  overflow: hidden;
-  height: 100%;
-}
-
 #viewportContainer {
   flex: 1;
   position: relative;
@@ -518,21 +509,6 @@ input, select, textarea, button {
 
 #bottomTimeline.collapsed {
   height: 36px !important;
-}
-
-.timeline-splitter {
-  height: 5px;
-  background: transparent;
-  cursor: row-resize;
-  position: absolute;
-  top: -3px;
-  left: 0;
-  right: 0;
-  z-index: 10;
-  transition: background 0.15s ease;
-}
-.timeline-splitter:hover, .timeline-splitter.dragging {
-  background: #e4e4e7;
 }
 
 /* Transport Controls Header */
@@ -836,196 +812,21 @@ input, select, textarea, button {
 /* ==========================================================================
    Krita Dock & Window System
    ========================================================================== */
-.krita-dock-column {
-  width: 290px;
-  background-color: var(--ps-bg-surface);
-  border-left: 1px solid var(--ps-border);
-  display: flex;
-  flex-direction: column;
-  z-index: 20;
-  overflow: hidden;
-}
-.krita-dock-column.hidden {
-  display: none !important;
-}
-
-.krita-dock-row {
-  height: 195px;
-  background-color: #161619;
-  border-top: 1px solid var(--ps-border);
-  display: flex;
-  flex-direction: column;
-  z-index: 15;
-  overflow: hidden;
-}
-.krita-dock-row.hidden {
-  display: none !important;
-}
 
 /* Krita Docker Item */
-.krita-docker {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  position: relative;
-  background-color: var(--ps-bg-surface);
-  min-height: 0 !important;
-  height: 100%;
-}
-.krita-docker.docked-flex {
-  flex: 1;
-  min-height: 0 !important;
-}
 #layersContainer, #inspectorContainer {
   min-height: 0 !important;
 }
 
 /* Floating State (When torn off / detached) */
-.krita-docker.is-floating {
-  position: absolute !important;
-  z-index: 60 !important;
-  background-color: #141416 !important;
-  border: 1px solid #38383e !important;
-  border-radius: 2px !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8), 0 0 0 1px #27272a !important;
-  overflow: visible !important;
-}
-.krita-docker.is-floating .ps-insp-scroll-area,
-.krita-docker.is-floating .ps-layer-list {
-  max-height: calc(100% - 34px);
-  overflow-y: auto;
-}
 
 /* Titlebar */
-.krita-docker-titlebar {
-  height: 32px;
-  min-height: 32px;
-  background-color: #1a1a1d;
-  border-bottom: 1px solid #28282c;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px;
-  user-select: none;
-  cursor: move;
-}
-.krita-docker-title-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.krita-docker-grip {
-  color: #52525b;
-  font-size: 11px;
-  cursor: move;
-  letter-spacing: -1px;
-}
-.krita-docker-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: #e4e4e7;
-  letter-spacing: 0.2px;
-}
-.krita-docker-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.krita-action-btn {
-  background: transparent;
-  border: none;
-  color: #71717a;
-  font-size: 10px;
-  padding: 2px 4px;
-  border-radius: 2px;
-  cursor: pointer;
-  transition: all 0.1s ease;
-}
-.krita-action-btn:hover {
-  background-color: #28282e;
-  color: #ffffff;
-}
 
 /* Krita Tabbed Dockers */
-.krita-tab-bar {
-  display: flex;
-  background-color: #141417;
-  border-bottom: 1px solid #242428;
-  padding: 0 4px;
-  gap: 2px;
-}
-.krita-tab {
-  background: transparent;
-  border: none;
-  color: #71717a;
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 6px 10px;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: all 0.1s ease;
-}
-.krita-tab:hover {
-  color: #e4e4e7;
-}
-.krita-tab.active {
-  color: #ffffff;
-  border-bottom-color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.03);
-}
 
 /* Krita Drop Target Preview Box */
-.krita-drop-preview {
-  position: absolute;
-  pointer-events: none;
-  z-index: 500;
-  background: rgba(228, 228, 231, 0.08);
-  border: 2px dashed #e4e4e7;
-  border-radius: 2px;
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  transition: all 0.08s ease;
-}
-.krita-drop-preview.hidden {
-  display: none !important;
-}
 
 /* Splitters */
-.krita-splitter-v {
-  width: 5px;
-  background: transparent;
-  cursor: col-resize;
-  z-index: 25;
-  transition: background 0.15s ease;
-}
-.krita-splitter-v:hover, .krita-splitter-v.dragging {
-  background: #e4e4e7;
-}
-.krita-splitter-h {
-  height: 6px;
-  background: #242427;
-  cursor: row-resize;
-  z-index: 25;
-  transition: background 0.15s ease;
-  flex-shrink: 0;
-  border-top: 1px solid #1a1a1c;
-  border-bottom: 1px solid #1a1a1c;
-}
-.krita-splitter-h:hover, .krita-splitter-h.dragging {
-  background: #52525b !important;
-}
-#kritaSplitterRightInner {
-  height: 6px;
-  background: #242427;
-  cursor: row-resize;
-  flex-shrink: 0;
-}
 
 /* 8-Directional Window Resize Handles */
 .win-resize-handle {
@@ -2927,53 +2728,6 @@ input:focus, select:focus, textarea:focus {
 /* ==========================================================================
    33. Krita Side-by-Side 50% Split Docking & Live Dragging Ghost
    ========================================================================== */
-.krita-dock-split-row {
-  display: flex !important;
-  flex-direction: row !important;
-  width: 100% !important;
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  gap: 2px !important;
-  background-color: #121214 !important;
-  overflow: hidden !important;
-}
-.krita-dock-split-row > .krita-docker {
-  flex: 1 1 50% !important;
-  width: 50% !important;
-  min-width: 0 !important;
-  height: 100% !important;
-}
-
-.krita-dock-split-col {
-  display: flex !important;
-  flex-direction: column !important;
-  width: 100% !important;
-  height: 100% !important;
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  gap: 2px !important;
-  background-color: #121214 !important;
-  overflow: hidden !important;
-}
-.krita-dock-split-col > .krita-docker {
-  flex: 1 1 50% !important;
-  height: 50% !important;
-  min-height: 0 !important;
-  width: 100% !important;
-}
-
-.krita-docker.is-dragging-ghost {
-  position: fixed !important;
-  z-index: 999999 !important;
-  pointer-events: none !important;
-  opacity: 0.9 !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.75), 0 0 0 1px #3f3f46 !important;
-  transform: scale(0.98) !important;
-  transition: none !important;
-  max-width: 340px !important;
-  max-height: 280px !important;
-  overflow: hidden !important;
-}
 
 /* ==========================================================================
    34. Sprite Module Nested Hierarchy in Layers Panel
@@ -3624,9 +3378,7 @@ button, .btn, .btn-sm, .ps-btn, .action-btn, .ps-layer-btn, .ps-mode-switch-btn 
    module engine runs; the viewport gets an accent outline.
    ========================================================================== */
 body.jspen-live-preview #leftToolbox,
-body.jspen-live-preview #toolOptionBar,
-body.jspen-live-preview #kritaDockRight,
-body.jspen-live-preview #kritaFloatingLayer {
+body.jspen-live-preview #toolOptionBar{
   pointer-events: none;
   opacity: 0.5;
 }
@@ -3842,7 +3594,6 @@ body.jspen-live-preview #viewportContainer {
 /* Node toolbar: the description gives way first so the buttons never get cut off. */
 .node-editor-toolbar { gap: 12px; }
 .node-editor-toolbar .ne-title-group { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-.node-editor-toolbar .ne-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .node-editor-toolbar .ne-actions { flex: 0 0 auto; }
 
 /* Layer rows: secondary buttons appear on hover so names fit. */
@@ -3858,50 +3609,13 @@ body.jspen-live-preview #viewportContainer {
 /* ==========================================================================
    Editor tabs: the canvas and the module nodes, like browser tabs
    ========================================================================== */
-.jspen-editor-tabs {
-  display: flex; align-items: flex-end; gap: 2px; height: 30px; flex: 0 0 30px;
-  padding: 0 8px; background: #111114; border-bottom: 1px solid #2a2a30; user-select: none;
-}
-.jspen-editor-tab {
-  position: relative; display: flex; align-items: center; gap: 6px; height: 26px; min-width: 96px; max-width: 180px;
-  padding: 0 14px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0;
-  background: transparent; color: #a1a1aa; font-size: 12px; cursor: pointer;
-}
-.jspen-editor-tab:hover { background: #1c1c21; color: #e4e4e7; }
-.jspen-editor-tab.is-shown { color: #d4d4d8; }
-.jspen-editor-tab.is-active { background: #1e1e24; color: #fafafa; border-color: #2a2a30; margin-bottom: -1px; height: 27px; }
-.jspen-editor-tab.is-active::after { content: ''; position: absolute; left: 10px; right: 10px; top: 0; height: 2px; border-radius: 0 0 2px 2px; background: #38bdf8; }
-.jspen-editor-tab-icon { font-size: 12px; opacity: .8; }
-.jspen-editor-tabs-fill { flex: 1; }
-.jspen-editor-split {
-  align-self: center; height: 22px; padding: 0 10px; border-radius: 5px; border: 1px solid #3f3f46;
-  background: transparent; color: #a1a1aa; font-size: 11.5px; cursor: pointer;
-}
-.jspen-editor-split:hover { color: #e4e4e7; border-color: #52525b; }
-.jspen-editor-split.is-active { color: #0b1220; background: #38bdf8; border-color: #38bdf8; }
-
-#editorPanes { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; }
-#editorPanes > #viewportContainer { flex: 1 1 0; min-width: 0; }
-#editorPanes > #nodeEditorContainer { position: relative; inset: auto; flex: 1 1 0; min-width: 0; z-index: auto; }
-.jspen-pane-divider { flex: 0 0 5px; cursor: col-resize; background: #2a2a30; }
-.jspen-pane-divider:hover { background: #38bdf8; }
-.jspen-pane-divider.hidden { display: none; }
-body.jspen-live-preview .jspen-editor-tabs { pointer-events: none; opacity: .5; }
 
 /* Area menu: change what a panel shows, or split it */
-.krita-area-menu {
-  position: fixed; z-index: 100000; min-width: 190px; padding: 4px; border-radius: 8px;
-  background: #18181b; border: 1px solid #3f3f46; box-shadow: 0 10px 30px rgba(0,0,0,.5); display: flex; flex-direction: column;
-}
-.krita-area-menu-title { padding: 6px 8px 3px; font-size: 10.5px; color: #71717a; }
-.krita-area-menu button { text-align: left; padding: 5px 10px; border: 0; border-radius: 5px; background: transparent; color: #e4e4e7; font-size: 12px; cursor: pointer; }
-.krita-area-menu button:hover { background: #27272a; }
-.krita-area-btn { margin-right: 4px; font-size: 13px; }
 .jspen-view-link { margin-left: 2px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: #71717a; font-size: 11px; cursor: pointer; filter: grayscale(1); opacity: .6; }
 .jspen-view-link.active { filter: none; opacity: 1; background: #27272a; }
 #pinSection .ps-prop-row { margin-top: 4px; }
 #pinSection .ps-select, #pinSection .ps-input { min-width: 0; flex: 1; }
-.ps-dock-header .ps-dock-title, .timeline-header .krita-area-btn + * { flex: 1 1 auto; text-align: left; }
+.ps-dock-header .ps-dock-title{ flex: 1 1 auto; text-align: left; }
 
 /* Keyframe buttons beside animatable fields (◇ none, ◈ animated, ◆ key here) */
 .jspen-key-btn {
@@ -3921,3 +3635,271 @@ body.jspen-live-preview .jspen-editor-tabs { pointer-events: none; opacity: .5; 
 .ps-mod-kind.is-basic { color: #052e16; background: #86efac; }
 .ps-mod-kind.is-preset { color: #e0e7ff; background: #4338ca; }
 .jspen-steps-header { margin-top: 10px; }
+
+/* ==========================================================================
+   Studio layout: one top bar, areas, one status bar
+   ========================================================================== */
+:root { --topbar-height: 34px; --head-h: 28px; --row-h: 22px; --focus: #38bdf8; }
+body.ps-theme { font-size: 12px; }
+#psWorkspace { flex: 1 1 0; min-height: 0; padding: 2px; background: #0b0b0d; }
+#areaRoot { flex: 1; display: flex; min-width: 0; min-height: 0; }
+#editorStore { display: none !important; }
+
+.jspen-split { display: flex; min-width: 0; min-height: 0; }
+.jspen-split.is-col { flex-direction: column; }
+.jspen-area { position: relative; display: flex; min-width: 0; min-height: 0; overflow: hidden; border-radius: 5px; background: var(--ps-bg-surface); }
+.jspen-area-bar { flex: 0 0 4px; position: relative; z-index: 6; touch-action: none; }
+.jspen-split.is-row > .jspen-area-bar { cursor: col-resize; }
+.jspen-split.is-col > .jspen-area-bar { cursor: row-resize; }
+.jspen-area-bar::after { content: ''; position: absolute; inset: 0; border-radius: 2px; transition: background .12s; }
+.jspen-split.is-row > .jspen-area-bar::before { content: ''; position: absolute; inset: 0 -3px; }
+.jspen-split.is-col > .jspen-area-bar::before { content: ''; position: absolute; inset: -3px 0; }
+.jspen-area-bar:hover::after, .jspen-area-bar.is-dragging::after { background: var(--focus); }
+
+.jspen-area.is-folded { background: var(--ps-bg-surface); }
+.jspen-area-unfold { flex: 1; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: #a1a1aa; font: inherit; font-size: 11px; cursor: pointer; }
+.is-strip > .jspen-area-unfold { flex-direction: column; padding: 8px 0; }
+.is-strip > .jspen-area-unfold .jspen-area-name { writing-mode: vertical-rl; }
+.is-bar > .jspen-area-unfold { padding: 0 10px; }
+.jspen-area-unfold:hover { color: #f4f4f5; background: var(--ps-bg-hover); }
+
+#floatLayer { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+.jspen-area.is-floating { position: absolute; pointer-events: auto; resize: both; min-width: 240px; min-height: 120px; border: 1px solid #3f3f46; box-shadow: 0 12px 36px rgba(0, 0, 0, .55); }
+.jspen-area.is-floating .jspen-head { cursor: move; }
+
+.jspen-editor { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--ps-bg-surface); }
+#layersContainer, #inspectorContainer, #bottomTimeline, #nodeEditorContainer { position: relative; inset: auto; width: auto; height: auto; min-height: 0; border: 0; z-index: auto; }
+#layersContainer, #inspectorContainer { flex: 1 1 0; }
+
+/* Every editor starts with one header row */
+.jspen-head, #toolOptionBar.jspen-head, .node-editor-toolbar.jspen-head, .ps-dock-header.jspen-head, .timeline-header.jspen-head {
+  flex: 0 0 var(--head-h); height: var(--head-h); min-height: 0; display: flex; align-items: center; gap: 6px; padding: 0 4px; margin: 0;
+  background: #1f1f23; border: 0; border-bottom: 1px solid #141416; border-radius: 0; font-size: 11.5px; color: #d4d4d8; cursor: default;
+}
+.jspen-area.is-focused .jspen-head { background: #26262b !important; }
+.jspen-fill { flex: 1 1 0; min-width: 0; }
+.jspen-area-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 6px; border: 0; border-radius: 4px; background: #2c2c32; color: #e4e4e7; font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.jspen-area-btn:hover { background: #3f3f46; }
+.jspen-area-icon { font-size: 11px; opacity: .85; }
+.jspen-area-caret { font-size: 8px; opacity: .6; }
+.jspen-area-more, .jspen-icon-btn { flex: 0 0 auto; min-width: 22px; height: 20px; padding: 0 5px; border: 0; border-radius: 4px; background: transparent; color: #a1a1aa; font: inherit; font-size: 13px; line-height: 1; cursor: pointer; }
+.jspen-area-more:hover, .jspen-icon-btn:hover { background: #34343a; color: #fff; }
+.jspen-icon-btn:disabled { opacity: .35; }
+button:focus-visible, select:focus-visible, .is-foldable:focus-visible, [role="tab"]:focus-visible { outline: 1px solid var(--focus); outline-offset: -1px; }
+
+/* Two to five short choices */
+.jspen-seg { display: inline-flex; flex: 0 1 auto; min-width: 0; padding: 1px; border-radius: 5px; background: #141416; }
+.jspen-seg button { height: 18px; padding: 0 7px; border: 0; border-radius: 4px; background: transparent; color: #a1a1aa; font: inherit; font-size: 11px; white-space: nowrap; cursor: pointer; }
+.jspen-seg button:hover { color: #f4f4f5; }
+.jspen-seg button[aria-pressed="true"] { background: #3f3f46; color: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+
+/* ---- top bar ---- */
+#topMenuBar { flex: 0 0 var(--topbar-height); height: var(--topbar-height); padding: 0 6px; gap: 8px; justify-content: flex-start; background: #17171a; border-bottom: 0; }
+#topMenuBar .ps-menubar-left { flex: 0 0 auto; gap: 4px; }
+#topMenuBar .ps-app-logo { margin-right: 2px; }
+#topMenuBar .ps-menu-items { gap: 0; }
+#topMenuBar .ps-menu-item { padding: 4px 7px; font-size: 11.5px; white-space: nowrap; }
+.jspen-workspaces { display: flex; flex: 0 1 auto; min-width: 60px; height: 100%; align-items: flex-end; gap: 1px; overflow-x: auto; scrollbar-width: none; }
+.jspen-workspaces::-webkit-scrollbar { display: none; }
+.jspen-workspaces button { flex: 0 0 auto; height: 27px; padding: 0 11px; border: 0; border-radius: 5px 5px 0 0; background: transparent; color: #a1a1aa; font: inherit; font-size: 11.5px; cursor: pointer; }
+.jspen-workspaces button:hover { color: #f4f4f5; background: #222226; }
+.jspen-workspaces button[aria-selected="true"] { background: #2c2c32; color: #fff; font-weight: 600; box-shadow: inset 0 2px 0 var(--focus); }
+#titleDragRegion { flex: 1 1 40px; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden; white-space: nowrap; font-size: 11px; color: #a1a1aa; }
+.jspen-doc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.jspen-save-state { flex: 0 0 auto; color: #71717a; font-size: 10.5px; }
+.jspen-save-state.is-dirty { color: #fbbf24; }
+#topMenuBar .ps-menubar-right { flex: 0 0 auto; gap: 6px; }
+#topMenuBar .jspen-view-switch { margin: 0; border: 0; background: #0f0f11; }
+#topMenuBar .jspen-view-btn { padding: 2px 7px; }
+.jspen-preview-btn, .jspen-export-btn { height: 23px; padding: 0 10px; border: 0; border-radius: 5px; font: inherit; font-size: 11.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.jspen-preview-btn { background: var(--focus); color: #082f49; }
+.jspen-preview-btn:hover { background: #7dd3fc; }
+.jspen-preview-btn[aria-pressed="true"] { background: #f87171; color: #2a0a0a; }
+.jspen-export-btn { background: #2c2c32; color: #e4e4e7; }
+.jspen-export-btn:hover { background: #3f3f46; }
+@media (max-width: 1240px) { #topMenuBar .jspen-doc-name { display: none; } }
+@media (max-width: 1080px) { #topMenuBar .jspen-save-state, #topMenuBar .ps-app-logo { display: none; } #topMenuBar .ps-menu-item { padding: 4px 5px; } }
+
+/* ---- status bar ---- */
+#statusBar { flex: 0 0 20px; display: flex; align-items: center; gap: 14px; padding: 0 10px; background: #17171a; color: #8b8b94; font-size: 10.5px; white-space: nowrap; overflow: hidden; }
+#statusBar > span:first-child { max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: #d4d4d8; }
+#statusBar button { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#statusBar button:hover { color: #fff; }
+.jspen-status-tip { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- viewport ---- */
+.jspen-viewport-row { flex: 1 1 0; min-height: 0; display: flex; }
+#leftToolbox { flex: 0 0 32px; width: 32px; padding: 4px 0; gap: 2px; border-right: 1px solid #141416; overflow-y: auto; scrollbar-width: none; }
+#leftToolbox::-webkit-scrollbar { display: none; }
+.ps-tools { gap: 1px; }
+.ps-tool-btn { width: 26px; height: 26px; border-radius: 4px; font-size: 13px; }
+.ps-tool-btn.active { background: var(--focus); color: #082f49; }
+.ps-tool-sep { width: 18px; margin: 3px 0; }
+.ps-color-swatches { transform: scale(.86); }
+#viewportContainer { flex: 1 1 0; min-width: 0; min-height: 0; }
+#toolOptionBar .ps-option-group { flex: 0 0 auto; border: 0 !important; margin: 0 !important; padding: 0 4px !important; display: flex; align-items: center; gap: 6px; }
+#toolOptionBar { overflow: hidden; }
+#toolOptionBar .ps-option-title { font-size: 11.5px; font-weight: 500; color: #a1a1aa; }
+#toolOptionBar .btn-sm, #toolOptionBar .ps-select { height: 20px; padding: 0 8px; font-size: 11px; }
+
+/* ---- outliner ---- */
+.ps-layer-list { flex: 1 1 0; min-height: 0; padding: 3px !important; gap: 1px !important; outline: none; }
+.ps-layer-group { margin: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.ps-layer-row, .ps-sprite-sub-item, .ps-layer-module-row { min-height: var(--row-h) !important; height: var(--row-h); padding: 0 4px !important; margin: 0 !important; border: 0 !important; border-radius: 3px !important; font-size: 11.5px !important; gap: 4px !important; box-shadow: none !important; }
+.ps-layer-row { font-weight: 600; background: #232327 !important; }
+.ps-sprite-sub-item, .ps-layer-module-row { background: transparent !important; }
+.ps-layer-sub-sprites { margin: 0 0 3px 8px !important; padding: 0 0 0 5px !important; border: 0 !important; border-left: 1px solid #303036 !important; background: transparent !important; }
+.ps-layer-sub-modules { margin: 0 0 1px 12px !important; padding: 0 !important; border: 0 !important; background: transparent !important; }
+.ps-layer-row:hover, .ps-sprite-sub-item:hover, .ps-layer-module-row:hover { background: #2c2c32 !important; }
+.ps-layer-row.selected { background: #2a3440 !important; }
+.ps-sprite-sub-item.selected, .ps-sprite-sub-item.multi-selected, .ps-layer-module-row.selected-mod { background: #1d4560 !important; color: #fff; }
+.is-tree-at { outline: 1px solid var(--focus); outline-offset: -1px; }
+.ps-layer-color-tag { display: none; }
+.ps-btn-add-module { height: 17px !important; padding: 0 5px !important; font-size: 10px !important; }
+.mod-cond, .mod-toggle { font-size: 9.5px !important; padding: 0 4px !important; line-height: 15px; }
+
+/* ---- properties ---- */
+.jspen-insp-body { flex: 1 1 0; min-height: 0; display: flex; }
+.jspen-insp-tabs { flex: 0 0 28px; display: flex; flex-direction: column; gap: 2px; padding: 5px 0; align-items: center; background: #17171a; }
+.jspen-insp-tabs button { width: 23px; height: 23px; border: 0; border-radius: 4px; background: transparent; color: #8b8b94; font: inherit; font-size: 13px; cursor: pointer; }
+.jspen-insp-tabs button:hover:not(:disabled) { background: #2c2c32; color: #fff; }
+.jspen-insp-tabs button[aria-selected="true"] { background: #1d4560; color: #fff; }
+.jspen-insp-tabs button:disabled { opacity: .3; cursor: default; }
+.ps-insp-scroll-area { container: insp / inline-size; padding: 5px; gap: 5px; }
+.ps-prop-section { flex: 0 0 auto; padding: 6px 7px; gap: 5px; border: 0; border-radius: 4px; background: #232327; }
+.ps-prop-header { font-size: 11.5px; font-weight: 600; margin: 0; padding: 0; }
+.is-foldable { cursor: pointer; display: flex; align-items: center; gap: 5px; }
+.is-foldable::before { content: '▾'; font-size: 9px; color: #8b8b94; width: 9px; }
+.is-folded > .is-foldable::before { content: '▸'; }
+.ps-prop-section.is-folded > :not(.ps-prop-header:first-child) { display: none !important; }
+.ps-prop-row { min-height: var(--row-h); gap: 6px; margin: 0; }
+.ps-prop-row .ps-input, .ps-prop-row .ps-select, .ps-prop-row .blender-scrub-group { min-height: 0; height: 21px; font-size: 11.5px; padding-top: 0; padding-bottom: 0; }
+.ps-prop-label { font-size: 11px; }
+.ps-prop-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.ps-prop-grid-2 .blender-scrub-group { height: 21px; min-width: 0; }
+@container insp (min-width: 205px) { .ps-prop-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+/* A wide area (bottom of the web workspace) lays sections side by side. */
+@container insp (min-width: 620px) { .ps-insp-scroll-area > .ps-prop-section { max-width: 520px; } }
+.jspen-mod-pick { display: flex; align-items: center; gap: 6px; width: 100%; height: 24px; padding: 0 6px; border: 0; border-radius: 4px; background: #2c2c32; color: #e4e4e7; font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
+.jspen-mod-pick:hover { background: #3f3f46; }
+.jspen-mod-pick.is-off { opacity: .5; }
+
+/* ---- timeline ---- */
+#bottomTimeline { background: #161619; }
+.timeline-header.jspen-head { overflow: hidden; }
+.tl-controls-left, .tl-controls-center, .tl-controls-right { flex: 0 0 auto; display: flex; align-items: center; gap: 3px; }
+.tl-btn { height: 20px; min-width: 24px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; font-size: 11px; }
+.tl-btn-play { background: #2c2c32; }
+.tl-btn-record.active { color: #f87171; background: rgba(248, 113, 113, .16); }
+.tl-select, .tl-frame-num { height: 20px; padding: 0 4px; font-size: 11px; }
+.tl-frame-box { height: 20px; padding: 0 3px; }
+
+/* ---- nodes, web ---- */
+.node-editor-toolbar .ne-title-group { display: flex; align-items: center; gap: 4px; }
+.node-editor-toolbar .ne-title-group select { margin-left: 0 !important; height: 20px !important; }
+.node-editor-toolbar .ne-actions { display: flex; align-items: center; gap: 2px; }
+#nodeGraphArea { flex: 1 1 0; min-height: 0; }
+.jspen-web-stage { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; background: #0b0b0d; }
+.jspen-web-stage iframe { position: absolute; top: 0; left: 0; border: 0; background: #fff; transform-origin: 0 0; }
+
+/* ---- popup menu, palette, pick list ---- */
+.jspen-menu { position: fixed; z-index: 100000; min-width: 170px; max-height: 80vh; overflow-y: auto; padding: 4px; border-radius: 7px; background: #1f1f23; border: 1px solid #3f3f46; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); display: flex; flex-direction: column; }
+.jspen-menu button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 5px; border: 0; border-radius: 4px; background: transparent; color: #e4e4e7; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.jspen-menu button:hover, .jspen-menu button:focus { background: #1d4560; outline: none; }
+.jspen-menu button:disabled { opacity: .38; background: transparent; cursor: default; }
+.jspen-menu-mark { width: 15px; text-align: center; font-size: 11px; opacity: .85; }
+.jspen-menu-label { flex: 1; }
+.jspen-menu .shortcut, .jspen-palette .shortcut { color: #8b8b94; font-size: 10.5px; }
+.jspen-menu-sep { height: 1px; margin: 4px 6px; background: #34343a; }
+.jspen-menu-head { padding: 4px 8px; color: #8b8b94; font-size: 10.5px; }
+
+.jspen-palette { position: fixed; inset: 0; z-index: 100001; background: rgba(0, 0, 0, .35); }
+.jspen-palette-box { width: min(560px, calc(100vw - 32px)); margin: 12vh auto 0; border-radius: 9px; overflow: hidden; background: #1f1f23; border: 1px solid #3f3f46; box-shadow: 0 18px 50px rgba(0, 0, 0, .6); animation: jspen-pop .12s ease-out; }
+@keyframes jspen-pop { from { opacity: 0; transform: translateY(-6px); } }
+.jspen-palette-input { width: 100%; box-sizing: border-box; height: 40px; padding: 0 14px; border: 0; border-bottom: 1px solid #34343a; outline: none; background: transparent; color: #fff; font: inherit; font-size: 14px; }
+.jspen-palette-list { max-height: 46vh; overflow-y: auto; padding: 4px; }
+.jspen-palette-group { padding: 7px 9px 3px; color: #8b8b94; font-size: 10.5px; }
+.jspen-palette-item { display: flex; align-items: center; gap: 8px; height: 27px; padding: 0 9px; border-radius: 5px; color: #e4e4e7; cursor: pointer; }
+.jspen-palette-item > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jspen-palette-hint { color: #8b8b94; font-size: 11px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jspen-palette-item:hover { background: #2c2c32; }
+.jspen-palette-item.is-on { background: #1d4560; }
+.jspen-palette-none { padding: 14px; color: #8b8b94; text-align: center; }
+
+.jspen-combo { position: fixed; z-index: 100000; border-radius: 6px; overflow: hidden; background: #1f1f23; border: 1px solid #3f3f46; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
+.jspen-combo-input { width: 100%; box-sizing: border-box; height: 26px; padding: 0 8px; border: 0; border-bottom: 1px solid #34343a; outline: none; background: #17171a; color: #fff; font: inherit; font-size: 12px; }
+.jspen-combo-list { max-height: 220px; overflow-y: auto; padding: 3px; }
+.jspen-combo-list > [role="option"] { padding: 4px 7px; border-radius: 4px; font-size: 12px; color: #e4e4e7; cursor: pointer; }
+.jspen-combo-list > [role="option"]:hover { background: #2c2c32; }
+.jspen-combo-list > .is-on { background: #1d4560; }
+
+.studio-toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+.studio-toast.has-action button { border: 0; border-radius: 4px; padding: 3px 9px; background: var(--focus); color: #082f49; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* ---- live preview: editing areas rest while the document plays ---- */
+body.jspen-live-preview .jspen-area[data-editor="layers"],
+body.jspen-live-preview .jspen-area[data-editor="inspector"],
+body.jspen-live-preview .jspen-area[data-editor="nodes"],
+body.jspen-live-preview #leftToolbox,
+body.jspen-live-preview #toolOptionBar { pointer-events: none; opacity: .5; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* The first-visit offer sits over the canvas, away from the properties. */
+.jspen-tutorial-offer { left: 48px !important; right: auto !important; bottom: 32px !important; }
+
+/* ---- texture editor ---- */
+.tx-tools { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.tx-tools .ps-select { height: 20px; max-width: 150px; font-size: 11px; padding: 0 4px; }
+.tx-apply { font-size: 11px !important; background: #2c2c32 !important; }
+.tx-body { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; outline: none; background: #101013 radial-gradient(#26262b 1px, transparent 1px) 0 0 / 20px 20px; touch-action: none; }
+.tx-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.tx-wires { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.tx-wire { fill: none; stroke: #a1a1aa; stroke-width: 2.5; pointer-events: stroke; cursor: pointer; }
+.tx-wire.is-col { stroke: #facc15; } .tx-wire.is-vec { stroke: #a78bfa; }
+.tx-wire:hover { stroke: #f87171; }
+.tx-wire.is-temp { stroke: #fff; stroke-dasharray: 5 4; pointer-events: none; }
+.tx-node { position: absolute; width: 176px; padding-bottom: 5px; border-radius: 6px; background: #26262b; border: 1px solid #3a3a41; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); font-size: 11px; color: #d4d4d8; }
+.tx-node.is-on { border-color: var(--focus); }
+.tx-node-head { display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 4px 0 9px; border-radius: 5px 5px 0 0; background: #34343c; font-weight: 600; cursor: move; user-select: none; }
+.tx-node.is-out .tx-node-head { background: #1d4560; }
+.tx-node-head button { border: 0; background: transparent; color: #a1a1aa; font-size: 10px; cursor: pointer; }
+.tx-node-head button:hover { color: #fff; }
+.tx-thumb { display: block; width: calc(100% - 12px); height: 60px; margin: 5px 6px 3px; border-radius: 3px; background: #101013; object-fit: cover; cursor: move; }
+.tx-row { position: relative; display: flex; align-items: center; gap: 5px; min-height: 22px; padding: 0 9px; }
+.tx-row.is-out { justify-content: flex-end; }
+.tx-row label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-row input[type="number"], .tx-row select { width: 74px; height: 18px; box-sizing: border-box; border: 0; border-radius: 3px; background: #17171a; color: #f4f4f5; font: inherit; font-size: 11px; padding: 0 4px; }
+.tx-row select { width: 92px; }
+.tx-row input[type="color"] { width: 40px; height: 17px; padding: 0; border: 0; background: transparent; }
+.tx-sock { position: absolute; width: 11px; height: 11px; border-radius: 50%; border: 1px solid #101013; background: #a1a1aa; cursor: crosshair; }
+.tx-sock::after { content: ''; position: absolute; inset: -6px; }
+.tx-row.is-in > .tx-sock { left: -6px; } .tx-row.is-out > .tx-sock { right: -6px; }
+.tx-sock.is-col { background: #facc15; } .tx-sock.is-vec { background: #a78bfa; }
+.tx-ramp { padding: 3px 9px; }
+.tx-ramp-bar { position: relative; height: 15px; margin: 3px 4px 9px; border-radius: 3px; cursor: copy; }
+.tx-ramp-bar i { position: absolute; top: -2px; width: 8px; height: 19px; margin-left: -4px; box-sizing: border-box; border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 1px #000; cursor: ew-resize; }
+.tx-ramp .tx-row { padding: 0; }
+.tx-ramp .tx-row button { border: 0; border-radius: 3px; background: #34343c; color: #d4d4d8; cursor: pointer; }
+.tx-preview { position: absolute; right: 8px; bottom: 8px; width: 132px; height: 132px; border-radius: 6px; border: 1px solid #3f3f46; background: #0b0b0d; pointer-events: none; }
+.tx-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 20px; background: #101013; color: #a1a1aa; text-align: center; }
+.tx-empty[hidden], .tx-preview[hidden] { display: none; }
+.tx-empty p { max-width: 320px; margin: 0 0 8px; line-height: 1.6; }
+.tx-empty .btn { min-width: 150px; }
+.ps-prop-row .jspen-seg { flex: 1 1 0; }
+.ps-prop-row .jspen-seg button { flex: 1 1 auto; padding: 0 3px; }
+
+/* Effects on a layer or on the whole screen (inspector, document tab) */
+.jspen-fx-row { border: 1px solid #2e2e33; border-radius: 4px; margin: 4px 0; padding: 2px 6px; }
+.jspen-fx-head { display: flex; align-items: center; gap: 4px; min-height: 26px; }
+.jspen-fx-head button { background: none; border: 0; color: #a1a1aa; cursor: pointer; font-size: 11px; padding: 4px; border-radius: 3px; }
+.jspen-fx-head button:hover, .jspen-fx-head button:focus-visible { color: #f4f4f5; background: #2e2e33; }
+.jspen-fx-head [data-fx-act="open"] { flex: 1; min-width: 0; text-align: left; color: #e4e4e7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 3D model section */
+.jspen-note, .jspen-note-bad { font-size: 11px; line-height: 1.5; color: #a1a1aa; margin: 4px 0; }
+.jspen-note-bad { color: #fca5a5; }
+.jspen-insp-body .ps-prop-header > span:first-of-type { margin-right: auto; }
+.jspen-insp-body .ps-prop-header > .ps-val-tag:not(.ps-val-name) { flex-shrink: 0; max-width: none; overflow: visible; }
