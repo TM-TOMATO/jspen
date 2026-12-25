@@ -188,6 +188,39 @@
     }
   }
 
+  // Studio preferences kept between runs (shortcuts, tutorial seen, status
+  // panel). In a browser they live in localStorage. The desktop profile is
+  // off the record, so there the shell keeps them in a settings file: it hands
+  // them to the page as window.JSPenSettings when it loads and takes changes
+  // through saveSetting, which accepts only the names and values it knows.
+  const StudioSettings = {
+    _desktop: NativeBridge.isDesktop ? Object.assign({}, typeof window.JSPenSettings === 'object' ? window.JSPenSettings : null) : null,
+
+    get(key) {
+      if (this._desktop) return typeof this._desktop[key] === 'string' ? this._desktop[key] : null;
+      try { return localStorage.getItem(key); } catch (e) { return null; /* storage blocked */ }
+    },
+
+    set(key, value) {
+      value = String(value);
+      if (this._desktop) {
+        this._desktop[key] = value;
+        NativeBridge.call('saveSetting', key, value);
+        return;
+      }
+      try { localStorage.setItem(key, value); } catch (e) { /* storage blocked */ }
+    },
+
+    remove(key) {
+      if (this._desktop) {
+        delete this._desktop[key];
+        NativeBridge.call('saveSetting', key, '');
+        return;
+      }
+      try { localStorage.removeItem(key); } catch (e) { /* storage blocked */ }
+    }
+  };
+
   // ==========================================================================
   // Studio Modal & Toast Engine (Replacing all native browser dialogs)
   // ==========================================================================
@@ -821,6 +854,7 @@
       category: 'content', name: '영상 (Video)', icon: 'VID',
       description: '사각형 안에 영상 파일(URL 또는 프로젝트 폴더의 상대 경로)을 재생합니다. 모서리 둥글기를 따릅니다. 내보낸 웹사이트에서는 진짜 <video>가 됩니다.',
       defaultParams: { condition: 'always', videoUrl: '', fit: 'cover', playOn: 'load', listenSignal: '', signalAction: 'play', loop: true, muted: true, controls: false, rate: 1, startAt: 0 },
+      desktopNotes: { videoUrl: '데스크톱 앱은 네트워크와 프로젝트 폴더를 읽지 않아서, 영상은 스튜디오와 미리보기 창에서는 재생되지 않고 내보낸 웹사이트에서 재생됩니다.' },
       paramOptions: { fit: [['cover', '꽉 채우기 (잘림)'], ['contain', '전체 보이기'], ['fill', '늘려 맞추기']],
         playOn: [['load', '시작하자마자'], ['visible', '화면에 보일 때만'], ['click', '누를 때마다 재생/정지'], ['signal', '신호를 받으면'], ['never', '재생 안 함 (첫 장면만)']],
         signalAction: [['play', '처음부터 재생'], ['toggle', '재생/정지 전환'], ['pause', '정지']] },
@@ -902,10 +936,11 @@
     },
     audio_clip: {
       category: 'audio', name: '오디오 파일 재생', icon: 'AUD',
-      description: '오디오 파일(URL)을 클릭, 진입, 트리거, 신호 시점에 재생합니다.',
+      description: '오디오 파일(문서에 넣은 파일 또는 URL)을 클릭, 진입, 트리거, 신호 시점에 재생합니다.',
       defaultParams: { condition: 'always', audioUrl: '', volume: 0.8, trigger: 'click', listenSignal: '', loop: false },
+      desktopNotes: { audioUrl: 'URL로 넣은 소리는 데스크톱 앱에서는 들리지 않고, 내보낸 웹사이트에서 재생됩니다. 여기서도 들으려면 파일을 넣으세요.' },
       paramOptions: { trigger: [['cond', '위의 발동 조건이 될 때'],['click','클릭 시'],['hover','마우스 진입 시'],['trigger','트리거 발동 시'],['signal','신호 수신 시']] },
-      paramLabels: { audioUrl: '오디오 URL', volume: '볼륨 (0~1)', trigger: '재생 시점', listenSignal: '수신 신호 (신호 수신 시)', loop: '반복 재생' }
+      paramLabels: { audioUrl: '오디오', volume: '볼륨 (0~1)', trigger: '재생 시점', listenSignal: '수신 신호 (신호 수신 시)', loop: '반복 재생' }
     },
     // ---------------- Web interaction modules ----------------
     scroll_progress: {
@@ -1112,7 +1147,7 @@
     meta('toggle_switch', { inputSignal: 'signal-in' }, null, { inputSignal: '받을 신호' }, { inputSignal: '없음: 클릭하면 전환' });
     meta('counter_accumulator', { inputSignal: 'signal-in' }, null, { inputSignal: '받을 신호' }, { inputSignal: '없음: 클릭하면 증가' });
     meta('synth_sfx', { listenSignal: 'signal-in' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
-    meta('audio_clip', { listenSignal: 'signal-in' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
+    meta('audio_clip', { listenSignal: 'signal-in', audioUrl: 'audio' }, { listenSignal: ['trigger', 'signal'] }, { listenSignal: '받을 신호' }, { listenSignal: '고르세요' });
     meta('global_variable', { varName: 'var', listenSignal: 'signal-in', displayTemplate: 'template' },
       { listenSignal: ['fireOn', 'signal'], value: ['action', 'set', 'add'], fireOn: ['action', 'set', 'add', 'toggle'] },
       { varName: '변수', listenSignal: '받을 신호', displayTemplate: '값을 글자로 표시' }, { varName: '고르세요', listenSignal: '고르세요' });
@@ -1194,6 +1229,69 @@
 
     static isHexColor(v) { return typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim()); }
 
+    //<Studio> (never embedded in an export)
+    static newId(prefix) { return prefix + '_' + Math.random().toString(36).slice(2, 11); }
+
+    // Copies (paste, duplicate, template insert) get a new id for every layer,
+    // sprite and module in `items` (plain data: layers and/or sprites), and
+    // whatever points at an old id inside the copy follows it: "...Id"
+    // settings, "trig_<sprite id>" signal names and "mod:<id>:<setting>"
+    // keyframe tracks. References to things outside the copy stay as they are.
+    static freshIds(items) {
+      const list = [].concat(items).filter(it => it && typeof it === 'object');
+      const layers = list.filter(it => Array.isArray(it.sprites));
+      const sprites = list.filter(it => !Array.isArray(it.sprites))
+        .concat(...layers.map(l => l.sprites.filter(sp => sp && typeof sp === 'object')));
+      const ids = new Map();
+      const renew = (o, prefix) => {
+        const id = Sprite.newId(prefix);
+        if (o.id !== undefined && o.id !== null && o.id !== '') ids.set(String(o.id), id);
+        o.id = id;
+        return id;
+      };
+      const mods = o => (Array.isArray(o.modules) ? o.modules.filter(m => m && typeof m === 'object') : []);
+      for (const l of layers) renew(l, 'layer');
+      for (const sp of sprites) renew(sp, 'sprite');
+      const owners = layers.concat(sprites);
+      // Module ids are looked up per owner first: older files can hold the same
+      // module id on two sprites.
+      const own = new Map(owners.map(o => [o, new Map(mods(o).map(m => [String(m.id), renew(m, 'mod')]))]));
+      for (const o of owners) {
+        const to = v => own.get(o).get(v) || ids.get(v);
+        const fix = (v, key) => {
+          if (typeof v === 'string') {
+            if (/Ids?$/.test(key) && to(v)) return to(v);
+            if (v.startsWith('trig_') && ids.has(v.slice(5))) return 'trig_' + ids.get(v.slice(5));
+            return v;
+          }
+          if (Array.isArray(v)) return v.map(x => fix(x, key));
+          if (v && typeof v === 'object') for (const k of Object.keys(v)) v[k] = fix(v[k], k);
+          return v;
+        };
+        for (const k of Object.keys(o)) if (typeof o[k] === 'string') o[k] = fix(o[k], k);
+        for (const m of mods(o)) fix(m, '');
+        const tracks = o.keyframes && typeof o.keyframes === 'object' ? o.keyframes : {};
+        for (const prop of Object.keys(tracks)) {
+          const t = Sprite.modTrack(prop);
+          if (!t || !to(t.modId)) continue;
+          tracks[`mod:${to(t.modId)}:${t.key}`] = tracks[prop];
+          delete tracks[prop];
+        }
+      }
+      return items;
+    }
+
+    //</Studio>
+    // Keys of one track in frame order, one per frame (in place). Where two
+    // share a frame, `keep` (the key being moved) wins, otherwise the later one.
+    static settleKeyframes(list, keep) {
+      const byFrame = new Map();
+      for (const k of list) if (k !== keep) byFrame.set(k.frame, k);
+      if (keep) byFrame.set(keep.frame, keep);
+      list.splice(0, list.length, ...[...byFrame.values()].sort((a, b) => a.frame - b.frame));
+      return list;
+    }
+
     // Timeline / toast name of a track.
     trackLabel(prop) {
       const t = Sprite.modTrack(prop);
@@ -1239,7 +1337,7 @@
             : Sprite.num(v);
           if (frame !== undefined && value !== undefined) list.push(Object.assign({}, k, { frame, value }));
         }
-        out[prop] = list;
+        out[prop] = Sprite.settleKeyframes(list);
       }
       return out;
     }
@@ -1257,6 +1355,8 @@
         }
         if (m.params === undefined) continue;
         if (!m.params || typeof m.params !== 'object') m.params = {};
+        // Steps are read as objects everywhere (engine, inspector, signal lists).
+        if (Array.isArray(m.params.steps)) m.params.steps = m.params.steps.filter(st => st && typeof st === 'object');
         for (const k of ['color', 'fontFamily', 'fontWeight', 'targetSpriteId', 'messageSpriteId', 'pathSpriteId']) {
           if (m.params[k] !== undefined && m.params[k] !== null) m.params[k] = Sprite.str(m.params[k]);
         }
@@ -1645,10 +1745,9 @@
 
     clone() {
       const data = JSON.parse(JSON.stringify(this.toJSON()));
-      data.id = 'layer_' + Math.random().toString(36).substr(2, 9);
+      Sprite.freshIds(data);
       data.name = this.name + ' 복사본';
       for (const s of data.sprites) {
-        s.id = 'sprite_' + Math.random().toString(36).substr(2, 9);
         s.x += 20; s.y += 20;
       }
       return new Layer(data);
@@ -2281,6 +2380,15 @@
       this.historyIndex = -1;
       this.maxHistory = 40;
       this.maxHistoryChars = 40 * 1024 * 1024; // ~80MB of UTF-16 strings at most
+      // Embedded files (images, fonts, audio) are kept once for the whole undo
+      // history; a snapshot holds a short reference to each (packHistory).
+      this.historyAssets = new Map();   // reference -> data URL
+      this._assetRefs = new Map();      // data URL -> reference
+      this._assetSeq = 0;
+      this._entryRefs = new Map();      // history entry -> the references it holds
+      // The tag differs every run, so text in a file cannot pose as a reference.
+      this._assetTag = '@@jspen-asset:' + Math.random().toString(36).slice(2, 10) + ':';
+      this.historyHold = null;          // a copy of the history that may be put back (preview, failed open)
 
       this.totalFrames = 100;
       this.fps = 30;
@@ -2549,7 +2657,7 @@
       this.sortLayers();
       this.selectedLayerId = layer.id;
       if (layer.sprites.length > 0) this.selectedSpriteId = layer.sprites[0].id;
-      this.saveState();
+      if (this.saveState) this.saveState(); // (not in exports)
       return layer;
     }
 
@@ -2661,19 +2769,96 @@
       this.layers.forEach((l, i) => { l.zIndex = i; });
     }
 
+    //<Studio> (undo history; exports load with recordHistory = false)
+    // A snapshot as stored in the history: the document as JSON, with every
+    // embedded file replaced by its reference. A 5MB image then costs 5MB once
+    // instead of 5MB for each of the 40 undo steps.
+    packHistory(data) {
+      const refs = new Set();
+      const swap = o => {
+        if (!o || typeof o !== 'object') return;
+        for (const k of Object.keys(o)) {
+          const v = o[k];
+          if (typeof v !== 'string' || v.length < 1024 || !v.startsWith('data:')) continue;
+          let ref = this._assetRefs.get(v);
+          if (!ref) {
+            ref = this._assetTag + (++this._assetSeq) + '@@';
+            this._assetRefs.set(v, ref);
+            this.historyAssets.set(ref, v);
+          }
+          refs.add(ref);
+          o[k] = ref;
+        }
+      };
+      for (const f of data.fonts || []) swap(f);
+      for (const t of data.textures || []) for (const n of (t && t.nodes) || []) swap(n && n.params);
+      for (const m of data.screenModules || []) swap(m && m.params);
+      for (const l of data.layers || []) {
+        for (const m of l.modules || []) swap(m && m.params);
+        for (const sp of l.sprites || []) {
+          swap(sp);
+          for (const m of sp.modules || []) swap(m && m.params);
+        }
+      }
+      const entry = JSON.stringify(data);
+      if (refs.size) this._entryRefs.set(entry, refs);
+      return entry;
+    }
+
+    // The full JSON of a history entry (references replaced by their files).
+    unpackHistory(entry) {
+      if (!this.historyAssets.size) return entry;
+      return entry.split(this._assetTag).map((part, i) => {
+        if (!i) return part;
+        const end = part.indexOf('@@');
+        const file = end < 0 ? undefined : this.historyAssets.get(this._assetTag + part.slice(0, end + 2));
+        return file === undefined ? this._assetTag + part : JSON.stringify(file).slice(1, -1) + part.slice(end + 2);
+      }).join('');
+    }
+
+    // Forget embedded files no history entry refers to any more (entries in
+    // historyHold count: they can still be put back).
+    pruneHistoryAssets() {
+      if (!this.historyAssets.size) return;
+      const used = new Set(), kept = new Map();
+      for (const entry of this.history.concat(this.historyHold || [])) {
+        const refs = this._entryRefs.get(entry);
+        if (!refs) continue;
+        kept.set(entry, refs);
+        for (const ref of refs) used.add(ref);
+      }
+      this._entryRefs = kept;
+      for (const [ref, file] of this.historyAssets) {
+        if (used.has(ref)) continue;
+        this.historyAssets.delete(ref);
+        this._assetRefs.delete(file);
+      }
+    }
+
+    // Characters the undo history holds: its snapshots plus the files they share.
+    historySize() {
+      let n = 0;
+      for (const h of this.history) n += h.length;
+      for (const file of this.historyAssets.values()) n += file.length;
+      return n;
+    }
+
     saveState() {
       this.syncViews();
-      const snapshot = JSON.stringify(this.historySnapshot());
+      const snapshot = this.packHistory(this.historySnapshot());
       // Clicking without changing anything must not add an undo step.
       if (this.historyIndex >= 0 && this.history[this.historyIndex] === snapshot) return;
       if (this.historyIndex < this.history.length - 1) {
         this.history = this.history.slice(0, this.historyIndex + 1);
       }
       this.history.push(snapshot);
-      // Bound history by count and by total size (large brush documents).
-      let total = this.history.reduce((n, h) => n + h.length, 0);
-      while (this.history.length > 1 && (this.history.length > this.maxHistory || total > this.maxHistoryChars)) {
-        total -= this.history.shift().length;
+      // Bound history by count and by total size (large brush documents, big
+      // embedded files that were replaced or deleted along the way).
+      while (this.history.length > this.maxHistory) this.history.shift();
+      this.pruneHistoryAssets();
+      while (this.history.length > 1 && this.historySize() > this.maxHistoryChars) {
+        this.history.shift();
+        this.pruneHistoryAssets();
       }
       this.historyIndex = this.history.length - 1;
       if (this.onHistory) this.onHistory();
@@ -2714,7 +2899,7 @@
     undo() {
       if (this.historyIndex > 0) {
         this.historyIndex--;
-        this.restoreHistoryEntry(this.history[this.historyIndex]);
+        this.restoreHistoryEntry(this.unpackHistory(this.history[this.historyIndex]));
         return true;
       }
       return false;
@@ -2723,12 +2908,13 @@
     redo() {
       if (this.historyIndex < this.history.length - 1) {
         this.historyIndex++;
-        this.restoreHistoryEntry(this.history[this.historyIndex]);
+        this.restoreHistoryEntry(this.unpackHistory(this.history[this.historyIndex]));
         return true;
       }
       return false;
     }
 
+    //</Studio>
     loadFromData(data, recordHistory = true) {
       const num = Sprite.num, str = Sprite.str;
       this.name = str(data.name) || this.name;
@@ -2786,8 +2972,15 @@
         this.historyIndex = -1;
         this.saveState();
         this.markSaved();
+        this.pruneHistoryAssets(); // the files of the document this one replaced
       }
     }
+
+    // Version of the .jspen format this build writes. Raise it whenever a
+    // change means an older build would drop or misread something; files
+    // without the field are from before it existed (version 0).
+    // 2: clips, textures, effects on layers and the screen, 3D models.
+    static formatVersion() { return 2; }
 
     // ---------------- Responsive views ----------------
     static viewNames() { return ['desktop', 'tablet', 'mobile']; }
@@ -3125,6 +3318,7 @@
         }
       }
       return {
+        formatVersion: DocumentModel.formatVersion(),
         name: this.name, width: this.width, height: this.height,
         backgroundColor: this.backgroundColor, transparentBackground: this.transparentBackground,
         foregroundColor: this.foregroundColor, backgroundColorSecondary: this.backgroundColorSecondary,
@@ -10138,7 +10332,7 @@ void main() {
     // Strip whole-line comments and indentation from embedded class sources
     // (never inside multi-line template literals).
     // Take out the code of features whose class is not embedded: the pieces
-    // between a //<Class> and a //</Class> line.
+    // between a //<Class> and a //</Class> line. //<Studio> pieces always go.
     static without(src, embedded) {
       const names = embedded.map(c => c.name);
       return src.replace(/^[ \t]*\/\/<(\w+)>[^\n]*\n[\s\S]*?\/\/<\/\1>[^\n]*\n/gm, (all, name) => (names.includes(name) ? all : ''));
@@ -11019,6 +11213,7 @@ ${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJS
           this.render();
         } else if (act === 'vis-layer' && layer) {
           layer.visible = !layer.visible;
+          this.doc.saveState();
           this.cb.onUpdate();
         } else if (act === 'select-layer' && layer) {
           this.doc.selectedLayerId = layer.id;
@@ -11071,6 +11266,7 @@ ${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJS
           window.jspenApp?.undoToast(`'${layer.name}' 삭제됨`);
         } else if (act === 'vis-sprite' && sprite) {
           sprite.visible = !sprite.visible;
+          this.doc.saveState();
           this.cb.onUpdate();
         } else if (act === 'select-sprite' && sprite) {
           this.doc.selectedLayerId = layerId;
@@ -11543,7 +11739,7 @@ ${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJS
     static folds() {
       if (!InspectorPanelUI._folds) {
         let f = null;
-        try { f = JSON.parse(localStorage.getItem('jspen.folds') || 'null'); } catch (e) { /* blocked */ }
+        try { f = JSON.parse(StudioSettings.get('jspen.folds') || 'null'); } catch (e) { /* damaged */ }
         InspectorPanelUI._folds = f && typeof f === 'object' && !Array.isArray(f) ? f : {};
       }
       return InspectorPanelUI._folds;
@@ -11566,7 +11762,7 @@ ${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJS
           const on = !sec.classList.contains('is-folded');
           folds[key] = on;
           set(on);
-          try { localStorage.setItem('jspen.folds', JSON.stringify(folds)); } catch (e) { /* blocked */ }
+          StudioSettings.set('jspen.folds', JSON.stringify(folds));
         };
         h.addEventListener('click', flip);
         h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(); } });
@@ -12383,7 +12579,9 @@ ${sprite.type === 'text' ? `
         type: def.paramTypes && def.paramTypes[key],
         options: def.paramOptions && def.paramOptions[key],
         range: def.paramRanges && def.paramRanges[key],
-        empty: def.paramEmpty && def.paramEmpty[key]
+        empty: def.paramEmpty && def.paramEmpty[key],
+        // Shown under the field in the desktop app only (what it cannot play or reach).
+        note: (NativeBridge.isDesktop && def.desktopNotes && def.desktopNotes[key]) || ''
       };
       if (key === 'targetSpriteId' || key === 'messageSpriteId') {
         f.type = 'sprite';
@@ -12552,6 +12750,20 @@ ${sprite.type === 'text' ? `
       group.style.setProperty('--fill', Math.max(0, Math.min(1, ((isFinite(v) ? v : min) - min) / (max - min))) * 100 + '%');
     }
 
+    // Settings whose value can be a file kept inside the document (a data URL).
+    static fileKinds() {
+      return {
+        audio: { name: '오디오', accept: 'audio/*,.mp3,.wav,.ogg,.m4a', maxBytes: 5 * 1024 * 1024,
+          mime: { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', weba: 'audio/webm' } }
+      };
+    }
+
+    // "1.2MB" for a base64 data URL.
+    static dataUrlSize(url) {
+      const bytes = Math.round(Math.max(0, String(url).length - String(url).indexOf(',') - 1) * 3 / 4);
+      return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(bytes / 1024)) + 'KB';
+    }
+
     renderParamField(f, key, value, ctx) {
       const step = ctx.step !== undefined ? ` data-step="${escapeHtml(ctx.step)}"` : '';
       const at = `data-param-key="${escapeHtml(key)}"${step}`;
@@ -12564,6 +12776,16 @@ ${sprite.type === 'text' ? `
               ${control}
             </div>${after}`;
       const type = f.type;
+      const note = f.note ? `<div class="jspen-link-note is-info">${escapeHtml(f.note)}</div>` : '';
+      if (InspectorPanelUI.fileKinds()[type]) {
+        // A URL, or a file kept inside the document.
+        const embedded = /^data:/i.test(String(value || ''));
+        const pick = `<button type="button" class="btn btn-secondary btn-sm" style="white-space:nowrap;" data-param-file="${escapeHtml(key)}" data-file-kind="${escapeHtml(type)}">${embedded ? '바꾸기' : '파일 넣기'}</button>`;
+        return embedded
+          ? row(`<span style="flex:1;font-size:11px;color:#d4d4d8;" title="문서 안에 들어 있는 파일입니다">문서에 넣은 파일 · ${escapeHtml(InspectorPanelUI.dataUrlSize(value))}</span>${pick}
+              <button type="button" class="btn btn-secondary btn-sm" data-param-clear="${escapeHtml(key)}" title="파일을 문서에서 빼기">빼기</button>`)
+          : row(`<input type="text" class="ps-input" ${at} placeholder="URL" value="${escapeHtml(value ?? '')}">${pick}`, note);
+      }
       if (type === 'sprite') {
         return row(`<select class="ps-select" ${at}>
                 <option value="">(${escapeHtml(f.empty || '없음')})</option>
@@ -12644,7 +12866,7 @@ ${sprite.type === 'text' ? `
                 style="font-family:Consolas,'Courier New',monospace;font-size:11px;line-height:1.45;white-space:pre;tab-size:2;resize:vertical;min-height:140px;">${escapeHtml(value || '')}</textarea>
             </div>`;
       }
-      return row(`<input type="text" class="ps-input" ${at} value="${escapeHtml(value ?? '')}">`);
+      return row(`<input type="text" class="ps-input" ${at} value="${escapeHtml(value ?? '')}">`, note);
     }
 
     // ---- Signals and variables chosen from lists -------------------------------
@@ -12714,12 +12936,36 @@ ${sprite.type === 'text' ? `
       }
       // A sender with a name pattern ("step_{step}") counts for every name it can send.
       const patterns = [...signals.entries()].filter(([n, e]) => /\{[^{}]+\}/.test(n) && e.out.length)
-        .map(([n, e]) => [new RegExp('^' + n.split(/\{[^{}]+\}/).map(x => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('.+') + '$'), e.out, e.outRefs]);
+        .map(([n, e]) => [InspectorPanelUI.namePattern(n), e.out, e.outRefs]);
       for (const [n, e] of signals) {
         if (e.out.length || /\{[^{}]+\}/.test(n)) continue;
         for (const [re, outs, refs] of patterns) if (re.test(n)) { e.out.push(...outs); e.outRefs.push(...refs); }
       }
       return { signals, vars };
+    }
+
+    // Matcher for a sender's name pattern ("step_{step}"): each {placeholder}
+    // stands for one or more characters. Names come from the file, and a
+    // regular expression built from one with many placeholders can keep the
+    // studio busy for minutes; this takes one pass whatever the name is.
+    static namePattern(pattern) {
+      const parts = String(pattern).split(/\{[^{}]+\}/);
+      const first = parts[0], last = parts[parts.length - 1], middle = parts.slice(1, -1);
+      return {
+        test(name) {
+          name = String(name);
+          if (parts.length === 1) return name === first;
+          if (!name.startsWith(first) || !name.endsWith(last)) return false;
+          const end = name.length - last.length;
+          let at = first.length;
+          for (const part of middle) {
+            const found = name.indexOf(part, at + 1);
+            if (found < 0 || found + part.length > end) return false;
+            at = found + part.length;
+          }
+          return at < end;
+        }
+      };
     }
 
     // What a built-in signal means.
@@ -13528,6 +13774,27 @@ ${sprite.type === 'text' ? `
           }
         });
 
+        // Files kept inside the document
+        this.el.querySelectorAll('[data-param-file]').forEach(btn => btn.addEventListener('click', async () => {
+          const kind = InspectorPanelUI.fileKinds()[btn.dataset.fileKind];
+          const file = kind && await NativeBridge.pickFile(kind.accept, 'dataurl');
+          if (!file) return;
+          if (file.size > kind.maxBytes) {
+            StudioToast.show(`${kind.name} 파일이 너무 큽니다 (최대 ${Math.round(kind.maxBytes / 1048576)}MB). 더 큰 파일은 URL로 넣으세요.`, 4000);
+            return;
+          }
+          const mime = kind.mime[(file.name.split('.').pop() || '').toLowerCase()];
+          if (!mime) {
+            StudioToast.show(`지원하지 않는 ${kind.name} 형식입니다 (${Object.keys(kind.mime).join(', ')}).`, 4000);
+            return;
+          }
+          if (!mod.params) mod.params = {};
+          mod.params[btn.dataset.paramFile] = String(file.data).replace(/^data:[^;,]*/, 'data:' + mime);
+          this.doc.saveState();
+          this.render();
+          if (this.cb.onCanvasRender) this.cb.onCanvasRender();
+        }));
+
         // Colours that may also be left unset
         this.el.querySelectorAll('[data-param-clear]').forEach(btn => btn.addEventListener('click', () => {
           if (!mod.params) mod.params = {};
@@ -14180,6 +14447,13 @@ ${sprite.type === 'text' ? `
       if (gcv.width !== gw || gcv.height !== gh) {
         gcv.width = gw; gcv.height = gh;
       }
+      // Every frame stays on screen: 10px a frame while there is room, narrower
+      // when the last frames would end up past the right edge.
+      const frameWidth = Math.max(0.5, Math.min(10, (gw - 24) / Math.max(1, this.doc.totalFrames)));
+      if (frameWidth !== this.frameWidth) {
+        this.frameWidth = frameWidth;
+        this.updatePlayheadPosition();
+      }
 
       this.drawRuler(rcv.getContext('2d'), rw, rh);
       this.drawGrid(gcv.getContext('2d'), gw, gh);
@@ -14193,19 +14467,21 @@ ${sprite.type === 'text' ? `
       ctx.font = '9px Consolas, monospace';
       ctx.textAlign = 'center';
 
+      // Frame numbers thin out when frames are narrow.
+      const labelEvery = [10, 20, 50, 100, 200, 500, 1000].find(n => n * this.frameWidth >= 28) || 2000;
       for (let f = 0; f <= total; f++) {
         const x = f * this.frameWidth + 12;
         if (x > w) break;
 
-        if (f % 10 === 0) {
+        if (f % labelEvery === 0) {
           ctx.strokeStyle = '#71717a';
           ctx.beginPath(); ctx.moveTo(x, h - 14); ctx.lineTo(x, h); ctx.stroke();
           ctx.fillStyle = '#a1a1aa';
           ctx.fillText(String(f), x, h - 16);
-        } else if (f % 5 === 0) {
+        } else if (f % (labelEvery / 2) === 0) {
           ctx.strokeStyle = '#52525b';
           ctx.beginPath(); ctx.moveTo(x, h - 8); ctx.lineTo(x, h); ctx.stroke();
-        } else {
+        } else if (this.frameWidth >= 3) {
           ctx.strokeStyle = '#33333b';
           ctx.beginPath(); ctx.moveTo(x, h - 4); ctx.lineTo(x, h); ctx.stroke();
         }
@@ -14366,12 +14642,17 @@ ${sprite.type === 'text' ? `
                 const nx = ev.clientX - rect.left;
                 const newF = Math.max(0, Math.min(this.doc.totalFrames, Math.round((nx - 12) / this.frameWidth)));
                 targetKf.frame = newF;
+                // Playback reads a track in frame order, also while a key is dragged past another.
+                kfs.sort((a, b) => a.frame - b.frame);
                 this.doc.setFrame(newF);
                 this.onSeek();
               };
               const onKfUp = () => {
                 window.removeEventListener('mousemove', onKfMove);
                 window.removeEventListener('mouseup', onKfUp);
+                // Dropped on another key: the moved key replaces it.
+                Sprite.settleKeyframes(kfs, targetKf);
+                this.onSeek();
                 this.doc.saveState();
               };
               window.addEventListener('mousemove', onKfMove);
@@ -16045,7 +16326,7 @@ ${sprite.type === 'text' ? `
 
     loadShortcuts() {
       try {
-        const saved = localStorage.getItem('jspen_custom_shortcuts');
+        const saved = StudioSettings.get('jspen_custom_shortcuts');
         if (saved) {
           const map = JSON.parse(saved);
           this.shortcuts = this.defaultShortcuts.map(s => ({
@@ -16062,7 +16343,7 @@ ${sprite.type === 'text' ? `
       try {
         const map = {};
         for (const s of this.shortcuts) map[s.id] = s.key;
-        localStorage.setItem('jspen_custom_shortcuts', JSON.stringify(map));
+        StudioSettings.set('jspen_custom_shortcuts', JSON.stringify(map));
       } catch (err) {}
     }
 
@@ -16177,7 +16458,7 @@ ${sprite.type === 'text' ? `
       this.el.querySelector('#btnResetShortcuts')?.addEventListener('click', async () => {
         const ok = await StudioModal.confirm('모든 단축키를 기본값으로 되돌리시겠습니까?', '단축키 초기화');
         if (ok) {
-          localStorage.removeItem('jspen_custom_shortcuts');
+          StudioSettings.remove('jspen_custom_shortcuts');
           this.shortcuts = JSON.parse(JSON.stringify(this.defaultShortcuts));
           this.render();
           StudioToast.show('단축키가 초기화되었습니다.');
@@ -16437,7 +16718,7 @@ ${sprite.type === 'text' ? `
   // Areas (Blender-style): the window is a tree of areas split into rows and
   // columns; every area shows one editor and can be split, joined, folded,
   // maximized, or turned into another editor. A workspace is a named tree.
-  // Trees are the user's setting (localStorage), never part of a document.
+  // Trees are the user's setting (StudioSettings), never part of a document.
   // An editor is one element that moves between areas; the ones not on screen
   // wait in #editorStore.
   // ==========================================================================
@@ -16514,7 +16795,7 @@ ${sprite.type === 'text' ? `
       this.floats = {};
       this.workspace = 'layout';
       let saved = null;
-      try { saved = JSON.parse(localStorage.getItem(AreaLayout.storageKey()) || 'null'); } catch (e) { /* blocked or damaged */ }
+      try { saved = JSON.parse(StudioSettings.get(AreaLayout.storageKey()) || 'null'); } catch (e) { /* damaged */ }
       for (const ws of AreaLayout.workspaces()) {
         const tree = AreaLayout.clean(saved && saved.trees && saved.trees[ws.id]);
         // Without a viewport there is no canvas to come back to: use the default.
@@ -16524,7 +16805,7 @@ ${sprite.type === 'text' ? `
     }
 
     save() {
-      try { localStorage.setItem(AreaLayout.storageKey(), JSON.stringify({ workspace: this.workspace, trees: this.trees })); } catch (e) { /* storage blocked */ }
+      StudioSettings.set(AreaLayout.storageKey(), JSON.stringify({ workspace: this.workspace, trees: this.trees }));
     }
 
     // ---- looking things up ----
@@ -17513,15 +17794,17 @@ ${sprite.type === 'text' ? `
         const file = e.target.files?.[0];
         if (file) {
           const reader = new FileReader();
-          reader.onload = ev => {
+          reader.onload = async ev => {
+            let docData;
             try {
-              const docData = JSON.parse(ev.target.result);
-              this.applyTemplateData(docData, false);
-              this.close();
-              StudioToast.show(`'${file.name}' 템플릿이 적용되었습니다.`);
+              docData = JSON.parse(ev.target.result);
             } catch (err) {
               StudioToast.show('올바른 .jspen 프로젝트 파일이 아닙니다: ' + err.message);
+              return;
             }
+            if (!(await this.applyTemplateData(docData, false))) return;
+            this.close();
+            StudioToast.show(`'${file.name}' 템플릿이 적용되었습니다.`);
           };
           reader.readAsText(file);
         }
@@ -17532,8 +17815,7 @@ ${sprite.type === 'text' ? `
         btn.addEventListener('click', async () => {
           const file = btn.dataset.tplFile;
           const data = await this.loadTemplateFile(file);
-          if (data) {
-            this.applyTemplateData(data, true);
+          if (data && await this.applyTemplateData(data, true)) {
             this.close();
             StudioToast.show(`'${file}' 템플릿 레이어가 삽입되었습니다.`);
           }
@@ -17544,8 +17826,7 @@ ${sprite.type === 'text' ? `
         btn.addEventListener('click', async () => {
           const file = btn.dataset.tplFile;
           const data = await this.loadTemplateFile(file);
-          if (data) {
-            this.applyTemplateData(data, false);
+          if (data && await this.applyTemplateData(data, false)) {
             this.close();
             StudioToast.show(`'${file}' 프로젝트 템플릿이 로드되었습니다.`);
           }
@@ -17553,8 +17834,31 @@ ${sprite.type === 'text' ? `
       });
     }
 
-    applyTemplateData(docData, insertAsLayers = false) {
-      if (!docData) return;
+    // Clips, textures and 3D files the inserted layers use come along. One the
+    // document already has under the same id is the same one (a second insert).
+    bringAssets(docData, newLayers) {
+      const doc = this.app.doc, uses = JSON.stringify(newLayers.map(l => l.toJSON()));
+      const used = (list, text) => list.filter(it => text.includes(JSON.stringify(it.id)));
+      for (const c of used(DocumentModel.cleanClips(docData.clips), uses)) if (!doc.getClip(c.id)) doc.clips.push(c);
+      // A texture can use another texture.
+      const all = TextureGraph.clean(docData.textures), take = new Set(used(all, uses));
+      for (const t of take) for (const o of used(all, JSON.stringify(t.nodes))) take.add(o);
+      // Pictures taken from a sprite of the template follow the inserted copy.
+      const from = (Array.isArray(docData.layers) ? docData.layers : []).filter(l => l && typeof l === 'object' && (l.sprites === undefined || Array.isArray(l.sprites)));
+      const ids = new Map(from.flatMap((l, i) => (l.sprites || []).filter(x => x && typeof x === 'object').map((x, k) => ['sprite:' + x.id, newLayers[i].sprites[k]])));
+      for (const t of take) {
+        if (doc.textures.some(x => x.id === t.id)) continue;
+        for (const n of t.nodes) { const sp = n.params && ids.get(n.params.src); if (sp) n.params.src = 'sprite:' + sp.id; }
+        doc.textures.push(t);
+      }
+      for (const m of used(Model3D.clean(docData.models), uses)) if (m.src && !doc.models.has(m.id)) doc.models.set(m.id, m);
+    }
+
+    // Returns true when the template was applied. Opening one as the project
+    // replaces the document, so unsaved work is asked about first; inserting
+    // layers does not wait for anything (callers insert several in a row).
+    async applyTemplateData(docData, insertAsLayers = false) {
+      if (!docData || typeof docData !== 'object') return false;
       if (insertAsLayers) {
         // Append layers with vertical offset below existing sprites
         let maxY = 0;
@@ -17564,27 +17868,39 @@ ${sprite.type === 'text' ? `
           }
         }
         const yOffset = maxY > 0 ? (maxY + 40) : 0;
-        const newLayers = (docData.layers || []).map(lData => {
+        // A second insert of the same template must not share ids with the first.
+        const copies = Sprite.freshIds(JSON.parse(JSON.stringify(Array.isArray(docData.layers) ? docData.layers : []))
+          .filter(l => l && typeof l === 'object' && (l.sprites === undefined || Array.isArray(l.sprites))));
+        const newLayers = copies.map(lData => {
           const layer = new Layer(lData);
-          layer.id = 'layer_' + Math.random().toString(36).substring(2, 9);
           for (const s of layer.sprites) {
-            s.id = 'sp_' + Math.random().toString(36).substring(2, 9);
             s.y = (s.y || 0) + yOffset;
           }
           return layer;
         });
 
         this.app.doc.layers.push(...newLayers);
+        this.bringAssets(docData, newLayers);
+        // Fonts the template's text uses come along.
+        const fonts = (Array.isArray(docData.fonts) ? docData.fonts : []).filter(f => f && f.family && f.src)
+          .map(f => ({ family: String(f.family), src: String(f.src) }))
+          .filter(f => !(this.app.doc.fonts || []).some(d => d.family === f.family));
+        if (fonts.length) {
+          this.app.doc.fonts = (this.app.doc.fonts || []).concat(fonts);
+          this.app.loadDocumentFonts();
+        }
         if (yOffset > 0) {
           this.app.doc.height = Math.max(this.app.doc.height, maxY + (Sprite.num(docData.height, 0) || 800) + 100);
         }
         this.app.doc.saveState();
         this.app.refreshUI();
-      } else {
-        // Load entire document (a new, unsaved project)
-        this.app.loadProjectFromJSON(docData);
-        this.app.setSaveTarget('');
+        return true;
       }
+      // Load entire document (a new, unsaved project)
+      if (!(await this.app.confirmDiscard('템플릿을 프로젝트로 열면'))) return false;
+      if (!this.app.loadProjectFromJSON(docData)) return false;
+      this.app.setSaveTarget('');
+      return true;
     }
 
     close() {
@@ -18088,13 +18404,12 @@ ${sprite.type === 'text' ? `
     }
 
     markSeen() {
-      try { localStorage.setItem(Tutorial.storageKey(), 'seen'); } catch (e) { /* storage blocked */ }
+      StudioSettings.set(Tutorial.storageKey(), 'seen');
     }
 
     // First visit: a small offer, never in the way.
     offer() {
-      let seen = false;
-      try { seen = localStorage.getItem(Tutorial.storageKey()) === 'seen'; } catch (e) { /* storage blocked */ }
+      const seen = StudioSettings.get(Tutorial.storageKey()) === 'seen';
       if (seen || this.running || document.querySelector('.jspen-tutorial-offer')) return;
       const box = document.createElement('div');
       box.className = 'jspen-tutorial-offer';
@@ -18117,8 +18432,7 @@ ${sprite.type === 'text' ? `
     constructor(app) {
       this.app = app;
       this.last = 0;
-      let collapsed = false;
-      try { collapsed = localStorage.getItem('jspen.moduleHud') === 'collapsed'; } catch (e) { /* storage blocked */ }
+      const collapsed = StudioSettings.get('jspen.moduleHud') === 'collapsed';
       const el = document.createElement('div');
       el.className = 'jspen-module-hud' + (collapsed ? ' collapsed' : '');
       el.innerHTML = '<div class="hud-head"><span>모듈 상태 · 미리보기</span><button type="button" class="hud-fold" title="접기/펼치기">' + (collapsed ? '▸' : '▾') + '</button></div><div class="hud-body"></div>';
@@ -18126,7 +18440,7 @@ ${sprite.type === 'text' ? `
       el.querySelector('.hud-fold').addEventListener('click', () => {
         const c = el.classList.toggle('collapsed');
         el.querySelector('.hud-fold').textContent = c ? '▸' : '▾';
-        try { localStorage.setItem('jspen.moduleHud', c ? 'collapsed' : 'open'); } catch (e) { /* storage blocked */ }
+        StudioSettings.set('jspen.moduleHud', c ? 'collapsed' : 'open');
       });
       (app.canvas.parentElement || document.body).appendChild(el);
       this.el = el;
@@ -18274,6 +18588,31 @@ ${sprite.type === 'text' ? `
       this.fitToScreen(); // start with the whole artboard in view
       this.initEvents();
       this.startLoop();
+      this._recoveryEntry = null;
+      setInterval(() => this.autosave(), 30000);
+    }
+
+    // Desktop: a recovery copy of unsaved work. The shell keeps it next to its
+    // settings, offers it when the app starts after a crash or a power cut,
+    // and removes it once the document is saved or closed.
+    autosave() {
+      if (!NativeBridge.isDesktop || (this.moduleEngine && this.moduleEngine.active)) return;
+      const entry = this.isDirty() ? this.doc.history[this.doc.historyIndex] : null;
+      if (entry === this._recoveryEntry) return;
+      this._recoveryEntry = entry;
+      NativeBridge.call('saveRecovery', entry ? JSON.stringify(this.doc.toJSON()) : '');
+    }
+
+    // Called by the desktop shell with the recovery copy of the last run. The
+    // document has no file yet and counts as unsaved.
+    openRecovered(text) {
+      const ok = this.loadProjectFromJSON(text);
+      if (ok) {
+        this.setSaveTarget('');
+        this.doc.savedEntry = null;
+        StudioToast.show('저장하지 못했던 작업을 복구했습니다. 파일로 저장해 두세요.', 6000);
+      }
+      return ok;
     }
 
     toggleToolbox() {
@@ -18294,6 +18633,7 @@ ${sprite.type === 'text' ? `
       const backup = this.doc.toJSON();
       const backupHistory = this.doc.history.slice();
       const backupHistoryIndex = this.doc.historyIndex;
+      this.doc.historyHold = backupHistory;
       try {
         const data = typeof jsonObjOrString === 'string' ? JSON.parse(jsonObjOrString) : jsonObjOrString;
         if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -18308,6 +18648,11 @@ ${sprite.type === 'text' ? `
           }
         }
         this.doc.loadFromData(data, true);
+        // A newer build may have saved things this one does not know and would
+        // leave out when it saves the file again.
+        if (Sprite.num(data.formatVersion, 0) > DocumentModel.formatVersion()) {
+          StudioModal.alert('이 파일은 더 새로운 버전의 JSPen Studio에서 저장한 파일입니다. 이 버전이 모르는 내용은 보이지 않고, 여기서 저장하면 그 내용이 파일에서 사라집니다. 원본을 지키려면 "다른 이름으로 저장"을 쓰세요.', '새 버전의 파일');
+        }
         this.loadDocumentFonts();
         this.fitToScreen(); // show the whole opened document, not the old view
         this.refreshUI();
@@ -18315,6 +18660,8 @@ ${sprite.type === 'text' ? `
           this.nodeEditor.syncFromDoc();
           this.nodeEditor.render();
         }
+        this.doc.historyHold = null;
+        this.doc.pruneHistoryAssets();
         return true;
       } catch (err) {
         console.error('Failed to load project:', err);
@@ -18324,6 +18671,7 @@ ${sprite.type === 'text' ? `
           this.doc.historyIndex = backupHistoryIndex;
           this.refreshUI();
         } catch (_) { /* keep whatever state we have */ }
+        this.doc.historyHold = null;
         StudioToast.show('프로젝트 파일을 불러오지 못했습니다: ' + (err && err.message ? err.message : err), 3500);
         return false;
       }
@@ -18666,6 +19014,7 @@ ${sprite.type === 'text' ? `
     // Called by the desktop shell after a successful save.
     markSaved() {
       this.doc.markSaved();
+      this._recoveryEntry = null; // the shell removed the recovery copy with the save
     }
 
     isDirty() {
@@ -18718,11 +19067,10 @@ ${sprite.type === 'text' ? `
       const activeLayer = this.doc.getSelectedLayer() || this.doc.layers[0];
       if (!activeLayer) return false;
       const clone = JSON.parse(JSON.stringify(this.clipboardSprite));
-      clone.id = 'sp_' + Math.random().toString(36).substring(2, 9);
+      Sprite.freshIds(clone);
       clone.name = clone.name + ' 복사본';
       clone.x = (clone.x || 0) + 24;
       clone.y = (clone.y || 0) + 24;
-      (clone.modules || []).forEach(m => { m.id = 'mod_' + Math.random().toString(36).substring(2, 9); });
       const added = activeLayer.addSprite(clone);
       this.doc.selectedSpriteId = added.id;
       this.doc.selectedSpriteIds = new Set([added.id]);
@@ -18750,8 +19098,9 @@ ${sprite.type === 'text' ? `
       if (fname && this.templateModal) {
         const data = await this.templateModal.loadTemplateFile(fname);
         if (data) {
-          this.templateModal.applyTemplateData(data, type !== 'full_landing');
-          if (typeof StudioToast !== 'undefined') StudioToast.show(`템플릿('${fname}')이 적용되었습니다.`);
+          if (await this.templateModal.applyTemplateData(data, type !== 'full_landing') && typeof StudioToast !== 'undefined') {
+            StudioToast.show(`템플릿('${fname}')이 적용되었습니다.`);
+          }
           return;
         }
       }
@@ -19032,7 +19381,7 @@ ${sprite.type === 'text' ? `
           sprite._wrapCache = null;
           if (isNew && this.doc.history.length > 0) {
             // Fold the edit into the "text created" undo step.
-            this.doc.history[this.doc.historyIndex] = JSON.stringify(this.doc.historySnapshot());
+            this.doc.history[this.doc.historyIndex] = this.doc.packHistory(this.doc.historySnapshot());
           } else {
             this.doc.saveState();
           }
@@ -19131,6 +19480,7 @@ ${sprite.type === 'text' ? `
         };
         this.moduleEngine.disabledModuleIds = this.nodeEditor ? this.nodeEditor.getDisabledModuleIds() : null;
         this.moduleEngine.scriptGate = code => this.isScriptTrusted(code);
+        this.doc.historyHold = this._previewSnapshot.history;
         this.moduleEngine.onScriptError = (sp, mod, err) => {
           StudioToast.show(`스크립트 오류 (${sp.name}): ${err && err.message ? err.message : err}`, 5000);
         };
@@ -19177,6 +19527,7 @@ ${sprite.type === 'text' ? `
           this.doc.loadFromData(snap.data, false);
           this.doc.history = snap.history;
           this.doc.historyIndex = snap.historyIndex;
+          this.doc.historyHold = null;
           this.doc.currentFrame = snap.data.currentFrame || 0;
           this.doc.selectedSpriteId = snap.data.selectedSpriteId || this.doc.selectedSpriteId;
           this.doc.selectedSpriteIds = snap.selectedSpriteIds;

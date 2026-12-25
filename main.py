@@ -16,6 +16,9 @@ the page, so the page itself is untrusted.
   * It has no network; links open in the system browser after a confirmation.
   * Only Python decides which path is saved to: the page gets opaque tokens.
   * Previews run on their own origin and profile, without the bridge.
+  * The profiles are off the record: nothing the page stores survives a
+    restart. What does (a few preferences, a recovery copy of unsaved work)
+    is written by Python, and only in the shapes listed in SETTING_RULES.
 """
 
 import json
@@ -24,7 +27,9 @@ import re
 import secrets
 import sys
 
-from PyQt6.QtCore import QBuffer, QByteArray, QFile, QIODevice, QObject, Qt, QTimer, QUrl, pyqtSlot
+from PyQt6.QtCore import (
+    QBuffer, QByteArray, QFile, QIODevice, QLockFile, QObject, QStandardPaths, Qt, QTimer, QUrl, pyqtSlot,
+)
 from PyQt6.QtGui import QColor, QDesktopServices, QPalette
 from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
@@ -62,6 +67,172 @@ STUDIO_CSP = (
 # Exports consist of inline scripts. WebSockets bypass the request interceptor,
 # so connections also have to be limited by policy.
 PREVIEW_CSP = "connect-src data: blob:; object-src 'none'; frame-src 'none'; base-uri 'none'"
+
+
+# ---------------------------------------------------------------------------
+# Preferences and the recovery copy (files written by Python)
+# ---------------------------------------------------------------------------
+SHORTCUT_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,39}")
+SHORTCUT_KEY = re.compile(r"[\x20-\x7e]{1,24}")
+RECOVERY_LIMIT = 256 * 1024 * 1024  # characters of project JSON
+
+
+def clean_shortcuts(value):
+    """{"undo": "Ctrl + Z", ...} as compact JSON, or None when it is anything else."""
+    try:
+        data = json.loads(value)
+    except ValueError:
+        return None
+    if not isinstance(data, dict) or len(data) > 100:
+        return None
+    for key, combo in data.items():
+        if not (isinstance(combo, str) and SHORTCUT_ID.fullmatch(key) and SHORTCUT_KEY.fullmatch(combo)):
+            return None
+    return json.dumps(data, ensure_ascii=True, sort_keys=True)
+
+
+def one_of(*choices):
+    return lambda value: value if value in choices else None
+
+
+EDITORS = ("viewport", "layers", "inspector", "timeline", "nodes", "textures", "web")
+WORKSPACES = ("layout", "anim", "nodes", "textures", "web")
+
+
+def clean_area(node, depth=0):
+    """One area of a saved window layout, or None when it is anything else."""
+    if not isinstance(node, dict) or depth > 12:
+        return None
+    w = node.get("w")
+    if isinstance(w, bool) or not isinstance(w, (int, float)) or not 0 < w <= 20:
+        return None
+    if node.get("t") == "leaf":
+        if node.get("ed") not in EDITORS:
+            return None
+        return {"t": "leaf", "ed": node["ed"], "w": w, "fold": node.get("fold") is True}
+    kids = node.get("kids")
+    if node.get("t") not in ("row", "col") or not isinstance(kids, list) or not 0 < len(kids) <= 12:
+        return None
+    kids = [clean_area(k, depth + 1) for k in kids]
+    return None if None in kids else {"t": node["t"], "w": w, "kids": kids}
+
+
+def clean_layout(value):
+    """{"workspace": ..., "trees": {...}} of the area layout as compact JSON, or None."""
+    if len(value) > 20000:
+        return None
+    try:
+        data = json.loads(value)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or data.get("workspace") not in WORKSPACES or not isinstance(data.get("trees"), dict):
+        return None
+    trees = {}
+    for name, tree in data["trees"].items():
+        area = clean_area(tree) if name in WORKSPACES else None
+        if area is None:
+            return None
+        trees[name] = area
+    return json.dumps({"workspace": data["workspace"], "trees": trees}, ensure_ascii=True, sort_keys=True)
+
+
+def clean_folds(value):
+    """{"section title": true/false, ...} as compact JSON, or None."""
+    try:
+        data = json.loads(value)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or len(data) > 200:
+        return None
+    if not all(len(k) <= 80 and k.isprintable() and isinstance(v, bool) for k, v in data.items()):
+        return None
+    return json.dumps(data, ensure_ascii=True, sort_keys=True)
+
+
+# Everything the studio page may keep between runs: the name of the setting
+# and a function that returns the value to store, or None to refuse it. The
+# page is untrusted (approved project scripts run in it), so it cannot leave
+# anything else behind for the next start.
+SETTING_RULES = {
+    "jspen_custom_shortcuts": clean_shortcuts,
+    "jspen.tutorial": one_of("seen"),
+    "jspen.moduleHud": one_of("collapsed", "open"),
+    "jspen.layout.v1": clean_layout,
+    "jspen.folds": clean_folds,
+}
+
+
+def data_dir():
+    """Folder for settings.json and the recovery copy (JSPEN_DATA_DIR overrides it, for tests)."""
+    override = os.environ.get("JSPEN_DATA_DIR")
+    if override:
+        return override
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
+    return base or os.path.join(os.path.expanduser("~"), ".jspen-studio")
+
+
+def write_text_atomic(path, text):
+    """Write through a temporary file so a crash never leaves half a file."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp_path = path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp_path, path)
+
+
+class SettingsStore:
+    """The studio's preferences in settings.json, limited to SETTING_RULES."""
+
+    def __init__(self, path):
+        self.path = path
+        self.values = {}
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+        except (OSError, ValueError):
+            saved = {}
+        if isinstance(saved, dict):
+            for key, value in saved.items():
+                clean = self.clean(key, value)
+                if clean is not None:
+                    self.values[key] = clean
+
+    @staticmethod
+    def clean(key, value):
+        rule = SETTING_RULES.get(key)
+        return rule(value) if rule and isinstance(value, str) else None
+
+    def set(self, key, value):
+        """Store (or with "" remove) one setting. Returns False when it is refused."""
+        if key not in SETTING_RULES:
+            return False
+        if value == "":
+            if key not in self.values:
+                return True
+            del self.values[key]
+        else:
+            clean = self.clean(key, value)
+            if clean is None:
+                return False
+            if self.values.get(key) == clean:
+                return True
+            self.values[key] = clean
+        try:
+            write_text_atomic(self.path, json.dumps(self.values, ensure_ascii=False, indent=2, sort_keys=True))
+        except OSError as e:
+            print(f"[JSPen] settings not saved: {e}", flush=True)
+        return True
+
+
+def build_settings_script(values):
+    """Hand the stored preferences to the page before its own scripts run."""
+    script = QWebEngineScript()
+    script.setName("jspen-settings")
+    script.setSourceCode(f"window.JSPenSettings = {json.dumps(values, ensure_ascii=True)};")
+    script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+    script.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+    script.setRunsOnSubFrames(False)
+    return script
 
 
 def register_url_schemes():
@@ -247,6 +418,17 @@ class HostBridge(QObject):
         """Show generated HTML in an isolated window."""
         self._window.open_preview_window(html)
 
+    @pyqtSlot(str, str)
+    def saveSetting(self, key, value):
+        """Keep one preference for the next start ("" removes it). Unknown
+        names and values are ignored: see SETTING_RULES."""
+        self._window.save_setting(key, value)
+
+    @pyqtSlot(str)
+    def saveRecovery(self, json_text):
+        """Recovery copy of unsaved work ("" = nothing unsaved any more)."""
+        self._window.save_recovery(json_text)
+
 
 class PreviewWindow(QMainWindow):
     """Separate window for the web preview and "run in new window"."""
@@ -335,7 +517,7 @@ class DesktopCanvasPage(ContainedPage):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, initial_file=None):
+    def __init__(self, initial_file=None, recovery=True):
         super().__init__()
         self.setWindowTitle(APP_TITLE)
         self.resize(1360, 860)
@@ -348,6 +530,22 @@ class MainWindow(QMainWindow):
         self._asking_link = False
         self._close_confirmed = False
         self.initial_file = initial_file if is_project_file(initial_file) else None
+
+        # Preferences and the recovery copy. Only one running window owns the
+        # recovery copy (the lock); a second one neither offers nor writes it.
+        folder = data_dir()
+        self.settings = SettingsStore(os.path.join(folder, "settings.json"))
+        self.recovery_file = os.path.join(folder, "recovery.jspen")
+        self._recovery_offered = False
+        self._recovery_lock = None
+        try:
+            os.makedirs(folder, exist_ok=True)
+            lock = QLockFile(os.path.join(folder, "recovery.lock"))
+            lock.setStaleLockTime(0)  # stale only when the process that made it is gone
+            if recovery and lock.tryLock(0):
+                self._recovery_lock = lock
+        except OSError as e:
+            print(f"[JSPen] no data folder, recovery is off: {e}", flush=True)
 
         # Profiles are owned by the application: they must outlive their pages.
         app = QApplication.instance()
@@ -374,6 +572,7 @@ class MainWindow(QMainWindow):
         self.channel.registerObject("jspenHost", self.host_bridge)
         self.custom_page.setWebChannel(self.channel)
         self.custom_page.scripts().insert(build_channel_bootstrap_script())
+        self.custom_page.scripts().insert(build_settings_script(self.settings.values))
 
         # Downloads triggered by <a download> (export modal, website export, ...)
         for profile in (self.profile, self.preview_profile):
@@ -411,6 +610,54 @@ class MainWindow(QMainWindow):
         else:
             print(f"[JSPen] unknown host command: {cmd!r}", flush=True)
 
+    def save_setting(self, key, value):
+        if not self.settings.set(key, value):
+            print(f"[JSPen] setting refused: {key!r}", flush=True)
+            return
+        # A reload ("새 도큐먼트") must see the new value too.
+        scripts = self.custom_page.scripts()
+        for old in scripts.find("jspen-settings"):
+            scripts.remove(old)
+        scripts.insert(build_settings_script(self.settings.values))
+
+    # ------------------------------------------------------------------
+    # Recovery copy of unsaved work
+    # ------------------------------------------------------------------
+    def save_recovery(self, json_text):
+        """Write the page's unsaved document next to the settings, or remove
+        the copy when there is nothing unsaved (json_text == "")."""
+        if not self._recovery_lock:
+            return
+        try:
+            if not json_text:
+                if os.path.exists(self.recovery_file):
+                    os.remove(self.recovery_file)
+            elif len(json_text) <= RECOVERY_LIMIT:
+                write_text_atomic(self.recovery_file, json_text)
+        except OSError as e:
+            print(f"[JSPen] recovery copy not written: {e}", flush=True)
+
+    def offer_recovery(self):
+        """After a start: unsaved work of the last run, if it did not end
+        normally. Returns True when it was loaded into the page."""
+        if not self._recovery_lock or not os.path.isfile(self.recovery_file):
+            return False
+        try:
+            with open(self.recovery_file, "r", encoding="utf-8") as f:
+                content = f.read()
+        except (OSError, UnicodeDecodeError):
+            return False
+        answer = QMessageBox.question(
+            self, "작업 복구",
+            "지난번에 저장하지 못한 작업이 남아 있습니다. 복구할까요?\n\n"
+            "'아니요'를 고르면 그 작업은 지워집니다.",
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            self.save_recovery("")
+            return False
+        self.run_js(f"window.jspenApp && window.jspenApp.openRecovered({json.dumps(content)});")
+        return True
+
     def run_js(self, script, callback=None):
         if callback:
             self.browser.page().runJavaScript(script, callback)
@@ -429,6 +676,12 @@ class MainWindow(QMainWindow):
         # never keep saving into the previous file.
         self.current_file = None
         self._pending_open = None
+        if ok and not self._recovery_offered:
+            self._recovery_offered = True
+            if self.offer_recovery():
+                self.initial_file = None  # the recovered work first; the file can be opened after saving it
+        elif ok:
+            self.save_recovery("")  # the reloaded page starts clean
         if ok and self.initial_file:
             self.open_project_file(self.initial_file, confirm=False)
             self.initial_file = None
@@ -476,6 +729,7 @@ class MainWindow(QMainWindow):
                 f.write(json_text)
             os.replace(tmp_path, file_path)  # never leave a half-written project
             self.current_file = file_path
+            self.save_recovery("")
             self.run_js("window.jspenApp && jspenApp.markSaved();")
             self.notify(f"프로젝트가 저장되었습니다: {os.path.basename(file_path)}")
         except OSError as e:
@@ -530,6 +784,11 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         """Ask before closing when the document has unsaved changes."""
         if self._close_confirmed:
+            # Closed on purpose (saved, or "close without saving"): nothing to recover.
+            self.save_recovery("")
+            if self._recovery_lock:
+                self._recovery_lock.unlock()
+                self._recovery_lock = None
             super().closeEvent(event)
             return
         event.ignore()
@@ -801,7 +1060,8 @@ def main():
         register_windows_file_association()
 
     initial = next((a for a in sys.argv[1:] if is_project_file(a)), None)
-    window = MainWindow(os.path.abspath(initial) if initial else None)
+    # The self-test must never stop at the "recover your work?" question.
+    window = MainWindow(os.path.abspath(initial) if initial else None, recovery=not selftest)
     window.show()
 
     if selftest:

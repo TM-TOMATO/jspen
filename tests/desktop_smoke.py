@@ -22,6 +22,15 @@ os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
+# Settings and the recovery copy go to a folder of this run, never to the
+# real one. It starts with a settings file as a previous run (or anything
+# else) could have left it: two valid entries and two that must be dropped.
+DATA = tempfile.mkdtemp(prefix="jspen-data-")
+os.environ["JSPEN_DATA_DIR"] = DATA
+with open(os.path.join(DATA, "settings.json"), "w", encoding="utf-8") as _f:
+    json.dump({"jspen.tutorial": "seen", "jspen.moduleHud": "collapsed",
+               "jspen_custom_shortcuts": "[1, 2]", "anything.else": "x"}, _f)
+
 from PyQt6.QtCore import QTimer  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QFileDialog  # noqa: E402
 
@@ -60,10 +69,24 @@ STEPS = [
                " layers: jspenApp.doc.layers.length, name: jspenApp.doc.name, dirty: jspenApp.isDirty()})"),
     ("templates", "jspenApp.templateModal.fetchTemplateList().then(l => { window.__n = l.length; }); 0"),
     ("templates_result", "String(window.__n)"),
+    # preferences come from settings.json (the profile is off the record) ...
+    ("settings", "JSON.stringify({boot: window.JSPenSettings, offer: !!document.querySelector('.jspen-tutorial-offer')})"),
+    # ... and only known names with known values are written back
+    ("settings_save", "JSPenHost.saveSetting('jspen.moduleHud', 'open'); JSPenHost.saveSetting('jspen.moduleHud', 'sideways');"
+                      " JSPenHost.saveSetting('anything.else', 'y'); JSPenHost.saveSetting('jspen.tutorial', '');"
+                      " JSPenHost.saveSetting('jspen_custom_shortcuts', JSON.stringify({undo: 'Ctrl + Z'}));"
+                      # the window layout: the page's own is accepted, other shapes are not
+                      " jspenApp.areas.save(); JSPenHost.saveSetting('jspen.folds', JSON.stringify({'3D': true}));"
+                      " JSPenHost.saveSetting('jspen.folds', JSON.stringify({'3D': 'x'}));"
+                      " JSPenHost.saveSetting('jspen.layout.v1', JSON.stringify({workspace: 'web', trees: {web: {t: 'leaf', ed: 'evil', w: 1}}})); 'ok'"),
     # edit, then Ctrl+S: saved in place (no dialog) because the file was opened from disk
     ("edit", "jspenApp.doc.layers[0].sprites[0].name = 'edited-in-smoke'; jspenApp.doc.saveState(); String(jspenApp.isDirty())"),
+    # unsaved work gets a recovery copy, a save removes it
+    ("autosave", "jspenApp.autosave(); 'ok'"),
+    ("recovery_written", "RECOVERY"),
     ("save", "jspenApp.saveProject(); 'ok'"),
     ("after_save", "String(jspenApp.isDirty())"),
+    ("recovery_after_save", "RECOVERY"),
     # save as: always asks
     ("save_as", "jspenApp.saveProject(true); 'ok'"),
     # after "save as", Ctrl+S keeps writing to that new file without asking
@@ -132,6 +155,15 @@ def main():
             state["i"] += 1
             state["busy"] = False
             return
+        if code == "RECOVERY":
+            try:
+                with open(win.recovery_file, encoding="utf-8") as f:
+                    results[key] = json.load(f)["layers"][0]["sprites"][0]["name"]
+            except OSError:
+                results[key] = None
+            state["i"] += 1
+            state["busy"] = False
+            return
         if code == "OPEN_DROPPED":
             win.open_project_file(other, confirm=True)  # same path as a drag & drop
             code = "'ok'"
@@ -169,6 +201,19 @@ def main():
     check(results.get("templates_result") == "7", f"templates: {results.get('templates_result')}")
     check(bridge.get("dirty") is False, f"freshly opened document is dirty: {bridge}")
     check(results.get("edit") == "true", f"edit not marked dirty: {results.get('edit')}")
+    settings = json.loads(results.get("settings") or "{}")
+    check(settings.get("boot") == {"jspen.tutorial": "seen", "jspen.moduleHud": "collapsed"},
+          f"settings handed to the page: {settings}")
+    check(settings.get("offer") is False, "the tutorial offer came back although it was seen")
+    stored = json.load(open(os.path.join(DATA, "settings.json"), encoding="utf-8"))
+    layout = json.loads(stored.pop("jspen.layout.v1", "{}"))
+    check(layout.get("workspace") == "layout" and set(layout.get("trees", {})) == set(shell.WORKSPACES),
+          f"window layout not kept: {layout}")
+    check(json.loads(stored.pop("jspen.folds", "{}")) == {"3D": True}, "folded sections not kept")
+    check(stored == {"jspen.moduleHud": "open", "jspen_custom_shortcuts": '{"undo": "Ctrl + Z"}'},
+          f"settings.json after saveSetting: {stored}")
+    check(results.get("recovery_written") == "edited-in-smoke", f"no recovery copy of unsaved work: {results.get('recovery_written')}")
+    check(results.get("recovery_after_save") is None, f"recovery copy left after saving: {results.get('recovery_after_save')}")
     in_place = json.load(open(initial, encoding="utf-8"))
     check(in_place["layers"][0]["sprites"][0]["name"] == "edited-in-smoke", "Ctrl+S did not save in place")
     check(results.get("after_save") == "false", f"still dirty after save: {results.get('after_save')}")
