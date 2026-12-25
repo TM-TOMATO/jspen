@@ -20,6 +20,9 @@ os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
+# Settings and the recovery copy go to a folder of this run, never to the real one.
+os.environ["JSPEN_DATA_DIR"] = tempfile.mkdtemp(prefix="jspen-data-")
+
 from PyQt6.QtCore import QEventLoop, QTimer  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E402
 
