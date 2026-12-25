@@ -19396,12 +19396,24 @@ ${sprite.type === 'text' ? `
         else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       });
       ta.addEventListener('blur', () => {
+        if (!settled) return;
         if (!pressing) { finish(true); return; }
         window.addEventListener('pointerup', () => setTimeout(() => finish(true), 0), { once: true, capture: true });
       });
       ta.addEventListener('mousedown', e => e.stopPropagation());
       autosize();
-      setTimeout(() => { ta.focus(); ta.select(); }, 0);
+      // Keys count from the first one. The press that opened the editor may still
+      // move the focus to the canvas: take it back once, keeping what was typed.
+      let settled = false;
+      const start = ta.value;
+      ta.focus();
+      ta.select();
+      setTimeout(() => {
+        settled = true;
+        if (done || document.activeElement === ta) return;
+        ta.focus();
+        if (ta.value === start) ta.select();
+      }, 0);
     }
 
     // ---------------- User script trust ----------------

@@ -18,6 +18,23 @@ async function studio(fn) {
 const load = (page, layers, extra = {}) => page.evaluate(([l, e]) =>
   jspenApp.loadProjectFromJSON(Object.assign({ name: 't', width: 800, height: 600, layers: l }, e)), [layers, extra]);
 
+test('a new text takes the keys at once, and nothing typed is selected again', async () => {
+  const own = await openStudio(server.url);
+  try {
+    const r = await own.page.evaluate(async () => {
+      jspenApp.loadProjectFromJSON({ name: 't', width: 400, height: 300, layers: [{ id: 'L', name: 'L', sprites: [{ id: 't', type: 'text', name: '텍스트', text: '텍스트', x: 200, y: 150, width: 100, height: 30 }] }] });
+      jspenApp.editTextSprite(jspenApp.doc.findSpriteById('t'));
+      const ta = document.querySelector('.jspen-inline-text-editor'), first = document.activeElement === ta;
+      document.execCommand('insertText', false, '가나'); // typed before any timer ran
+      await new Promise(f => setTimeout(f, 50));
+      document.execCommand('insertText', false, '다');
+      const text = ta.value; ta.blur();
+      return { first, text, name: jspenApp.doc.findSpriteById('t').name };
+    });
+    assert.deepEqual(r, { first: true, text: '가나다', name: '가나다' });
+  } finally { await own.browser.close(); }
+});
+
 test('canvas and nodes: alone or side by side, and which one has the keys', async () => {
   await studio(async ({ page }) => {
     await page.evaluate(() => jspenApp.setEditorView('node'));
