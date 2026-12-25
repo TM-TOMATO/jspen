@@ -53,7 +53,7 @@ test('the tutorial is followed by doing the steps, with the studio usable throug
     await page.evaluate(() => jspenApp.loadProjectFromJSON({ name: 't', width: 1200, height: 800, layers: [{ name: '레이어 1', sprites: [] }] }));
     await page.hover('.ps-menu-item:has-text("도움말")');
     await page.click('#mTutorial');
-    assert.equal((await card(page)).progress, '기본 · 1 / 18');
+    assert.equal((await card(page)).progress, '기본 · 1 / 30');
     await next(page);
     await next(page);
     assert.match(await title(page), /사각형/);
@@ -117,24 +117,78 @@ test('the tutorial is followed by doing the steps, with the studio usable throug
     await page.click('.ps-module-card[data-key="action_rules"]');
     await waitTitle(page, /동작 쌓기/);
     await page.selectOption('#actAddStep', 'rotate_by');
-    await waitTitle(page, /신호/);
+
+    // nodes: canvas and graph side by side, then two wires drawn by hand
+    await waitTitle(page, /나란히/);
+    await page.click('#workspaceTabs [data-workspace="nodes"]');
+    await waitTitle(page, /선 긋기/);
+    await page.waitForTimeout(300);
+    const ids = await page.evaluate(() => {
+      const sps = jspenApp.doc.layers[0].sprites, rect = sps.find(sp => sp.type === 'rect'), text = sps.find(sp => sp.type === 'text');
+      return { rect: rect.id, text: text.id, pulse: rect.modules[0].id };
+    });
+    const dragPort = async (from, to) => {
+      const c = async sel => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+      const [ax, ay] = await c(from), [bx, by] = await c(to);
+      await page.mouse.move(ax, ay); await page.mouse.down();
+      await page.mouse.move(bx, by, { steps: 8 }); await page.mouse.up();
+    };
+    await dragPort(`#sp_${ids.text} .graph-port[data-port="evt_on_click"]`, `#node_${ids.pulse} .graph-port[data-port="When"]`);
+    await waitTitle(page, /값 선/);
+    const pulse = await page.evaluate(id => jspenApp.doc.layers[0].sprites.flatMap(sp => sp.modules).find(m => m.id === id).params, ids.pulse);
+    assert.equal(pulse.condition, 'on_signal', 'the pulse now waits for the text click');
+    await page.waitForTimeout(300);
+    await dragPort(`#sp_${ids.rect} .graph-port[data-port="val_x"]`, `#sp_${ids.text} .graph-port[data-port="prop_y"]`);
+    await waitTitle(page, /OUTPUT/);
     await next(page);
 
-    // nodes: in and out again
-    await page.evaluate(() => document.activeElement?.blur());
-    await page.keyboard.press('Shift+Tab');
-    await page.waitForFunction(() => jspenApp.isNodeMode);
-    assert.match(await title(page), /노드/);
-    await page.waitForTimeout(400); // the tutorial checks every 200 ms
-    await page.keyboard.press('Shift+Tab');
-    await waitTitle(page, /반응형/);
+    // clips: make one, key it, play it with the clip player
+    await waitTitle(page, /클립 만들기/);
+    assert.equal(await page.evaluate(() => jspenApp.editorView), 'canvas', 'back to the canvas for the clip steps');
+    await page.selectOption('#tlClip', '__new__');
+    await page.fill('#studioModalInput', '튀어 오르기');
+    await page.press('#studioModalInput', 'Enter');
+    await waitTitle(page, /클립에 움직임/);
+    await page.fill('#tlCurFrame', '15');
+    await page.press('#tlCurFrame', 'Enter');
+    const at = await page.evaluate(id => { const sp = jspenApp.doc.findSpriteById(id); return [sp.x, sp.y]; }, ids.rect);
+    await page.click('#leftToolbox [data-t="move"]');
+    await onCanvas(page, at, [at[0], at[1] - 60]);
+    await waitTitle(page, /클립 불러오기/);
+    const clip = await page.evaluate(() => ({ editing: !!jspenApp.doc.editingClip, clips: jspenApp.doc.clips.map(c => ({ name: c.name, keys: c.slots.flatMap(sl => Object.values(sl.tracks)).length })) }));
+    assert.equal(clip.editing, false, 'the timeline is back on the document');
+    assert.equal(clip.clips[0].name, '튀어 오르기'); assert.ok(clip.clips[0].keys > 0, 'the drag became clip keys');
+    assert.deepEqual(await page.evaluate(id => [jspenApp.doc.findSpriteById(id).x, jspenApp.doc.findSpriteById(id).y], ids.rect), at, 'the rectangle itself stayed');
+    await page.click(`#layersContainer .ps-sprite-sub-item[data-sprite-id="${ids.rect}"] .ps-btn-add-module`);
+    await page.click('.ps-module-card[data-key="clip_player"]');
+    await waitTitle(page, /클립 재생 설정/);
+    const player = await page.evaluate(id => jspenApp.doc.findSpriteById(id).modules.find(m => m.type === 'clip_player').params.clipId === jspenApp.doc.clips[0].id, ids.rect);
+    assert.ok(player, 'the new clip player plays the new clip');
+    await next(page);
+
+    // textures, effects, 3D
+    await waitTitle(page, /무늬 만들기/);
+    await page.click('[data-tx-new="cloud"]');
+    await waitTitle(page, /무늬 입히기/);
+    await page.click('[data-tx="apply"]');
+    await waitTitle(page, /화면 효과/);
+    await page.click(`#layersContainer .ps-sprite-sub-item[data-sprite-id="${ids.rect}"] .ps-btn-add-module`);
+    await page.click('.ps-module-card[data-key="fx_dissolve"]');
+    await waitTitle(page, /화면 전체 효과/);
+    assert.ok(await page.isVisible('.jspen-fx-stack[data-fx-where="screen"]'), 'the document tab is open');
+    await next(page);
+    assert.match(await title(page), /3D 모델/);
+    await next(page);
+    assert.match(await title(page), /반응형/);
+    await next(page);
+    assert.match(await title(page), /스크롤로 재생/);
     await next(page);
     await next(page);
     assert.match(await title(page), /더 알아보기/);
     await next(page);
     assert.equal(await page.$('.jspen-tutorial'), null, 'finished and removed');
     const r = await page.evaluate(() => jspenApp.doc.layers[0].sprites.map(sp => ({ type: sp.type, mods: sp.modules.map(m => m.type) })));
-    assert.deepEqual(r, [{ type: 'rect', mods: ['pulse_scale'] }, { type: 'text', mods: ['action_rules'] }]);
+    assert.deepEqual(r, [{ type: 'rect', mods: ['pulse_scale', 'value_link', 'clip_player', 'fx_dissolve'] }, { type: 'text', mods: ['action_rules', 'action_rules'] }]);
   });
 });
 
@@ -150,15 +204,42 @@ test('skipped steps still leave something to work on; preview and node mode are 
     const inRow = await page.evaluate(() => !!jspenApp.tutorial.list[jspenApp.tutorial.index].target()?.closest('.ps-sprite-sub-item'));
     assert.ok(inRow, 'points at the rectangle, not the layer');
 
-    // a preview left running when the node step starts is stopped, so Shift+Tab works
-    await page.evaluate(() => { jspenApp.toggleModulePreview(true); jspenApp.tutorial.go(14); });
-    assert.match(await title(page), /노드/);
+    const step = re => page.evaluate(r => jspenApp.tutorial.go(jspenApp.tutorial.list.findIndex(x => new RegExp(r).test(x.title))), re.source);
+    // a preview left running when the node part starts is stopped
+    await page.evaluate(() => jspenApp.toggleModulePreview(true));
+    await step(/나란히/);
     assert.equal(await page.evaluate(() => !!jspenApp.moduleEngine.active), false);
-    await page.evaluate(() => document.activeElement?.blur());
-    await page.keyboard.press('Shift+Tab');
-    assert.equal(await page.evaluate(() => jspenApp.isNodeMode), true);
+    await page.click('#workspaceTabs [data-workspace="nodes"]');
+    assert.equal(await page.evaluate(() => jspenApp.editorView), 'split');
+    // skipping the wire steps: a text is made so they have both ends
     await next(page);
-    assert.equal(await page.evaluate(() => jspenApp.isNodeMode), false, 'back in the studio for the next step');
+    assert.match(await title(page), /선 긋기/);
+    assert.ok(await page.evaluate(() => jspenApp.doc.layers[0].sprites.some(sp => sp.type === 'text')), 'a text to wire to');
+    // leaving the node part goes back to the canvas; leaving the clip part ends clip editing
+    await step(/클립 만들기/);
+    assert.equal(await page.evaluate(() => jspenApp.editorView), 'canvas');
+    await page.evaluate(() => { const c = jspenApp.doc.addClip('x'); jspenApp.doc.editClip(c.id); });
+    await step(/클립 불러오기/);
+    assert.equal(await page.evaluate(() => !!jspenApp.doc.editingClip), false);
+    // skipping the texture step: one is made to fill with
+    await step(/무늬 입히기/);
+    assert.equal(await page.evaluate(() => jspenApp.doc.textures.length), 1);
+    await page.click('[data-tx="apply"]');
+    assert.equal(await page.evaluate(() => jspenApp.tutorial.rect().fillType), 'texture');
+  });
+});
+
+test('the card is out of the way of the canvas as soon as the tool is picked', async () => {
+  await studio(async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const t = jspenApp.tutorial;
+      t.start(); t.go(t.list.findIndex(x => /사각형 그리기/.test(x.title)));
+      const top = () => document.querySelector('.jspen-tutorial-card').getBoundingClientRect().top;
+      const before = top();
+      document.querySelector('#leftToolbox [data-t="shape"]').click();
+      return { before, after: top() }; // no timer has run in between
+    });
+    assert.ok(r.after > r.before + 100, JSON.stringify(r));
   });
 });
 

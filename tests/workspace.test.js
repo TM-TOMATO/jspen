@@ -1,4 +1,4 @@
-// Editor tabs and split view, panel areas, linked responsive views, the
+// Canvas and node graph views (areas: layout.test.js), linked responsive views, the
 // "화면 폭이 바뀌면" options, per-property keyframes and motion "멈추면".
 'use strict';
 
@@ -18,19 +18,37 @@ async function studio(fn) {
 const load = (page, layers, extra = {}) => page.evaluate(([l, e]) =>
   jspenApp.loadProjectFromJSON(Object.assign({ name: 't', width: 800, height: 600, layers: l }, e)), [layers, extra]);
 
-test('canvas and nodes are tabs; side by side keeps both visible', async () => {
+test('a new text takes the keys at once, and nothing typed is selected again', async () => {
+  const own = await openStudio(server.url);
+  try {
+    const r = await own.page.evaluate(async () => {
+      jspenApp.loadProjectFromJSON({ name: 't', width: 400, height: 300, layers: [{ id: 'L', name: 'L', sprites: [{ id: 't', type: 'text', name: '텍스트', text: '텍스트', x: 200, y: 150, width: 100, height: 30 }] }] });
+      jspenApp.editTextSprite(jspenApp.doc.findSpriteById('t'));
+      const ta = document.querySelector('.jspen-inline-text-editor'), first = document.activeElement === ta;
+      document.execCommand('insertText', false, '가나'); // typed before any timer ran
+      await new Promise(f => setTimeout(f, 50));
+      document.execCommand('insertText', false, '다');
+      const text = ta.value; ta.blur();
+      return { first, text, name: jspenApp.doc.findSpriteById('t').name };
+    });
+    assert.deepEqual(r, { first: true, text: '가나다', name: '가나다' });
+  } finally { await own.browser.close(); }
+});
+
+test('canvas and nodes: alone or side by side, and which one has the keys', async () => {
   await studio(async ({ page }) => {
-    await page.click('#editorTabs [data-view="node"]');
+    await page.evaluate(() => jspenApp.setEditorView('node'));
     assert.equal(await page.evaluate(() => jspenApp.isNodeMode), true);
     assert.equal(await page.isVisible('#viewportContainer'), false);
-    await page.click('#editorTabs [data-view="canvas"]');
+    await page.evaluate(() => jspenApp.setEditorView('canvas'));
     assert.equal(await page.evaluate(() => jspenApp.isNodeMode), false);
+    assert.equal(await page.isVisible('#nodeEditorContainer'), false);
 
-    await page.click('#editorTabs [data-view="split-toggle"]');
+    await page.click('#workspaceTabs [data-workspace="nodes"]');
     assert.ok(await page.isVisible('#viewportContainer') && await page.isVisible('#nodeEditorContainer'), 'both shown');
     const w = await page.evaluate(() => [document.querySelector('#viewportContainer').offsetWidth, document.querySelector('#nodeEditorContainer').offsetWidth]);
     assert.ok(w[0] > 200 && w[1] > 200, JSON.stringify(w));
-    // the pane clicked last gets the keys
+    // the area clicked last gets the keys
     await page.click('#nodeGraphArea', { position: { x: 30, y: 30 } });
     assert.equal(await page.evaluate(() => jspenApp.isNodeMode), true);
     await page.mouse.click(...await page.evaluate(() => { const r = document.querySelector('#viewportContainer').getBoundingClientRect(); return [r.left + 20, r.top + 20]; }));
@@ -39,22 +57,10 @@ test('canvas and nodes are tabs; side by side keeps both visible', async () => {
     await page.evaluate(() => { jspenApp.setEditorView('canvas'); document.activeElement?.blur(); });
     await page.keyboard.press('Shift+Tab');
     assert.equal(await page.evaluate(() => jspenApp.editorView), 'node');
-    await page.keyboard.press('Control+PageDown');
+    await page.keyboard.press('Shift+Tab');
     assert.equal(await page.evaluate(() => jspenApp.editorView), 'canvas');
-  });
-});
-
-test('a panel area can show another panel or be split', async () => {
-  await studio(async ({ page }) => {
-    await page.click('#layersContainer [data-docker-act="area-menu"]');
-    await page.click('.krita-area-menu [data-area-act="swap"][data-id="inspector"]');
-    const order = await page.evaluate(() => [...document.querySelectorAll('#kritaDockRight .ps-dock-title')].map(e => e.textContent));
-    assert.deepEqual(order, ['레이어 (Layers)', '속성 (Inspector)']);
-
-    await page.click('#bottomTimeline [data-docker-act="area-menu"]');
-    await page.click('.krita-area-menu [data-area-act="split"][data-id="layers"][data-side="right"]');
-    const r = await page.evaluate(() => ({ layersIn: !!document.querySelector('#kritaDockBottom #layersContainer'), dir: jspenApp.dockerManager.dockers.layers.splitDir }));
-    assert.deepEqual(r, { layersIn: true, dir: 'row' });
+    await page.keyboard.press('Control+PageDown');
+    assert.equal(await page.evaluate(() => jspenApp.areas.workspace), 'anim', 'the next workspace');
   });
 });
 

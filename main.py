@@ -95,6 +95,60 @@ def one_of(*choices):
     return lambda value: value if value in choices else None
 
 
+EDITORS = ("viewport", "layers", "inspector", "timeline", "nodes", "textures", "web")
+WORKSPACES = ("layout", "anim", "nodes", "textures", "web")
+
+
+def clean_area(node, depth=0):
+    """One area of a saved window layout, or None when it is anything else."""
+    if not isinstance(node, dict) or depth > 12:
+        return None
+    w = node.get("w")
+    if isinstance(w, bool) or not isinstance(w, (int, float)) or not 0 < w <= 20:
+        return None
+    if node.get("t") == "leaf":
+        if node.get("ed") not in EDITORS:
+            return None
+        return {"t": "leaf", "ed": node["ed"], "w": w, "fold": node.get("fold") is True}
+    kids = node.get("kids")
+    if node.get("t") not in ("row", "col") or not isinstance(kids, list) or not 0 < len(kids) <= 12:
+        return None
+    kids = [clean_area(k, depth + 1) for k in kids]
+    return None if None in kids else {"t": node["t"], "w": w, "kids": kids}
+
+
+def clean_layout(value):
+    """{"workspace": ..., "trees": {...}} of the area layout as compact JSON, or None."""
+    if len(value) > 20000:
+        return None
+    try:
+        data = json.loads(value)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or data.get("workspace") not in WORKSPACES or not isinstance(data.get("trees"), dict):
+        return None
+    trees = {}
+    for name, tree in data["trees"].items():
+        area = clean_area(tree) if name in WORKSPACES else None
+        if area is None:
+            return None
+        trees[name] = area
+    return json.dumps({"workspace": data["workspace"], "trees": trees}, ensure_ascii=True, sort_keys=True)
+
+
+def clean_folds(value):
+    """{"section title": true/false, ...} as compact JSON, or None."""
+    try:
+        data = json.loads(value)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or len(data) > 200:
+        return None
+    if not all(len(k) <= 80 and k.isprintable() and isinstance(v, bool) for k, v in data.items()):
+        return None
+    return json.dumps(data, ensure_ascii=True, sort_keys=True)
+
+
 # Everything the studio page may keep between runs: the name of the setting
 # and a function that returns the value to store, or None to refuse it. The
 # page is untrusted (approved project scripts run in it), so it cannot leave
@@ -103,6 +157,8 @@ SETTING_RULES = {
     "jspen_custom_shortcuts": clean_shortcuts,
     "jspen.tutorial": one_of("seen"),
     "jspen.moduleHud": one_of("collapsed", "open"),
+    "jspen.layout.v1": clean_layout,
+    "jspen.folds": clean_folds,
 }
 
 

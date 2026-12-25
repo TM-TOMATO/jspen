@@ -74,7 +74,11 @@ STEPS = [
     # ... and only known names with known values are written back
     ("settings_save", "JSPenHost.saveSetting('jspen.moduleHud', 'open'); JSPenHost.saveSetting('jspen.moduleHud', 'sideways');"
                       " JSPenHost.saveSetting('anything.else', 'y'); JSPenHost.saveSetting('jspen.tutorial', '');"
-                      " JSPenHost.saveSetting('jspen_custom_shortcuts', JSON.stringify({undo: 'Ctrl + Z'})); 'ok'"),
+                      " JSPenHost.saveSetting('jspen_custom_shortcuts', JSON.stringify({undo: 'Ctrl + Z'}));"
+                      # the window layout: the page's own is accepted, other shapes are not
+                      " jspenApp.areas.save(); JSPenHost.saveSetting('jspen.folds', JSON.stringify({'3D': true}));"
+                      " JSPenHost.saveSetting('jspen.folds', JSON.stringify({'3D': 'x'}));"
+                      " JSPenHost.saveSetting('jspen.layout.v1', JSON.stringify({workspace: 'web', trees: {web: {t: 'leaf', ed: 'evil', w: 1}}})); 'ok'"),
     # edit, then Ctrl+S: saved in place (no dialog) because the file was opened from disk
     ("edit", "jspenApp.doc.layers[0].sprites[0].name = 'edited-in-smoke'; jspenApp.doc.saveState(); String(jspenApp.isDirty())"),
     # unsaved work gets a recovery copy, a save removes it
@@ -202,6 +206,10 @@ def main():
           f"settings handed to the page: {settings}")
     check(settings.get("offer") is False, "the tutorial offer came back although it was seen")
     stored = json.load(open(os.path.join(DATA, "settings.json"), encoding="utf-8"))
+    layout = json.loads(stored.pop("jspen.layout.v1", "{}"))
+    check(layout.get("workspace") == "layout" and set(layout.get("trees", {})) == set(shell.WORKSPACES),
+          f"window layout not kept: {layout}")
+    check(json.loads(stored.pop("jspen.folds", "{}")) == {"3D": True}, "folded sections not kept")
     check(stored == {"jspen.moduleHud": "open", "jspen_custom_shortcuts": '{"undo": "Ctrl + Z"}'},
           f"settings.json after saveSetting: {stored}")
     check(results.get("recovery_written") == "edited-in-smoke", f"no recovery copy of unsaved work: {results.get('recovery_written')}")

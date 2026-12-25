@@ -253,6 +253,7 @@ test('pins: a sprite keeps the side it is pinned to, or stretches with the width
   await page.evaluate(d => { jspenApp.loadProjectFromJSON(d); }, project);
   const pick = async (id, pin) => {
     await page.evaluate(i => { jspenApp.doc.selectedSpriteId = i; jspenApp.doc.selectedModuleId = null; jspenApp.refreshUI(); }, id);
+    if (!await page.isVisible('#pinSection .jspen-pin')) await page.click('#pinSection .ps-prop-header'); // folded until opened
     await page.locator(`.jspen-pin[data-pin="${pin}"]`).scrollIntoViewIfNeeded();
     await page.click(`.jspen-pin[data-pin="${pin}"]`);
     assert.equal(await page.getAttribute(`.jspen-pin[data-pin="${pin}"]`, 'aria-pressed'), 'true');

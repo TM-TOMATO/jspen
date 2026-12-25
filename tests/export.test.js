@@ -155,3 +155,59 @@ test('website export keeps text_label alignment and the size of small shapes', a
   assert.ok(Math.abs(m.right.t.right - 16) <= 1, `right-aligned text ends at the 16px inset (${m.right.t.right.toFixed(1)})`);
   assert.ok(Math.abs(m.center.t.left - m.center.t.right) <= 1, 'centered text stays centered');
 });
+
+// Exports embed only the engine code of the modules a document has: the
+// module cases of the update loop and the preset definitions of every other
+// module are left out. Each single-module engine must still be valid code,
+// and an exported document must still run its modules.
+test('exports embed only the engine code of the modules the document uses', async () => {
+  const out = await s.page.evaluate(() => {
+    const docWith = (modules) => ({ name: 'p', width: 300, height: 200, backgroundColor: '#111111', transparentBackground: false,
+      layers: [{ name: 'L', sprites: [{ id: 'a', name: 'a', type: 'rect', x: 150, y: 100, width: 60, height: 60, rotation: 0,
+        scaleX: 1, scaleY: 1, opacity: 1, fill: '#38bdf8', stroke: '#000000', strokeWidth: 0, cornerRadius: 0, visible: true,
+        modules: modules.map((type, i) => ({ id: 'm' + i, type, name: type, enabled: true,
+          params: JSON.parse(JSON.stringify(MODULE_REGISTRY[type].defaultParams || {})) })) }] }] });
+    const full = PhotoshopJSExporter.compactSource(jspenApp.moduleEngine.constructor.toString()).length;
+    const engines = {};
+    for (const type of Object.keys(MODULE_REGISTRY)) {
+      const used = PhotoshopJSExporter.usedModuleTypes(docWith([type]));
+      engines[type] = PhotoshopJSExporter.compactSource(PhotoshopJSExporter.engineSource(used));
+    }
+    const exportOf = (modules) => { jspenApp.loadProjectFromJSON(docWith(modules)); return PhotoshopJSExporter.generateHTML(jspenApp.doc); };
+    return {
+      full, engines,
+      used: [...PhotoshopJSExporter.usedModuleTypes(docWith(['motion_wave']))].sort(),
+      scriptKeepsAll: PhotoshopJSExporter.usedModuleTypes(docWith(['custom_script'])) === null,
+      // A module nested in a second view's data still counts.
+      nested: [...PhotoshopJSExporter.usedModuleTypes({ layers: [], views: { mobile: { layers: [{ sprites: [{ modules: [{ type: 'physics_body' }] }] }] } } })],
+      html: { preset: exportOf(['motion_wave']), engine: exportOf(['physics_body']) }
+    };
+  });
+  // Every single-module engine parses as a class.
+  for (const [type, src] of Object.entries(out.engines)) {
+    assert.doesNotThrow(() => new vm.Script('(' + src + ')'), type);
+    assert.ok(src.length <= out.full, type);
+  }
+  const wave = out.engines.motion_wave;
+  assert.ok(wave.includes('motion_wave: (p)'), 'the used preset is kept');
+  assert.ok(!wave.includes('carousel: (p'), 'unused presets are left out');
+  assert.ok(!/case 'physics_body'/.test(wave), 'unused module cases are left out');
+  assert.ok(/case 'value_link'/.test(wave), 'the basic blocks presets run as are kept');
+  assert.ok(wave.length < out.full * 0.65, `one preset: ${(wave.length / 1024).toFixed(1)} KB of ${(out.full / 1024).toFixed(1)} KB`);
+  assert.ok(!out.engines.physics_body.includes('motion_wave: (p)'), 'a document without presets has no preset definitions');
+  assert.ok(out.used.includes('value_link') && out.used.includes('action_rules'));
+  assert.equal(out.scriptKeepsAll, true, 'a user script keeps the whole engine');
+  assert.deepEqual(out.nested, ['physics_body']);
+  // The exported players still run a preset and an engine module.
+  for (const [kind, html] of Object.entries(out.html)) {
+    const q = await s.browser.newPage({ viewport: { width: 300, height: 200 }, deviceScaleFactor: 1 });
+    const errs = []; q.on('pageerror', e => errs.push(e.message));
+    await q.setContent(html); await q.waitForTimeout(250);
+    const a = await q.evaluate(() => document.querySelector('canvas').toDataURL());
+    await q.waitForTimeout(400);
+    const b = await q.evaluate(() => document.querySelector('canvas').toDataURL());
+    await q.close();
+    assert.deepEqual(errs, [], kind);
+    assert.notEqual(a, b, `${kind} export animates`);
+  }
+});

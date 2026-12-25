@@ -139,7 +139,7 @@ test('timeline: a key dragged past another stays in frame order, dropped on one 
   const { page } = s;
   await load([{ id: 'L', name: 'L', sprites: [rect('a', { keyframes: { x: [{ frame: 0, value: 0 }, { frame: 10, value: 100 }, { frame: 20, value: 200 }] } })] }]);
   await page.evaluate(() => {
-    if (jspenApp.timeline.collapsed) document.querySelector('#tlToggleCollapse').click();
+    jspenApp.areas.setWorkspace('anim');
     jspenApp.doc.selectedSpriteId = 'a';
     jspenApp.refreshUI();
   });
@@ -174,7 +174,7 @@ test('timeline: every frame of a long animation is on screen', async () => {
   const { page } = s;
   await page.evaluate(() => {
     jspenApp.loadProjectFromJSON({ name: 'long', width: 800, height: 600, totalFrames: 900, layers: [{ id: 'L', name: 'L', sprites: [{ id: 'a', name: 'a', type: 'rect', x: 1, y: 1, width: 5, height: 5 }] }] });
-    if (jspenApp.timeline.collapsed) document.querySelector('#tlToggleCollapse').click();
+    jspenApp.areas.setWorkspace('anim');
     jspenApp.refreshUI();
   });
   const g = await page.evaluate(() => {
@@ -228,11 +228,44 @@ test('signal lists: a name with many placeholders cannot stall the studio, broke
 test('project files carry a format version; a newer file says so when opened', async () => {
   const { page } = s;
   await load([{ id: 'L', name: 'L', sprites: [rect('a')] }]);
-  assert.equal(await page.evaluate(() => jspenApp.doc.toJSON().formatVersion), 1);
+  assert.equal(await page.evaluate(() => jspenApp.doc.toJSON().formatVersion), 2);
   assert.equal(await page.locator('.studio-modal-overlay').count(), 0, 'files without a version open as before');
 
   assert.equal(await page.evaluate(() => jspenApp.loadProjectFromJSON(Object.assign(jspenApp.doc.toJSON(), { formatVersion: 99 }))), true);
   assert.match(await page.locator('.studio-modal-title').textContent(), /새 버전/);
   await page.click('#btnStudioModalOk');
-  assert.equal(await page.evaluate(() => jspenApp.doc.toJSON().formatVersion), 1);
+  assert.equal(await page.evaluate(() => jspenApp.doc.toJSON().formatVersion), 2);
+});
+
+test('an inserted template brings the clips, textures and 3D files it uses, once', async () => {
+  const { page } = s;
+  await load([{ id: 'L', name: 'L', sprites: [rect('a')] }]);
+  const r = await page.evaluate(async () => {
+    const tex = (id, src) => ({ id, name: id, size: 64, nodes: [{ id: 'i', type: 'image', params: { src } }, { id: 'out', type: 'output' }], links: [{ from: 'i', fromPort: 'col', to: 'out', toPort: 'col' }] });
+    const tpl = { name: 't', width: 800, height: 300,
+      clips: [{ id: 'c1', name: 'c1' }, { id: 'c2', name: 'unused' }], textures: [tex('t1', 'sprite:pic'), tex('t2', '')],
+      models: [{ id: 'm1', name: 'x.obj', format: 'obj', src: 'data:application/octet-stream;base64,dg==' }],
+      layers: [{ id: 'T', name: 'T', sprites: [{ id: 'pic', type: 'image', imageUrl: 'data:image/png;base64,AA==' },
+        { id: 'f', type: 'rect', fillType: 'texture', fillTexture: 't1', modules: [{ id: 'p', type: 'clip_player', name: 'p', enabled: true, params: { clipId: 'c1' } }] }, { id: 'g', type: 'model3d', model: 'm1' }] }] };
+    await jspenApp.templateModal.applyTemplateData(tpl, true);
+    await jspenApp.templateModal.applyTemplateData(tpl, true);
+    const d = jspenApp.doc;
+    return { clips: d.clips.map(c => c.id), tex: d.textures.map(t => t.id), models: [...d.models.keys()], src: d.textures[0].nodes.find(n => n.type === 'image').params.src === 'sprite:' + d.layers[1].sprites[0].id,
+      clip: d.layers[2].sprites[1].modules[0].params.clipId };
+  });
+  assert.deepEqual(r, { clips: ['c1'], tex: ['t1'], models: ['m1'], src: true, clip: 'c1' });
+});
+
+test('undo history keeps a picture inside a texture once', async () => {
+  const { page } = s;
+  const r = await page.evaluate(() => {
+    const src = 'data:image/png;base64,' + 'A'.repeat(50000);
+    jspenApp.loadProjectFromJSON({ name: 'n', width: 100, height: 100, layers: [{ id: 'L', name: 'L', sprites: [{ id: 'a', type: 'rect', x: 1, fillType: 'texture', fillTexture: 't' }] }],
+      textures: [{ id: 't', name: 't', size: 64, nodes: [{ id: 'i', type: 'image', params: { src } }, { id: 'out', type: 'output' }], links: [] }] });
+    const d = jspenApp.doc;
+    d.findSpriteById('a').x = 9; d.saveState(); d.undo();
+    return { biggest: Math.max(...d.history.map(h => h.length)), x: d.findSpriteById('a').x, back: d.textures[0].nodes.find(n => n.id === 'i').params.src === src };
+  });
+  assert.ok(r.biggest < 20000, 'history entry ' + r.biggest);
+  assert.deepEqual([r.x, r.back], [1, true]);
 });

@@ -365,12 +365,22 @@
   }
 
   class StudioToast {
-    static show(msg, duration = 2200) {
+    // action: { label, run } — a button in the toast (e.g. 되돌리기).
+    static show(msg, duration = 2200, action = null) {
       const existing = document.querySelector('.studio-toast');
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
       const toast = document.createElement('div');
       toast.className = 'studio-toast';
+      toast.setAttribute('role', 'status');
       toast.textContent = msg;
+      if (action) {
+        toast.classList.add('has-action');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = action.label;
+        b.addEventListener('click', () => { toast.remove(); action.run(); });
+        toast.appendChild(b);
+      }
       document.body.appendChild(toast);
       setTimeout(() => {
         toast.classList.add('fade-out');
@@ -568,18 +578,34 @@
         pulseMax: 20
       }
     },
-    substance_mask: {
-      category: 'motion', name: '마스크 (Mask)', icon: 'MASK',
-      description: '서브스턴스 페인터 스타일의 마스크: 화이트 마스크(전체 통과), 블랙 마스크(전체 가림), 클리핑 마스크, 반전 마스크를 적용합니다.',
-      defaultParams: {
-        condition: 'always',
-        maskType: 'white', // 'white', 'black', 'clip', 'invert'
-        intensity: 100, // 0 to 100
-        invert: false,
-        feather: 0,
-        targetSpriteId: ''
-      }
-    },
+    ...(() => {
+      // Screen effects (ScreenFx): on a sprite, a layer or the whole screen.
+      const T = { texture: 'texture' }, blend = [['source-over', '그대로'], ['overlay', '오버레이'], ['multiply', '곱하기'], ['screen', '스크린'], ['lighter', '더하기'], ['soft-light', '소프트 라이트'], ['hard-light', '하드 라이트'], ['color-dodge', '닷지'], ['color-burn', '번'], ['darken', '어둡게'], ['lighten', '밝게'], ['difference', '차이'], ['color', '색'], ['luminosity', '명도']];
+      const lay = { texScale: 1, texX: 0, texY: 0, texRot: 0 }, layL = { texScale: '텍스처 크기', texX: '텍스처 이동 X (px)', texY: '텍스처 이동 Y (px)', texRot: '텍스처 회전 (도)' }, layR = { texScale: [0.01, 20, 0.01], texX: [-4000, 4000, 1], texY: [-4000, 4000, 1], texRot: [-3600, 3600, 1] };
+      const fx = (name, icon, description, params, labels, more = {}) => ({ category: 'effect', name, icon, description,
+        defaultParams: Object.assign({ condition: 'always' }, params, { fade: 0 }), paramLabels: Object.assign({}, labels, { fade: '서서히 바뀌는 시간 (초)' }),
+        paramRanges: Object.assign({ fade: [0, 10, 0.05] }, more.ranges), paramTypes: Object.assign({}, more.types), paramOptions: more.options || {}, paramShowIf: more.showIf || {}, paramEmpty: Object.assign({ texture: '기본 노이즈' }, more.empty) });
+      const texOnly = Object.fromEntries(Object.keys(lay).map(k => [k, ['source', 'texture']]));
+      return {
+        fx_mask: fx('마스크', 'MASK', '보이는 부분을 정합니다. 다른 스프라이트의 모양, 텍스처의 밝기, 그라데이션으로 자르거나 뺍니다.',
+          Object.assign({ source: 'sprite', targetSpriteId: '', texture: '', use: 'luma', angle: 90, from: 0, to: 100, round: false, mode: 'in', feather: 0, amount: 100, alpha: 100 }, lay),
+          Object.assign({ source: '무엇으로', targetSpriteId: '모양이 될 스프라이트', texture: '텍스처', use: '텍스처의', angle: '방향 (도)', from: '보이는 끝 (%)', to: '사라지는 끝 (%)', round: '가운데에서 바깥으로', mode: '방식', feather: '경계 흐림 (px)', amount: '마스크 세기 (%)', alpha: '불투명도 (%)' }, layL),
+          { options: { source: [['sprite', '다른 스프라이트의 모양'], ['texture', '텍스처'], ['gradient', '그라데이션'], ['whole', '전체 (불투명도만)']], use: [['luma', '밝기'], ['alpha', '알파 (투명도)']], mode: [['in', '그 안만 보이기'], ['out', '그 부분 빼기']] },
+            types: Object.assign({ targetSpriteId: 'sprite' }, T), empty: { targetSpriteId: '바로 아래 스프라이트' }, ranges: Object.assign({ angle: [-360, 360, 1], from: [0, 100, 1], to: [0, 100, 1], feather: [0, 200, 1], amount: [0, 100, 1], alpha: [0, 100, 1] }, layR),
+            showIf: Object.assign({ targetSpriteId: ['source', 'sprite'], texture: ['source', 'texture'], use: ['source', 'texture'], angle: ['source', 'gradient'], from: ['source', 'gradient'], to: ['source', 'gradient'], round: ['source', 'gradient'], mode: ['source', 'sprite', 'texture', 'gradient'], feather: ['source', 'sprite', 'texture', 'gradient'], amount: ['source', 'sprite', 'texture', 'gradient'] }, texOnly) }),
+        fx_overlay: fx('텍스처 겹치기', 'OVER', '모양 안에 텍스처를 블렌드 모드로 겹칩니다.', Object.assign({ texture: '', blend: 'overlay', opacity: 60 }, lay), Object.assign({ texture: '텍스처', blend: '겹치는 방식', opacity: '세기 (%)' }, layL), { types: T, options: { blend }, ranges: Object.assign({ opacity: [0, 100, 1] }, layR) }),
+        fx_displace: fx('왜곡', 'WARP', '텍스처의 밝기만큼 픽셀을 밀어 물결, 열기, 유리처럼 일그러뜨립니다.', Object.assign({ texture: '', strength: 20, dir: 'both' }, lay), Object.assign({ texture: '텍스처', strength: '세기 (px)', dir: '방향' }, layL), { types: T, options: { dir: [['both', '양쪽'], ['x', '가로'], ['y', '세로']] }, ranges: Object.assign({ strength: [-300, 300, 1] }, layR) }),
+        fx_dissolve: fx('디졸브', 'DISS', '텍스처 무늬를 따라 녹듯이 사라지거나 나타납니다.', Object.assign({ texture: '', dir: 'out', progress: 50, soft: 4, edge: 8, edgeColor: '#fbbf24' }, lay), Object.assign({ texture: '텍스처', dir: '방향', progress: '진행 (%)', soft: '부드럽게 (%)', edge: '가장자리 폭 (%)', edgeColor: '가장자리 색' }, layL),
+          { types: Object.assign({ edgeColor: 'color' }, T), options: { dir: [['out', '사라지기'], ['in', '나타나기']] }, ranges: Object.assign({ progress: [0, 100, 1], soft: [0, 100, 1], edge: [0, 100, 1] }, layR) }),
+        fx_color: fx('색 입히기 (그라데이션 맵)', 'GMAP', '어두운 곳, 중간, 밝은 곳에 정한 색을 입힙니다.', { dark: '#1e1b4b', mid: '#db2777', light: '#fde68a', amount: 100 }, { dark: '어두운 곳', mid: '중간', light: '밝은 곳', amount: '세기 (%)' }, { types: { dark: 'color', mid: 'color', light: 'color' }, ranges: { amount: [0, 100, 1] } }),
+        fx_glow: fx('그림자·광채', 'GLOW', '모양을 따라 그림자, 광채, 안쪽 그림자를 만듭니다.', { kind: 'shadow', color: '#000000', blur: 16, dx: 0, dy: 8, opacity: 60 }, { kind: '종류', color: '색', blur: '퍼짐 (px)', dx: '가로 거리 (px)', dy: '세로 거리 (px)', opacity: '세기 (%)' }, { types: { color: 'color' }, options: { kind: [['shadow', '바깥 그림자'], ['glow', '광채'], ['inner', '안쪽 그림자']] }, ranges: { blur: [0, 200, 1], dx: [-400, 400, 1], dy: [-400, 400, 1], opacity: [0, 100, 1] } }),
+        fx_blur: fx('모자이크·방향 흐림', 'BLUR', '네모 칸으로 뭉개거나 한 방향으로 흐립니다.', { kind: 'mosaic', size: 12, angle: 0 }, { kind: '종류', size: '칸 크기 / 길이 (px)', angle: '방향 (도)' }, { options: { kind: [['mosaic', '모자이크'], ['motion', '방향 흐림']] }, ranges: { size: [0, 300, 1], angle: [-360, 360, 1] }, showIf: { angle: ['kind', 'motion'] } }),
+        fx_vignette: fx('비네트', 'VIGN', '가장자리를 어둡게 해 가운데로 눈을 모읍니다.', { amount: 60, size: 45, color: '#000000' }, { amount: '세기 (%)', size: '밝은 가운데 크기 (%)', color: '색' }, { types: { color: 'color' }, ranges: { amount: [0, 100, 1], size: [0, 99, 1] } }),
+        fx_grain: fx('필름 그레인', 'GRAI', '필름처럼 자글자글한 입자를 얹습니다.', { amount: 25, size: 1, still: false }, { amount: '세기 (%)', size: '입자 크기', still: '멈춰 있기' }, { ranges: { amount: [0, 100, 1], size: [0.25, 10, 0.25] } }),
+        fx_chromatic: fx('색수차', 'RGB', '빨강과 파랑을 어긋나게 해 렌즈나 글리치처럼 보이게 합니다.', { amount: 4, dir: 'round' }, { amount: '어긋남 (px)', dir: '방향' }, { options: { dir: [['round', '바깥으로'], ['side', '좌우로']] }, ranges: { amount: [-100, 100, 0.5] } }),
+        fx_bloom: fx('빛 번짐', 'BLOM', '밝은 곳에서 빛이 번져 나옵니다.', { at: 60, size: 24, amount: 80 }, { at: '번지는 밝기 (%)', size: '퍼짐 (px)', amount: '세기 (%)' }, { ranges: { at: [0, 99, 1], size: [1, 200, 1], amount: [0, 100, 1] } })
+      };
+    })(),
     look_at: {
       category: 'logic', name: '타겟 조준 (Look-At)', icon: 'AIM',
       description: '스프라이트가 항상 타겟 레이어나 마우스 방향을 바라보도록 자동 회전합니다.',
@@ -839,6 +865,25 @@
     },
 
     // 4. Timing & Control
+    clip_player: {
+      category: 'timing', name: '클립 재생', icon: 'CLIP',
+      description: '타임라인에서 만든 클립(움직임 묶음)을 불러와 재생합니다. 같은 클립을 여러 스프라이트에 시차를 두고 쓸 수도 있습니다.',
+      defaultParams: { condition: 'always', clipId: '', applyTo: 'original', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
+        position: 'time', playMode: 'once', speed: 1, retrigger: 'restart', atEnd: 'hold', endSignal: '' },
+      paramOptions: {
+        applyTo: [['original', '원래 대상 (클립을 만든 스프라이트)'], ['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어 전체'], ['name', '이름에 글자가 들어간 스프라이트']],
+        position: [['time', '시간에 따라 재생'], ['input', '입력 값으로 위치 정하기 (0~1, 앞 모듈이나 연결된 값)']],
+        playMode: [['once', '한 번'], ['loop', '반복'], ['pingpong', '왕복'], ['reverse', '거꾸로 한 번'], ['while', '조건 동안만 (조건이 꺼지면 되감기)']],
+        retrigger: [['restart', '처음부터 다시'], ['ignore', '무시'], ['flip', '지금 위치에서 반대 방향으로']],
+        atEnd: [['hold', '마지막 값 유지'], ['reset', '원래 값으로']]
+      },
+      paramLabels: { clipId: '클립', applyTo: '적용 대상', targetSpriteId: '대상 스프라이트', targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자',
+        stagger: '대상마다 시차 (초)', position: '재생 위치', playMode: '재생 방식', speed: '속도 (배)', retrigger: '다시 발동하면', atEnd: '끝나면', endSignal: '끝나면 보낼 신호' },
+      paramTypes: { clipId: 'clip', targetSpriteId: 'sprite', targetLayerId: 'layer', targetName: 'text', endSignal: 'signal-out' },
+      paramRanges: { stagger: [0, 5, 0.05], speed: [0.05, 10, 0.05] },
+      paramShowIf: { targetSpriteId: ['applyTo', 'sprite'], targetLayerId: ['applyTo', 'layer'], targetName: ['applyTo', 'name'], stagger: ['applyTo', 'layer', 'name'],
+        playMode: ['position', 'time'], speed: ['position', 'time'], retrigger: ['position', 'time'] }
+    },
     timeline_keyframes: {
       category: 'timing', name: '타임라인 키프레임', icon: 'TL',
       description: '타임라인에 기록된 키프레임 보간 애니메이션을 모듈 단위로 실행하고 제어합니다.',
@@ -996,7 +1041,7 @@
     value_link: {
       category: 'logic', name: '값 연결 (입력 → 가공 → 출력)', icon: 'VAL',
       description: '입력 값(마우스, 스크롤, 시간, 변수, 다른 스프라이트…)을 가공 목록대로 바꿔 이 스프라이트나 다른 스프라이트들의 속성, 색, 글자, 변수로 보냅니다.',
-      defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x',
+      defaultParams: { condition: 'always', source: 'mouse_x', varName: '', sourceSpriteId: '', sourceProp: 'x', sourceClipId: '', outClipId: '', sourceTexture: '', sampleX: 0.5, sampleY: 0.5, outTexParam: '',
         steps: [{ type: 'map', mode: 'range', inMin: 0, inMax: 800, outMin: 0, outMax: 1, clamp: true, ease: 'linear' }],
         sourceWhen: 'always', sourceRadius: 120, sourceValue: 0,
         target: 'self', targetSpriteId: '', targetLayerId: '', targetName: '', stagger: 0,
@@ -1008,32 +1053,33 @@
           ['key_held', '키를 누르고 있음 (1/0)'], ['in_view', '화면에 조금이라도 보임 (1/0)'], ['wheel_delta', '이번 프레임의 휠 움직임'], ['constant', '고정값'], ['key_axis_x', '방향키·A/D (−1, 0, 1)'], ['key_axis_y', '방향키·W/S (−1, 0, 1)'], ['wheel_total', '휠 누적'],
           ['time', '경과 시간 (초, 이 모듈이 시작한 때부터)'], ['doc_time', '문서 시간 (초, 미리보기 시작부터)'], ['active_time', '켜져 있던 시간 (초, 멈춘 동안은 멈춤)'], ['mouse_dx', '마우스 − 이 스프라이트 (가로 px)'], ['mouse_dy', '마우스 − 이 스프라이트 (세로 px)'],
           ['target_angle', '다른 스프라이트 쪽 방향 (도, 없으면 마우스)'], ['scroll', '스크롤 위치'], ['scroll_progress', '스크롤 진행률 (0~1)'], ['element_progress', '이 스프라이트가 화면을 지나간 정도 (0~1)'],
-          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
+          ['variable', '변수'], ['sprite_prop', '스프라이트 속성'], ['clip_progress', '클립 진행률 (0~1)'], ['texture_sample', '텍스처 한 점의 밝기 (0~1)'], ['audio_level', '소리 크기 (0~1)'], ['audio_mic', '마이크 소리 크기 (0~1)'], ['audio_doc', '문서 효과음·오디오 크기 (0~1)'], ['stack', '이전 모듈 값'], ['index', '대상 순서 (0, 1, 2…)']],
         sourceProp: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
           ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백']],
         target: [['self', '이 스프라이트'], ['sprite', '다른 스프라이트'], ['layer', '레이어의 모든 스프라이트'], ['name', '이름에 글자가 들어간 스프라이트 모두']],
         outputProperty: [['x','X 위치'],['y','Y 위치'],['rotation','회전 (도)'],['scale','크기 (배율)'],['scaleX','가로 배율'],['scaleY','세로 배율'],['opacity','불투명도 (0~1)'],
-          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['visible', '보이기 (0이면 숨김)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)']],
+          ['filter_blur', '필터: 흐림'], ['filter_brightness', '필터: 밝기'], ['filter_hueRotate', '필터: 색조 회전'], ['filter_grayscale', '필터: 흑백'], ['tilt', '3D 기울임 (도)'], ['stroke', '테두리 색 (0~1을 두 색 사이로)'], ['textColor', '글자 색 (0~1을 두 색 사이로)'], ['signal', '신호 보내기'], ['trigger', '화면 트리거처럼 켜기 (0이 아니면)'], ['visible', '보이기 (0이면 숨김)'], ['fill', '채우기 색 (0~1을 두 색 사이로)'], ['text', '글자 (숫자로 표시)'], ['var', '변수에 넣기'], ['none', '출력 없음 (아래 모듈로 값만 전달)'], ['clipPosition', '클립 재생 위치 (0~1)'], ['texX', '텍스처 이동 X'], ['texY', '텍스처 이동 Y'], ['texScale', '텍스처 크기'], ['texRot', '텍스처 회전 (도)'], ['texParam', '텍스처 노드의 설정'],
+          ['rotX', '3D 회전 X (도)'], ['rotY', '3D 회전 Y (도)'], ['rotZ', '3D 회전 Z (도)'], ['zoom', '3D 확대 (배율)'], ['lightX', '3D 빛 가로 (-1~1)'], ['lightY', '3D 빛 세로 (-1~1)'], ['lightPower', '3D 빛 세기'], ['animTime', '3D 움직임 시간 (초)']],
         outputMode: [['set', '그 값으로 정하기'], ['add', '원래 값에 더하기'], ['multiply', '원래 값에 곱하기']],
         signalWhen: [['rise', '0에서 바뀔 때'], ['fall', '0으로 돌아갈 때'], ['while', '0이 아닌 동안 매 프레임'], ['change', '값이 바뀔 때마다']],
         textMode: [['number', '숫자로'], ['reveal', '원래 글자의 앞에서부터 그 수만큼']],
         sourceWhen: [['always', '항상'], ['hover', '마우스가 올라와 있을 때만 (아니면 0)'], ['near', '마우스가 가까울 때만 (아니면 0)']],
         onStop: [['hold', '그 자리에 멈춤'], ['reset', '바로 원래대로'], ['ease', '부드럽게 원래대로']]
       },
-      paramLabels: { sourceValue: '값', source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
+      paramLabels: { sourceValue: '값', source: '입력', varName: '입력 변수', sourceSpriteId: '읽을 스프라이트', sourceProp: '읽을 속성', sourceClipId: '읽을 클립', outClipId: '움직일 클립', sourceTexture: '읽을 텍스처', sampleX: '읽을 곳 가로 (0~1)', sampleY: '읽을 곳 세로 (0~1)', outTexParam: '움직일 설정', sourceWhen: '입력을 읽는 때', sourceRadius: '가까움 반경 (px)',
         onStop: '멈추면 (더하기·곱하기)', returnTime: '돌아가는 시간 (초)', target: '보낼 대상', targetSpriteId: '대상 스프라이트',
         targetLayerId: '대상 레이어', targetName: '이름에 들어간 글자', stagger: '대상마다 입력에 더할 값 (시차)', outputProperty: '출력', outputMode: '쓰는 방식', outVar: '넣을 변수',
         outColorMin: '0일 때 색 (비우면 지금 색)', outColorMax: '1일 때 색', textDecimals: '소수점 자리', textPrefix: '앞 글자', textSuffix: '뒤 글자',
         outSignal: '보낼 신호 ({value} 자리에 값)', signalWhen: '보내는 때', textMode: '글자 모양', textSeparator: '천 단위 쉼표', textCursor: '커서 글자', sourceKey: '키' },
-      paramTypes: { outSignal: 'signal-out', sourceKey: 'key', textCursor: 'text', varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
+      paramTypes: { sourceTexture: 'texture', outTexParam: 'texparam', sourceClipId: 'clip', outClipId: 'clip', outSignal: 'signal-out', sourceKey: 'key', textCursor: 'text', varName: 'var', outVar: 'var', outColorMin: 'color', outColorMax: 'color', textPrefix: 'text', textSuffix: 'text', targetName: 'text', sourceSpriteId: 'sprite', targetLayerId: 'layer' },
       paramEmpty: { outSignal: '고르세요', outColorMin: '지금 색', varName: '고르세요', outVar: '고르세요', sourceSpriteId: '이 스프라이트', targetSpriteId: '고르세요', targetLayerId: '이 레이어' },
       paramShowIf: {
-        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'],
+        varName: ['source', 'variable'], sourceSpriteId: ['source', 'sprite_prop', 'target_angle', 'hovered', 'pressed', 'clicked'], sourceProp: ['source', 'sprite_prop'], sourceClipId: ['source', 'clip_progress'], sourceTexture: ['source', 'texture_sample'], sampleX: ['source', 'texture_sample'], sampleY: ['source', 'texture_sample'], outTexParam: ['outputProperty', 'texParam'], outClipId: ['outputProperty', 'clipPosition'],
         sourceRadius: ['sourceWhen', 'near'], sourceKey: ['source', 'key_held'], sourceValue: ['source', 'constant'],
         outSignal: ['outputProperty', 'signal'], signalWhen: ['outputProperty', 'signal'], textMode: ['outputProperty', 'text'],
         textSeparator: ['textMode', 'number'], textCursor: ['textMode', 'reveal'], onStop: ['outputMode', 'add', 'multiply'], returnTime: ['onStop', 'ease'],
         targetSpriteId: ['target', 'sprite'], targetLayerId: ['target', 'layer'], targetName: ['target', 'name'], stagger: ['target', 'layer', 'name'],
-        outputMode: ['outputProperty', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale'],
+        outputMode: ['outputProperty', 'rotX', 'rotY', 'rotZ', 'zoom', 'lightX', 'lightY', 'lightPower', 'animTime', 'texX', 'texY', 'texScale', 'texRot', 'x', 'y', 'rotation', 'scale', 'scaleX', 'scaleY', 'opacity', 'filter_blur', 'filter_brightness', 'filter_hueRotate', 'filter_grayscale'],
         outVar: ['outputProperty', 'var'], outColorMin: ['outputProperty', 'fill', 'stroke', 'textColor'], outColorMax: ['outputProperty', 'fill', 'stroke', 'textColor'],
         textDecimals: ['textMode', 'number'], textPrefix: ['textMode', 'number'], textSuffix: ['textMode', 'number']
       }
@@ -1135,7 +1181,8 @@
     // responsive overrides, form fields, accessibility, ...).
     static extraFields() {
       return ['textColor', 'isBrushCanvas', 'letterSpacing', 'lineHeight', 'fontStyle', 'textDecoration',
-        'valign', 'responsive', 'form', 'alt', 'headingLevel', 'imageFit', 'naturalWidth', 'naturalHeight', 'pin', 'layout'];
+        'valign', 'responsive', 'form', 'alt', 'headingLevel', 'imageFit', 'naturalWidth', 'naturalHeight', 'pin', 'layout',
+        'fillTexture', 'texTint', 'texMode', 'model', 'modelMat', 'modelAnim', 'animPlay', ...Sprite.looseProps()];
     }
 
     // Project files are untrusted: every field gets its expected type on load.
@@ -1153,7 +1200,23 @@
     // playback assigns `sprite[prop]`, so e.g. `modules` would inject modules.
     static animatableProps() {
       return ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'opacity',
-        'fontSize', 'cornerRadius', 'strokeWidth', 'fill', 'stroke', 'textColor'];
+        'fontSize', 'cornerRadius', 'strokeWidth', 'fill', 'stroke', 'textColor', ...Sprite.looseProps()];
+    }
+
+    // Animated numbers that only some sprites have, with the value they start from.
+    static looseDefaults() { return Object.assign({ texX: 0, texY: 0, texScale: 1, texRot: 0 }, Sprite.modelDefaults()); }
+    // The numbers of a 3D sprite (Model3D).
+    static modelDefaults() { return { rotX: 15, rotY: -30, rotZ: 0, zoom: 1, lightX: -0.5, lightY: 0.6, lightPower: 1, ambient: 0.5, fov: 30, rough: 0.5, metal: 0, animTime: 0 }; }
+    static looseProps() { return Object.keys(Sprite.looseDefaults()); }
+
+    // Fill with a texture of the document.
+    setTexture(id) {
+      this.fillType = 'texture';
+      this.fillTexture = id;
+      if (this.fill === 'transparent') this.fill = '#808080';
+      if (!this.texMode) this.texMode = 'cover';
+      const d = Sprite.looseDefaults();
+      for (const k of ['texX', 'texY', 'texScale', 'texRot']) if (this[k] === undefined) this[k] = d[k];
     }
 
     static colorProps() { return ['fill', 'stroke', 'textColor']; }
@@ -1166,6 +1229,7 @@
 
     static isHexColor(v) { return typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim()); }
 
+    //<Studio> (never embedded in an export)
     static newId(prefix) { return prefix + '_' + Math.random().toString(36).slice(2, 11); }
 
     // Copies (paste, duplicate, template insert) get a new id for every layer,
@@ -1217,6 +1281,7 @@
       return items;
     }
 
+    //</Studio>
     // Keys of one track in frame order, one per frame (in place). Where two
     // share a frame, `keep` (the key being moved) wins, otherwise the later one.
     static settleKeyframes(list, keep) {
@@ -1241,7 +1306,8 @@
     static propLabels() {
       return { x: '위치 X', y: '위치 Y', rotation: '회전(°)', scaleX: '가로 비율', scaleY: '세로 비율', width: '폭', height: '높이',
         opacity: '불투명도', fontSize: '글자 크기', cornerRadius: '모서리 둥글기', strokeWidth: '테두리 두께',
-        fill: '채우기 색', stroke: '테두리 색', textColor: '글자 색' };
+        fill: '채우기 색', stroke: '테두리 색', textColor: '글자 색', texX: '텍스처 이동 X', texY: '텍스처 이동 Y', texScale: '텍스처 크기', texRot: '텍스처 회전',
+        rotX: '3D 회전 X(°)', rotY: '3D 회전 Y(°)', rotZ: '3D 회전 Z(°)', zoom: '3D 확대', lightX: '빛 가로', lightY: '빛 세로', lightPower: '빛 세기', ambient: '주변 빛', fov: '시야각(°)', rough: '거칠기', metal: '금속', animTime: '3D 움직임 시간(초)' };
     }
 
     // Between two #rrggbb colours (keyframed colours stay #rrggbb).
@@ -1281,6 +1347,12 @@
       const list = modules.filter(m => m && typeof m === 'object');
       for (const m of list) {
         for (const k of ['id', 'type', 'name']) if (m[k] !== undefined) m[k] = Sprite.str(m[k]);
+        if (m.type === 'substance_mask' && typeof ScreenFx !== 'undefined') {
+          const p = m.params && typeof m.params === 'object' ? m.params : {};
+          m.type = 'fx_mask';
+          m.name = '마스크';
+          m.params = ScreenFx.fromOldMask(p.maskType || 'white', p);
+        }
         if (m.params === undefined) continue;
         if (!m.params || typeof m.params !== 'object') m.params = {};
         // Steps are read as objects everywhere (engine, inspector, signal lists).
@@ -1333,7 +1405,8 @@
       for (const f of Sprite.extraFields()) {
         if (options[f] !== undefined && options[f] !== null) this[f] = JSON.parse(JSON.stringify(options[f]));
       }
-      for (const f of ['letterSpacing', 'lineHeight', 'naturalWidth', 'naturalHeight']) {
+      for (const f of ['fillTexture', 'texMode', 'texTint', 'model', 'modelMat', 'modelAnim']) if (this[f] !== undefined) this[f] = str(this[f]);
+      for (const f of ['letterSpacing', 'lineHeight', 'naturalWidth', 'naturalHeight', ...Sprite.looseProps()]) {
         if (this[f] === undefined) continue;
         const v = num(this[f]);
         if (v === undefined) delete this[f]; else this[f] = v;
@@ -1410,6 +1483,11 @@
       this.isMask = options.isMask || false;
       this.maskMode = options.maskMode || 'none'; // 'none' | 'clip_mask' | 'inverted_mask'
       this.maskTargetId = options.maskTargetId || null;
+      if ((this.isMask || this.maskMode !== 'none') && typeof ScreenFx !== 'undefined') {
+        if (!this.modules.some(m => m.type === 'fx_mask' && m.enabled !== false)) this.modules.push({ id: 'mask_' + this.id, type: 'fx_mask', name: '마스크', enabled: true,
+          params: ScreenFx.fromOldMask(this.maskMode === 'inverted_mask' ? 'invert' : 'clip', { targetSpriteId: str(this.maskTargetId) }) });
+        this.isMask = false; this.maskMode = 'none'; this.maskTargetId = null;
+      }
 
       this.filters = Sprite.cleanFilters(options.filters) || {
         blur: 0,
@@ -1465,29 +1543,29 @@
       if (this.keyframes[prop].length === 0) delete this.keyframes[prop];
     }
 
+    // A track's value at a frame (keys sorted by frame).
+    static trackValue(kfs, frame) {
+      if (frame <= kfs[0].frame) return kfs[0].value;
+      if (frame >= kfs[kfs.length - 1].frame) return kfs[kfs.length - 1].value;
+      for (let i = 0; i < kfs.length - 1; i++) {
+        const k0 = kfs[i], k1 = kfs[i + 1];
+        if (frame >= k0.frame && frame <= k1.frame) {
+          let t = (frame - k0.frame) / ((k1.frame - k0.frame) || 1);
+          if (k1.ease === 'ease' || !k1.ease) t = t * t * (3 - 2 * t);
+          else if (k1.ease === 'step') t = 0;
+          else if (k1.ease === 'in') t = t * t;
+          else if (k1.ease === 'out') t = 1 - (1 - t) * (1 - t);
+          return typeof k0.value === 'string' ? Sprite.mixHex(k0.value, k1.value, t) : k0.value + (k1.value - k0.value) * t;
+        }
+      }
+      return kfs[kfs.length - 1].value;
+    }
+
     evaluateKeyframes(frame) {
       for (const prop in this.keyframes) {
         const kfs = this.keyframes[prop];
         if (!kfs || kfs.length === 0) continue;
-        let val = kfs[0].value;
-        if (frame <= kfs[0].frame) {
-          val = kfs[0].value;
-        } else if (frame >= kfs[kfs.length - 1].frame) {
-          val = kfs[kfs.length - 1].value;
-        } else {
-          for (let i = 0; i < kfs.length - 1; i++) {
-            const k0 = kfs[i], k1 = kfs[i + 1];
-            if (frame >= k0.frame && frame <= k1.frame) {
-              let t = (frame - k0.frame) / (k1.frame - k0.frame);
-              if (k1.ease === 'ease' || !k1.ease) t = t * t * (3 - 2 * t);
-              else if (k1.ease === 'step') t = 0;
-              else if (k1.ease === 'in') t = t * t;
-              else if (k1.ease === 'out') t = 1 - (1 - t) * (1 - t);
-              val = typeof k0.value === 'string' ? Sprite.mixHex(k0.value, k1.value, t) : k0.value + (k1.value - k0.value) * t;
-              break;
-            }
-          }
-        }
+        const val = Sprite.trackValue(kfs, frame);
         const t = Sprite.modTrack(prop);
         if (t) {
           // A module setting: the module reads it on its next run.
@@ -2317,6 +2395,9 @@
       this.currentFrame = 0;
       this.isPlaying = false;
       this.isLooping = true;
+      this.textures = [];       // see TextureGraph
+      this.screenModules = [];  // effects on the finished picture (ScreenFx)
+      this.models = new Map();  // 3D files: id -> { id, name, format, src } (Model3D)
       this.fonts = [];          // uploaded fonts: [{ family, src: data URL }]
       this.views = {};          // responsive layouts: { tablet: {width, height}, mobile: {...} }
       this.activeView = 'desktop';
@@ -2395,7 +2476,167 @@
 
     setFrame(frame) {
       this.currentFrame = Math.max(0, Math.min(this.totalFrames, frame));
+      if (this._clipEdit) { this.showClipFrame(this.currentFrame); return; }
       this.layers.forEach(l => l.evaluateKeyframes(this.currentFrame));
+    }
+
+    // ---------------- Clips ----------------
+    // A clip owns its keyframes: { id, name, color, length, mode, slots:
+    // [{ id, name, spriteId, tracks }] }. mode 'relative' adds positions and
+    // angles to the sprite's own values and multiplies sizes, so one clip can
+    // move any sprite from where it is; 'absolute' uses the values as they are.
+    static cleanClips(list) {
+      if (!Array.isArray(list)) return [];
+      const num = Sprite.num, str = Sprite.str;
+      const track = kfs => (Array.isArray(kfs) ? kfs : []).filter(k => k && isFinite(k.frame) && (typeof k.value === 'number' || typeof k.value === 'string'))
+        .map(k => ({ frame: Math.max(0, Math.round(Number(k.frame))), value: typeof k.value === 'number' ? k.value : String(k.value), ease: ['ease', 'linear', 'step', 'in', 'out'].includes(k.ease) ? k.ease : 'ease' }))
+        .sort((a, b) => a.frame - b.frame);
+      return list.filter(c => c && typeof c === 'object').map(c => ({
+        id: str(c.id) || 'clip_' + Math.random().toString(36).slice(2, 9),
+        name: str(c.name) || '클립',
+        color: str(c.color) || '#a78bfa',
+        length: Math.max(1, Math.round(num(c.length, 30))),
+        mode: c.mode === 'absolute' ? 'absolute' : 'relative',
+        slots: (Array.isArray(c.slots) ? c.slots : []).filter(sl => sl && typeof sl === 'object').map(sl => ({
+          id: str(sl.id) || 'slot_' + Math.random().toString(36).slice(2, 9),
+          name: str(sl.name) || '',
+          spriteId: str(sl.spriteId) || '',
+          tracks: Object.fromEntries(Object.entries(sl.tracks || {}).map(([k, v]) => [String(k), track(v)]).filter(([, v]) => v.length))
+        }))
+      }));
+    }
+
+    getClip(id) { return (this.clips || []).find(c => c.id === id) || null; }
+
+    addClip(name, mode = 'relative', length = 30) {
+      const clip = { id: 'clip_' + Math.random().toString(36).slice(2, 9), name: name || '클립 ' + ((this.clips || []).length + 1),
+        color: ['#a78bfa', '#38bdf8', '#34d399', '#fbbf24', '#f472b6'][(this.clips || []).length % 5], length: Math.max(1, Math.round(length)), mode, slots: [] };
+      (this.clips || (this.clips = [])).push(clip);
+      return clip;
+    }
+
+    // Where the timeline's keys go: the document timeline (sprite.keyframes)
+    // or, while a clip is being edited, the sprite's slot in that clip.
+    keyStore(sprite, create = false) {
+      if (!this._clipEdit || !sprite) return sprite ? sprite.keyframes : {};
+      const clip = this.getClip(this._clipEdit.clipId);
+      if (!clip) return {};
+      let slot = clip.slots.find(sl => sl.spriteId === sprite.id);
+      if (!slot && create) { slot = { id: 'slot_' + Math.random().toString(36).slice(2, 9), name: sprite.name, spriteId: sprite.id, tracks: {} }; clip.slots.push(slot); }
+      return slot ? slot.tracks : {};
+    }
+
+    // Keys in a relative clip are differences from the sprite's own value.
+    clipKeyValue(sprite, prop, value) {
+      const clip = this._clipEdit && this.getClip(this._clipEdit.clipId);
+      if (!clip || clip.mode !== 'relative' || typeof value !== 'number') return value;
+      const base = this._clipEdit.base.get(sprite.id);
+      if (!base || base[prop] === undefined) return value;
+      return DocumentModel.relativeProps().mul.includes(prop) ? (base[prop] ? value / base[prop] : 1) : DocumentModel.relativeProps().add.includes(prop) ? value - base[prop] : value;
+    }
+
+    static relativeProps() { return { add: ['x', 'y', 'rotation'], mul: ['scaleX', 'scaleY', 'width', 'height'] }; }
+
+    addKey(sprite, prop, frame, value, ease = 'ease') {
+      if (!this._clipEdit) { sprite.addKeyframe(prop, frame, value, ease); return; }
+      const tracks = this.keyStore(sprite, true);
+      const v = this.clipKeyValue(sprite, prop, value);
+      const list = tracks[prop] || (tracks[prop] = []);
+      const at = list.find(k => k.frame === frame);
+      if (at) { at.value = v; at.ease = ease; } else { list.push({ frame, value: v, ease }); list.sort((a, b) => a.frame - b.frame); }
+    }
+
+    removeKey(sprite, prop, frame) {
+      if (!this._clipEdit) { sprite.removeKeyframe(prop, frame); return; }
+      const tracks = this.keyStore(sprite);
+      if (!tracks[prop]) return;
+      tracks[prop] = tracks[prop].filter(k => k.frame !== frame);
+      if (!tracks[prop].length) delete tracks[prop];
+    }
+
+    // Edit a clip on the timeline: the ruler becomes the clip's length and
+    // the sprites show the clip from their own values (kept in base, put
+    // back when editing ends). null: back to the document timeline.
+    editClip(clipId) {
+      if (this._clipEdit) {
+        for (const [id, b] of this._clipEdit.base) { const sp = this.findSpriteById(id); if (sp) { Object.assign(sp, b); sp.resetRuntime && sp.resetRuntime(); sp._wrapCache = null; } }
+        this.totalFrames = this._clipEdit.totalFrames;
+        this.currentFrame = Math.min(this._clipEdit.frame, this.totalFrames);
+        this._clipEdit = null;
+        this.layers.forEach(l => l.evaluateKeyframes(this.currentFrame));
+      }
+      const clip = clipId && this.getClip(clipId);
+      if (!clip) return;
+      const base = new Map();
+      for (const l of this.layers) for (const sp of l.sprites) base.set(sp.id, DocumentModel.clipBaseOf(sp));
+      this._clipEdit = { clipId: clip.id, base, totalFrames: this.totalFrames, frame: this.currentFrame };
+      this.totalFrames = clip.length;
+      this.setFrame(0);
+    }
+
+    get editingClip() { return this._clipEdit ? this.getClip(this._clipEdit.clipId) : null; }
+
+    static clipBaseOf(sp) {
+      const b = {};
+      for (const k of ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height', 'opacity', 'fill', 'stroke', 'fontSize', 'cornerRadius', 'strokeWidth']) if (sp[k] !== undefined) b[k] = sp[k];
+      return b;
+    }
+
+    // While editing a clip: every sprite = its own values + the clip at this frame.
+    showClipFrame(frame) {
+      const ed = this._clipEdit, clip = ed && this.getClip(ed.clipId);
+      if (!clip) return;
+      const rel = DocumentModel.relativeProps();
+      for (const [id, b] of ed.base) {
+        const sp = this.findSpriteById(id);
+        if (!sp) continue;
+        Object.assign(sp, b);
+        const slot = clip.slots.find(sl => sl.spriteId === id);
+        for (const [prop, kfs] of Object.entries((slot && slot.tracks) || {})) {
+          if (!kfs.length || Sprite.modTrack(prop)) continue;
+          const v = Sprite.trackValue(kfs, frame);
+          if (clip.mode === 'relative' && typeof v === 'number' && rel.add.includes(prop)) sp[prop] = b[prop] + v;
+          else if (clip.mode === 'relative' && typeof v === 'number' && rel.mul.includes(prop)) sp[prop] = b[prop] * v;
+          else sp[prop] = v;
+        }
+        if (sp.resetRuntime) sp.resetRuntime();
+        sp._wrapCache = null;
+      }
+    }
+
+    // Move the document timeline's keys between two frames of some sprites
+    // into a new clip (frames start again at 0).
+    clipFromRange(spriteIds, start, end, name, mode = 'relative') {
+      start = Math.max(0, Math.round(start)); end = Math.max(start + 1, Math.round(end));
+      const clip = this.addClip(name, mode, end - start);
+      for (const id of spriteIds) {
+        const sp = this.findSpriteById(id);
+        if (!sp) continue;
+        const tracks = {};
+        for (const [prop, kfs] of Object.entries(sp.keyframes || {})) {
+          if (!Array.isArray(kfs) || !kfs.length) continue;
+          const inside = kfs.filter(k => k.frame >= start && k.frame <= end);
+          if (!inside.length) continue;
+          const v0 = Sprite.trackValue(kfs, start);
+          const rel = DocumentModel.relativeProps();
+          const conv = v => mode !== 'relative' || typeof v !== 'number' ? v : rel.add.includes(prop) ? v - v0 : rel.mul.includes(prop) ? (v0 ? v / v0 : 1) : v;
+          const list = inside.map(k => ({ frame: k.frame - start, value: conv(k.value), ease: k.ease || 'ease' }));
+          if (list[0].frame > 0) list.unshift({ frame: 0, value: conv(v0), ease: 'ease' });
+          tracks[prop] = list;
+          sp.keyframes[prop] = kfs.filter(k => k.frame < start || k.frame > end);
+          if (!sp.keyframes[prop].length) { delete sp.keyframes[prop]; if (v0 !== undefined && mode === 'relative' && !Sprite.modTrack(prop)) sp[prop] = v0; }
+        }
+        if (Object.keys(tracks).length) clip.slots.push({ id: 'slot_' + Math.random().toString(36).slice(2, 9), name: sp.name, spriteId: sp.id, tracks });
+      }
+      return clip;
+    }
+
+    // "스크롤로 재생": the playhead follows the page scroll (top = 0, bottom = last frame).
+    followScroll(scrollY, viewportHeight) {
+      const range = Math.max(1, (this.height || 0) - (viewportHeight || 0));
+      const f = Math.round(Math.max(0, Math.min(1, (scrollY || 0) / range)) * this.totalFrames);
+      if (f !== this.currentFrame) { this.setFrame(f); return true; }
+      return false;
     }
 
     stepFrame(delta = 1) {
@@ -2416,7 +2657,7 @@
       this.sortLayers();
       this.selectedLayerId = layer.id;
       if (layer.sprites.length > 0) this.selectedSpriteId = layer.sprites[0].id;
-      this.saveState();
+      if (this.saveState) this.saveState(); // (not in exports)
       return layer;
     }
 
@@ -2528,6 +2769,7 @@
       this.layers.forEach((l, i) => { l.zIndex = i; });
     }
 
+    //<Studio> (undo history; exports load with recordHistory = false)
     // A snapshot as stored in the history: the document as JSON, with every
     // embedded file replaced by its reference. A 5MB image then costs 5MB once
     // instead of 5MB for each of the 40 undo steps.
@@ -2549,6 +2791,8 @@
         }
       };
       for (const f of data.fonts || []) swap(f);
+      for (const t of data.textures || []) for (const n of (t && t.nodes) || []) swap(n && n.params);
+      for (const m of data.screenModules || []) swap(m && m.params);
       for (const l of data.layers || []) {
         for (const m of l.modules || []) swap(m && m.params);
         for (const sp of l.sprites || []) {
@@ -2617,11 +2861,13 @@
         this.pruneHistoryAssets();
       }
       this.historyIndex = this.history.length - 1;
+      if (this.onHistory) this.onHistory();
     }
 
     // Unsaved changes = current undo state differs from the last saved/loaded one.
     markSaved() {
       this.savedEntry = this.history[this.historyIndex];
+      if (this.onHistory) this.onHistory();
     }
 
     isDirty() {
@@ -2632,10 +2878,12 @@
     restoreHistoryEntry(entry) {
       const selLayerId = this.selectedLayerId, selSpriteId = this.selectedSpriteId;
       const frame = this.currentFrame;
+      const editing = this._clipEdit ? this._clipEdit.clipId : null;
       this.loadFromData(JSON.parse(entry), false);
       if (selLayerId && this.getLayer(selLayerId)) this.selectedLayerId = selLayerId;
       if (selSpriteId && this.findSpriteById(selSpriteId)) this.selectedSpriteId = selSpriteId;
       this.currentFrame = frame;
+      if (editing && this.getClip(editing)) { this.editClip(editing); this.setFrame(frame); }
     }
 
     // Undo snapshots exclude selection/playhead so selecting does not count as an edit.
@@ -2644,6 +2892,7 @@
       delete data.selectedLayerId;
       delete data.selectedSpriteId;
       delete data.currentFrame;
+      if (data.models) data.models = data.models.map(({ src, ...rest }) => rest);
       return data;
     }
 
@@ -2665,6 +2914,7 @@
       return false;
     }
 
+    //</Studio>
     loadFromData(data, recordHistory = true) {
       const num = Sprite.num, str = Sprite.str;
       this.name = str(data.name) || this.name;
@@ -2679,6 +2929,19 @@
       this.fonts = Array.isArray(data.fonts) ? data.fonts.filter(f => f && f.family && f.src).map(f => ({ family: String(f.family), src: String(f.src) })) : [];
 
       this.layers = (data.layers || []).map(lData => new Layer(lData));
+      // Node graph: where its nodes are and which sprites it shows.
+      this.nodeLayout = {};
+      if (data.nodeLayout && typeof data.nodeLayout === 'object') {
+        for (const [k, v] of Object.entries(data.nodeLayout)) if (v && isFinite(v.x) && isFinite(v.y)) this.nodeLayout[String(k)] = { x: Number(v.x), y: Number(v.y) };
+      }
+      this.nodeView = data.nodeView === 'all' ? 'all' : 'selected';
+      this.clips = DocumentModel.cleanClips(data.clips);
+      this.textures = typeof TextureGraph !== 'undefined' ? TextureGraph.clean(data.textures) : [];
+      // An undo snapshot names its 3D files without their data, which stays here.
+      if (typeof Model3D !== 'undefined') for (const m of Model3D.clean(data.models)) if (m.src) this.models.set(m.id, m);
+      this.screenModules = Sprite.cleanModules(data.screenModules).filter(m => String(m.type).startsWith('fx_'));
+      this.timelineDriver = data.timelineDriver === 'scroll' ? 'scroll' : 'time';
+      this._clipEdit = null;
       this.selectedLayerId = str(data.selectedLayerId) || (this.layers.length > 0 ? this.layers[0].id : null);
       const selL = this.getSelectedLayer();
       this.selectedSpriteId = selL && selL.sprites.length > 0 ? selL.sprites[0].id : null;
@@ -2716,7 +2979,8 @@
     // Version of the .jspen format this build writes. Raise it whenever a
     // change means an older build would drop or misread something; files
     // without the field are from before it existed (version 0).
-    static formatVersion() { return 1; }
+    // 2: clips, textures, effects on layers and the screen, 3D models.
+    static formatVersion() { return 2; }
 
     // ---------------- Responsive views ----------------
     static viewNames() { return ['desktop', 'tablet', 'mobile']; }
@@ -3040,6 +3304,19 @@
     }
 
     _toJSONRaw() {
+      if (this._clipEdit) {
+        const ed = this._clipEdit;
+        this._clipEdit = null;
+        const show = new Map([...ed.base].map(([id]) => { const sp = this.findSpriteById(id); return [id, sp ? DocumentModel.clipBaseOf(sp) : null]; }));
+        for (const [id, b] of ed.base) { const sp = this.findSpriteById(id); if (sp) Object.assign(sp, b); }
+        const keepTotal = this.totalFrames, keepFrame = this.currentFrame;
+        this.totalFrames = ed.totalFrames; this.currentFrame = Math.min(ed.frame, ed.totalFrames);
+        try { return this._toJSONRaw(); } finally {
+          this.totalFrames = keepTotal; this.currentFrame = keepFrame;
+          for (const [id, b] of show) { const sp = this.findSpriteById(id); if (sp && b) Object.assign(sp, b); }
+          this._clipEdit = ed;
+        }
+      }
       return {
         formatVersion: DocumentModel.formatVersion(),
         name: this.name, width: this.width, height: this.height,
@@ -3052,6 +3329,16 @@
         fonts: (this.fonts || []).map(f => ({ family: f.family, src: f.src })),
         views: JSON.parse(JSON.stringify(this.views || {})),
         linkViews: this.linkViews !== false,
+        nodeLayout: JSON.parse(JSON.stringify(this.nodeLayout || {})),
+        nodeView: this.nodeView === 'all' ? 'all' : 'selected',
+        clips: JSON.parse(JSON.stringify(this.clips || [])),
+        textures: JSON.parse(JSON.stringify(this.textures || [])),
+        screenModules: JSON.parse(JSON.stringify(this.screenModules || [])),
+        ...(() => { // only the 3D files some sprite shows
+          const ids = new Set(this.layers.flatMap(l => l.sprites).map(sp => sp.model)), list = [...this.models.values()].filter(m => ids.has(m.id)).map(m => Object.assign({}, m));
+          return list.length ? { models: list } : {};
+        })(),
+        timelineDriver: this.timelineDriver === 'scroll' ? 'scroll' : 'time',
         layers: this.layers.map(l => l.toJSON())
       };
     }
@@ -3074,6 +3361,27 @@
       this.origLayer = null;
       this.origPathPoints = null;
       this.snapGuides = [];
+    }
+
+    // The drag was refused: say which modules set the value and offer a way out.
+    static async explainLock(lock) {
+      const app = window.jspenApp, names = [...new Set(lock.by.map(b => b.label))];
+      const choice = await StudioModal.choose(`${names.join(', ')}이(가) 이 값을 정하고 있어 직접 옮길 수 없습니다.`, [
+        ['unlink', '연결 끊고 직접 값으로', '그 모듈을 끕니다 (노드 그래프에서 OUTPUT과의 연결이 끊깁니다). 다시 이으면 켜집니다.'],
+        ['show', '연결 노드 보기', '노드 그래프에서 그 모듈을 보여줍니다.']
+      ], '모듈이 정하는 값');
+      if (!app || !choice) return;
+      const mods = lock.by.filter(b => b.modId).map(b => app.doc.findSpriteById(b.spriteId)?.modules?.find(m => m.id === b.modId)).filter(Boolean);
+      if (choice === 'unlink') {
+        for (const m of mods) m.enabled = false;
+        app.doc.saveState();
+        StudioToast.show(`${names.join(', ')}을(를) 껐습니다. 이제 옮길 수 있습니다.`);
+      } else if (mods.length) {
+        app.doc.selectedModuleId = mods[0].id;
+        app.doc.selectedNodeId = 'node_' + mods[0].id;
+        if (!app.nodeVisible) app.setEditorView('split');
+      }
+      app.refreshUI();
     }
 
     getTarget() {
@@ -3147,6 +3455,16 @@
       if (target.pathPoints) {
         this.origPathPoints = JSON.parse(JSON.stringify(target.pathPoints));
       }
+      // A place or angle a module overwrites cannot be dragged: a drag there
+      // would jump back as soon as the module runs.
+      this.locked = null;
+      const engine = typeof window !== 'undefined' && window.jspenApp && window.jspenApp.moduleEngine;
+      const props = mode === 'body' ? ['x', 'y'] : mode === 'rot' ? ['rotation'] : [];
+      if (engine && engine.drivers && props.length && typeof target.addKeyframe === 'function') {
+        const drv = engine.drivers(target);
+        const by = props.filter(k => drv[k] && drv[k].state === 'set').flatMap(k => drv[k].by);
+        if (by.length) this.locked = { by, target };
+      }
     }
 
     drag(wx, wy, shiftKey = false) {
@@ -3155,6 +3473,15 @@
       if (!target) return;
       const dx = wx - this.startPos.x;
       const dy = wy - this.startPos.y;
+      if (this.locked) {
+        // A click still selects; a real drag asks what to do.
+        if (Math.hypot(dx, dy) * (window.jspenApp?.renderer?.zoom || 1) < 4) return;
+        const lock = this.locked;
+        this.locked = null;
+        this.mode = null;
+        TransformBox.explainLock(lock);
+        return;
+      }
 
       if (this.mode === 'body') {
         let nx = this.origLayer.x + dx;
@@ -3372,18 +3699,20 @@
         }
       }
 
-      if (this.doc.autoKey && this.doc.isPlaying === false) {
+      // Editing a clip: every change is a key of the clip.
+      const inClip = !!this.doc._clipEdit && typeof target.addKeyframe === 'function';
+      if ((this.doc.autoKey || inClip) && this.doc.isPlaying === false) {
         const frame = this.doc.currentFrame;
-        const tracks = target.keyframes || {};
+        const tracks = (this.doc.keyStore ? this.doc.keyStore(target) : target.keyframes) || {};
         ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'width', 'height'].forEach(p => {
           if (target[p] === this.origLayer[p]) return;
           const animated = Array.isArray(tracks[p]) && tracks[p].length > 0;
           // Arranging things at frame 0 is layout, not animation: no keys
           // until a property is animated or the playhead is elsewhere.
-          if (!animated && frame === 0) return;
+          if (!animated && frame === 0 && !inClip) return;
           // First key away from frame 0: keep where it started as the start key.
-          if (!animated) target.addKeyframe(p, 0, this.origLayer[p]);
-          target.addKeyframe(p, frame, target[p]);
+          if (!animated && frame !== 0) this.doc.addKey(target, p, 0, this.origLayer[p]);
+          this.doc.addKey(target, p, frame, target[p]);
         });
       }
 
@@ -3543,10 +3872,7 @@
       ctx.clip();
 
       // Render all layers and their child sprites
-      for (const layer of this.doc.layers) {
-        if (!layer.visible) continue;
-        this.drawLayer(ctx, layer);
-      }
+      this.drawScene(ctx);
 
       // Draw particles if emitter active
       if (this.mode === 'preview') { this.drawParticles(ctx); this.drawScreenFade(ctx); }
@@ -3703,6 +4029,23 @@
     }
 
     drawLayer(ctx, layer) {
+//<ScreenFx>
+      const fx = ScreenFx.active(layer.modules, layer, this.mode === 'preview');
+      if (fx.length) {
+        // The whole layer as one picture.
+        const w = this.doc.width, h = this.doc.height;
+        ctx.save();
+        if (layer.blendMode) ctx.globalCompositeOperation = layer.blendMode;
+        ctx.translate(w / 2, h / 2);
+        ScreenFx.paint(ctx, w, h, fx, { renderer: this, sprite: null, layer }, x => { x.translate(-w / 2, -h / 2); this.drawLayerSprites(x, layer); });
+        ctx.restore();
+        return;
+      }
+//</ScreenFx>
+      this.drawLayerSprites(ctx, layer);
+    }
+
+    drawLayerSprites(ctx, layer) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       if (layer.blendMode) ctx.globalCompositeOperation = layer.blendMode;
@@ -3730,108 +4073,6 @@
       for (let sIdx = 0; sIdx < layer.sprites.length; sIdx++) {
         const sprite = layer.sprites[sIdx];
         if (!sprite.visible) continue;
-
-        // Check for active Substance Painter style mask module
-        const subMask = (sprite.modules || []).find(m => m.enabled !== false && m.type === 'substance_mask');
-        const isMask = sprite.isMask || (sprite.maskMode && sprite.maskMode !== 'none');
-
-        if (subMask) {
-          const p = subMask.params || {};
-          const maskType = p.maskType || 'white';
-          const intensity = Math.max(0, Math.min(100, p.intensity !== undefined ? p.intensity : 100)) / 100;
-          const invert = !!p.invert;
-          const feather = Math.max(0, p.feather || 0);
-
-          if (maskType === 'black') {
-            const effectiveAlpha = invert ? intensity : (1 - intensity);
-            ctx.save();
-            ctx.globalAlpha *= effectiveAlpha;
-            this.drawSprite(ctx, sprite);
-            ctx.restore();
-            continue;
-          } else if (maskType === 'white') {
-            const effectiveAlpha = invert ? (1 - intensity) : intensity;
-            ctx.save();
-            ctx.globalAlpha *= effectiveAlpha;
-            this.drawSprite(ctx, sprite);
-            ctx.restore();
-            continue;
-          } else if (maskType === 'clip' || maskType === 'invert') {
-            let maskBase = null;
-            if (p.targetSpriteId) {
-              maskBase = layer.sprites.find(s => s.id === p.targetSpriteId);
-            }
-            if (!maskBase && sIdx > 0) {
-              maskBase = layer.sprites[sIdx - 1];
-            }
-            if (maskBase && maskBase.visible) {
-              if (!this._maskCanvas) this._maskCanvas = document.createElement('canvas');
-              if (this._maskCanvas.width !== this.doc.width || this._maskCanvas.height !== this.doc.height) {
-                this._maskCanvas.width = this.doc.width;
-                this._maskCanvas.height = this.doc.height;
-              }
-              const mCtx = this._maskCanvas.getContext('2d');
-              mCtx.clearRect(0, 0, this.doc.width, this.doc.height);
-
-              // 1. Draw base mask silhouette
-              mCtx.save();
-              if (feather > 0) {
-                mCtx.filter = `blur(${feather}px)`;
-              }
-              this.drawSprite(mCtx, maskBase);
-              mCtx.restore();
-
-              // 2. Composite sprite into mask silhouette
-              mCtx.save();
-              const compOp = (maskType === 'invert' || invert) ? 'source-out' : 'source-in';
-              mCtx.globalCompositeOperation = compOp;
-              this.drawSprite(mCtx, sprite);
-              mCtx.restore();
-
-              // 3. Composite onto main canvas with intensity
-              ctx.save();
-              ctx.globalAlpha *= intensity;
-              ctx.drawImage(this._maskCanvas, 0, 0);
-              ctx.restore();
-              continue;
-            }
-          }
-        } else if (isMask) {
-          let maskBase = null;
-          if (sprite.maskTargetId) {
-            maskBase = layer.sprites.find(s => s.id === sprite.maskTargetId);
-          }
-          if (!maskBase && sIdx > 0) {
-            maskBase = layer.sprites[sIdx - 1];
-          }
-
-          if (maskBase && maskBase.visible) {
-            if (!this._maskCanvas) this._maskCanvas = document.createElement('canvas');
-            if (this._maskCanvas.width !== this.doc.width || this._maskCanvas.height !== this.doc.height) {
-              this._maskCanvas.width = this.doc.width;
-              this._maskCanvas.height = this.doc.height;
-            }
-            const mCtx = this._maskCanvas.getContext('2d');
-            mCtx.clearRect(0, 0, this.doc.width, this.doc.height);
-
-            // 1. Draw base mask silhouette
-            mCtx.save();
-            this.drawSprite(mCtx, maskBase);
-            mCtx.restore();
-
-            // 2. Composite target sprite into mask silhouette
-            mCtx.save();
-            mCtx.globalCompositeOperation = (sprite.maskMode === 'inverted_mask' ? 'source-out' : 'source-in');
-            this.drawSprite(mCtx, sprite);
-            mCtx.restore();
-
-            // 3. Composite onto main canvas
-            ctx.save();
-            ctx.drawImage(this._maskCanvas, 0, 0);
-            ctx.restore();
-            continue;
-          }
-        }
 
         this.drawSprite(ctx, sprite);
       }
@@ -3950,6 +4191,45 @@
       ctx.restore();
     }
 
+    // A canvas pattern of the sprite's texture, placed on its box. null: no
+    // such texture (the plain colour is used).
+//<TextureStore>
+    textureFill(ctx, sprite) {
+      let pic = TextureStore.of(this.doc).canvas(sprite.fillTexture);
+      if (!pic || !pic.width) return null;
+      if (sprite.texTint) pic = PhotoshopCanvas.tinted(sprite, pic);
+      const p = ctx.createPattern(pic, 'repeat'), W = sprite.width, H = sprite.height, n = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+      if (!p) return null;
+      // cover: whole picture over the box; stretch: its corners on the box's
+      // corners; repeat: tiles 200 px wide at size 1.
+      const k = n(sprite.texScale, 1) || 0.0001, base = sprite.texMode === 'repeat' ? 200 / pic.width : Math.max(W, H) / pic.width;
+      const m = new DOMMatrix().translateSelf(n(sprite.texX, 0), n(sprite.texY, 0)).rotateSelf(n(sprite.texRot, 0));
+      if (sprite.texMode === 'stretch') m.scaleSelf(W / pic.width * k, H / pic.height * k); else m.scaleSelf(base * k, base * k);
+      m.translateSelf(-pic.width / 2, -pic.height / 2);
+      p.setTransform(m);
+      return p;
+    }
+
+    // The texture multiplied by a colour (kept per sprite).
+    static tinted(sprite, pic) {
+      const sig = (pic._ver || 0) + sprite.fillTexture + sprite.texTint;
+      let c = sprite._tint;
+      if (!c) c = sprite._tint = { canvas: document.createElement('canvas'), sig: '' };
+      if (c.sig !== sig) {
+        c.sig = sig;
+        c.canvas.width = pic.width; c.canvas.height = pic.height;
+        const x = c.canvas.getContext('2d');
+        x.drawImage(pic, 0, 0);
+        x.globalCompositeOperation = 'multiply';
+        x.fillStyle = sprite.texTint;
+        x.fillRect(0, 0, pic.width, pic.height);
+        x.globalCompositeOperation = 'destination-in';
+        x.drawImage(pic, 0, 0);
+      }
+      return c.canvas;
+    }
+
+//</TextureStore>
     drawSprite(ctx, sprite) {
       // Sprites hidden at runtime by a trigger (hide_sprite) are skipped in preview.
       if (this.mode === 'preview' && sprite.runtime && sprite.runtime.visible === false) return;
@@ -3997,6 +4277,61 @@
         if (fltrs.length > 0) ctx.filter = fltrs.join(' ');
       }
 
+      this.paintSprite(ctx, sprite, lop);
+      ctx.restore();
+    }
+
+    // The sprite's own picture around (0, 0): no position, opacity or filters.
+    // The website export draws sprites that HTML cannot show with this too.
+    paintSprite(ctx, sprite, lop = 1) {
+      //<ScreenFx>
+      const fx = ScreenFx.active(sprite.modules, sprite.runtime, this.mode === 'preview');
+      if (fx.length && sprite.type !== 'screen_trigger') {
+        const layer = this.doc.layers.find(l => l.sprites.includes(sprite));
+        ScreenFx.paint(ctx, sprite.width, sprite.height, fx, { renderer: this, sprite, layer, pad: PhotoshopCanvas.overhang(sprite) }, x => this.paintBody(x, sprite, 1));
+        return;
+      }
+      //</ScreenFx>
+      this.paintBody(ctx, sprite, lop);
+    }
+
+    // How far a sprite's own picture reaches outside its box.
+//<TextureStore>
+    static overhang(sp) {
+      let r = (sp.strokeWidth || 0) / 2;
+      if (sp.type === 'text') r += (sp.fontSize || 16) * 0.5 + Math.max(0, String(sp.text || '').split('\n').length * (sp.fontSize || 16) * 1.35 - sp.height);
+      else if (sp.type === 'path' || sp.type === 'brush') r += 40;
+      return Math.ceil(r);
+    }
+
+    fxTime() { return typeof TextureStore === 'undefined' ? 0 : TextureStore.of(this.doc).time; }
+
+//</TextureStore>
+    // Every visible layer, through the effects on the whole screen.
+    // view: the part of the document to draw ({ x, y, w, h }), else all of it.
+    drawScene(ctx, view = null) {
+      const doc = this.doc, draw = x => { for (const l of doc.layers) if (l.visible) this.drawLayer(x, l); };
+      //<ScreenFx>
+      const fx = ScreenFx.active(doc.screenModules, doc._screenFx, this.mode === 'preview');
+      if (fx.length) {
+      const v = view || { x: 0, y: 0, w: doc.width, h: doc.height };
+      ctx.save();
+      ctx.translate(v.x + v.w / 2, v.y + v.h / 2);
+      ScreenFx.paint(ctx, v.w, v.h, fx, { renderer: this, sprite: null, layer: null }, x => {
+        x.translate(-v.x - v.w / 2, -v.y - v.h / 2);
+        if (!doc.transparentBackground) { x.fillStyle = doc.backgroundColor; x.fillRect(v.x, v.y, v.w, v.h); }
+        draw(x);
+      });
+      ctx.restore();
+      return;
+      }
+      //</ScreenFx>
+      draw(ctx);
+    }
+
+    paintBody(ctx, sprite, lop) {
+      const tex = sprite.fillType === 'texture' && this.textureFill ? this.textureFill(ctx, sprite) : null;
+
       // Draw Brush Strokes with Quadratic Midpoint Smoothing
       if (sprite.strokes && sprite.strokes.length > 0) {
         for (const st of sprite.strokes) {
@@ -4004,7 +4339,7 @@
           ctx.save();
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.strokeStyle = st.color || '#e4e4e7';
+          ctx.strokeStyle = tex || st.color || '#e4e4e7';
           ctx.lineWidth = st.size || 4;
           if (st.opacity !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, lop * st.opacity));
           ctx.beginPath();
@@ -4023,10 +4358,25 @@
         }
       }
 
-      if (sprite.type === 'empty') {
-        ctx.restore();
+      if (sprite.type === 'empty') return;
+
+      //<Model3D>
+      if (sprite.type === 'model3d') {
+        const problem = Model3D.draw(ctx, sprite, this.doc, this.fxTime());
+        if (problem && this.mode === 'edit') {
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = '#a1a1aa';
+          ctx.strokeRect(-sprite.width / 2, -sprite.height / 2, sprite.width, sprite.height);
+          ctx.fillStyle = '#a1a1aa';
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(problem, 0, 4, sprite.width - 8);
+          ctx.restore();
+        }
         return;
       }
+      //</Model3D>
 
       const hw = sprite.width / 2, hh = sprite.height / 2;
 
@@ -4044,6 +4394,8 @@
         ];
         for (const s of stops) grad.addColorStop(s.offset, s.color);
         ctx.fillStyle = grad;
+      } else if (tex) {
+        ctx.fillStyle = tex;
       } else {
         ctx.fillStyle = sprite.fill || '#38bdf8';
       }
@@ -4155,7 +4507,7 @@
 
         if (sprite.fillType !== 'none' && sprite.fill !== 'transparent') {
           ctx.save();
-          ctx.fillStyle = sprite.fill;
+          ctx.fillStyle = tex || sprite.fill;
           if (sprite.fillOpacity !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, lop * sprite.fillOpacity));
           ctx.fill();
           ctx.restore();
@@ -4180,7 +4532,7 @@
           ctx.save();
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.strokeStyle = sprite.stroke || sprite.fill || '#ffffff';
+          ctx.strokeStyle = tex || sprite.stroke || sprite.fill || '#ffffff';
           ctx.lineWidth = sprite.brushSize || 6;
           if (sprite.strokeOpacity !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, lop * sprite.strokeOpacity));
           if (pts.length === 1) {
@@ -4227,7 +4579,7 @@
           if (sprite.isClosedPath || sprite.pathClosed) {
             if (sprite.fill && sprite.fill !== 'transparent' && sprite.fillType !== 'none') {
               ctx.save();
-              ctx.fillStyle = sprite.fill;
+              ctx.fillStyle = tex || sprite.fill;
               if (sprite.fillOpacity !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, lop * sprite.fillOpacity));
               ctx.fill();
               ctx.restore();
@@ -4246,10 +4598,7 @@
           }
         }
       } else if (sprite.type === 'screen_trigger') {
-        if (this.mode === 'preview') {
-          ctx.restore();
-          return;
-        }
+        if (this.mode === 'preview') return;
         // Screen Trigger Area (Dotted Cyan Border + Label)
         ctx.save();
         ctx.setLineDash([6, 4]);
@@ -4309,7 +4658,7 @@
             sprite._imgObj = new Image();
             sprite._imgSrc = sprite.imageUrl;
             sprite._imgObj.src = sprite.imageUrl;
-            sprite._imgObj.onload = () => { if (typeof window !== 'undefined' && window.jspenApp?.renderCanvas) window.jspenApp.renderCanvas(); };
+            sprite._imgObj.onload = () => { if (PhotoshopCanvas.onImage) PhotoshopCanvas.onImage(); if (typeof window !== 'undefined' && window.jspenApp?.renderCanvas) window.jspenApp.renderCanvas(); };
           }
           const img = sprite._imgObj;
           if (img.complete && img.naturalWidth) {
@@ -4340,7 +4689,7 @@
         ctx.save();
         const fontSize = sprite.fontSize || 16;
         ctx.font = `${sprite.fontWeight || 'normal'} ${fontSize}px ${PhotoshopCanvas.fontStack(sprite.fontFamily)}`;
-        ctx.fillStyle = sprite.fill || '#ffffff';
+        ctx.fillStyle = tex || sprite.fill || '#ffffff';
         if (sprite.fillOpacity !== undefined) ctx.globalAlpha = Math.max(0, Math.min(1, lop * sprite.fillOpacity));
         const textAlign = sprite.textAlign || 'center';
         ctx.textAlign = textAlign;
@@ -4355,8 +4704,6 @@
         }
         ctx.restore();
       }
-
-      ctx.restore();
     }
 
     wrapTextLines(ctx, text, maxWidth, sprite = null) {
@@ -5409,6 +5756,7 @@
     static actionTakesTime(step) {
       if (!step) return false;
       if (step.type === 'wait') return (Number(step.seconds) || 0) > 0;
+      if (step.type === 'play_clip') return !!step.wait && (step.how || 'play') !== 'stop' && step.how !== 'start' && step.how !== 'end';
       return ['move_by', 'move_to', 'rotate_by', 'scale_to', 'fade_to', 'color_to', 'reset', 'animate_var'].includes(step.type) && (Number(step.duration) || 0) > 0;
     }
 
@@ -5568,6 +5916,29 @@
             this.queueNavigation(this.bus.time + dur / 2, tgt, { smooth: false });
           } else if (typeof this.onNavigateAnchor === 'function') this.onNavigateAnchor(tgt, { smooth: step.transition !== 'instant', duration: dur });
           return true;
+        }
+        case 'play_clip': {
+          const clip = (this.doc.clips || []).find(c => c.id === step.clipId);
+          if (!clip) return true;
+          const key = 'act~' + sprite.id + '~' + clip.id + '~' + (step.applyTo || 'original') + '~' + (step.targetSpriteId || '');
+          this._actClips = this._actClips || {};
+          if (st.from === null) {
+            st.from = true;
+            const run = this._actClips[key] || (this._actClips[key] = { clipId: clip.id, ownerId: sprite.id, t: 0, dir: 0, mode: 'once', total: clip.length,
+              p: { applyTo: step.applyTo || 'original', targetSpriteId: step.targetSpriteId || '' } });
+            run.speed = Math.max(0.01, num(step.speed, 1));
+            const how = step.how || 'play';
+            if (how === 'play') { run.t = 0; run.dir = 1; }
+            else if (how === 'reverse') { run.t = clip.length; run.dir = -1; }
+            else if (how === 'stop') run.dir = 0;
+            else if (how === 'start') { run.t = 0; run.dir = 0; }
+            else if (how === 'end') { run.t = clip.length; run.dir = 0; }
+            run.ended = null;
+          }
+          // "끝날 때까지 기다리기": the next step starts when the clip has ended.
+          if (!step.wait) return true;
+          const run = this._actClips[key];
+          return !run || !run.dir;
         }
         case 'trigger': tgt.runtime.isTriggered = true; this.bus.activeTriggerTargets.add(tgt.id); return true;
         case 'toggle_state': sprite.runtime.toggleState = !!num(step.value); return true;
@@ -5751,6 +6122,17 @@
     writeLinkOutput(tgt, owner, mod, p, v) {
       const prop = p.outputProperty || 'none';
       if (prop === 'none') return;
+      if (prop === 'clipPosition') {
+        const clip = (this.doc.clips || []).find(c => c.id === p.outClipId);
+        if (clip && isFinite(v)) this.applyClip(clip, this.clipPairs(owner, null, { applyTo: 'original' }, clip), Math.max(0, Math.min(1, v)) * clip.length, 'link~' + mod.id);
+        return;
+      }
+      if (prop === 'texParam') {
+        // "<texture>/<node>/<setting>"
+        const [tid, nid, key] = String(p.outTexParam || '').split('/'), tex = (this.doc.textures || []).find(t => t.id === tid), n = tex && tex.nodes.find(x => x.id === nid);
+        if (n && isFinite(v) && typeof n.params[key] === 'number') n.params[key] = v;
+        return;
+      }
       if (prop === 'signal') {
         // Rising (0 -> not 0), falling, or every frame while not 0.
         const rt = tgt.runtime, k = '_sig_' + mod.id, was = !!rt[k], on = v !== 0;
@@ -5810,6 +6192,12 @@
         return;
       }
       const add = p.outputMode === 'add' || p.outputMode === 'offset', mul = p.outputMode === 'multiply';
+      if (Sprite.looseProps().includes(prop)) {
+        const rest = tgt.runtime._loose || (tgt.runtime._loose = {});
+        if (rest[prop] === undefined) rest[prop] = Number(ModuleEngine.getProp(tgt, prop)) || 0;
+        ModuleEngine.setProp(tgt, prop, add ? rest[prop] + v : mul ? rest[prop] * v : v);
+        return;
+      }
       if (add && ['x', 'y', 'rotation', 'opacity'].includes(prop)) { this.addFx(tgt, mod, prop, v); return; }
       if (add && prop === 'filter_hueRotate') { this.addFx(tgt, mod, 'hue', v); return; }
       if (mul && (prop === 'scale' || prop === 'scaleX' || prop === 'scaleY')) {
@@ -6387,6 +6775,9 @@
       this.bus.vars = new Map();
       this.bus.fade = null;
       this.bus.hideCursor = false;
+      // Effects that wait for something start off.
+      this.doc._screenFx = {};
+      for (const l of this.doc.layers) { l._fxK = {}; for (const sp of l.sprites) if (sp.runtime) sp.runtime._fxK = {}; }
       this._pendingNavs = [];
       this._frame = 0;
       for (const l of this.doc.layers) {
@@ -6451,6 +6842,7 @@
     static getProp(sprite, prop, fromRest = false) {
       const src = fromRest ? sprite : sprite.runtime;
       if (prop === 'scale') return src.scaleX;
+      if (Sprite.looseProps().includes(prop)) return sprite[prop] === undefined ? Sprite.looseDefaults()[prop] : sprite[prop];
       return src[prop];
     }
 
@@ -6463,7 +6855,7 @@
       else if (prop && prop.startsWith('filter_')) {
         if (!sprite.filters) sprite.filters = {};
         sprite.filters[prop.slice(7)] = value;
-      }
+      } else if (Sprite.looseProps().includes(prop)) sprite[prop] = value;
     }
 
     // ---------------- Shared helpers for interaction modules ----------------
@@ -6526,6 +6918,8 @@
         case 'index': return ctx.targetIndex !== undefined ? ctx.targetIndex : (ctx.index || 0);
         case 'audio_level': return Math.max(ModuleEngine.audioLevel('microphone'), ModuleEngine.audioLevel('document'));
         case 'stack': return ctx.value;
+        case 'texture_sample': return typeof TextureStore === 'undefined' ? 0 : TextureStore.of(this.doc).sample(p.sourceTexture, Number(p.sampleX) || 0, Number(p.sampleY) || 0);
+        case 'clip_progress': return (this._clipProgress && this._clipProgress[p.sourceClipId]) || 0;
         default: return m.x;
       }
     }
@@ -6896,7 +7290,7 @@
     //              (click / signal), otherwise while (a trigger already
     //              lasts for its own active window)
     static instantCondition(cond) {
-      return ['on_click', 'on_signal', 'on_wheel', 'on_swipe', 'on_view_enter', 'on_view_exit', 'on_hover_exit', 'on_release'].includes(cond);
+      return ['on_click', 'on_signal', 'on_wheel', 'on_swipe', 'on_view_enter', 'on_view_exit', 'on_hover_exit', 'on_release', 'on_clip_end'].includes(cond);
     }
 
     // Conditions that are already true at the start (nothing has left yet).
@@ -6914,7 +7308,8 @@
     // Modules that animate over time (vs. one-shot actions such as sounds,
     // signals or counters). Kept as a list: exports do not ship the registry.
     static continuousModule(type) {
-      return ['photoshop_filter', 'substance_mask', 'tween_interpolator', 'path_follower', 'mouse_tilt_3d', 'particle_emitter',
+      if (String(type).startsWith('fx_')) return true;
+      return ['photoshop_filter', 'tween_interpolator', 'path_follower', 'mouse_tilt_3d', 'particle_emitter',
         'motion_wave', 'pulse_scale', 'shake_vibrate', 'orbit_spin', 'wall_bounce', 'rainbow_shift', 'timeline_keyframes',
         'duration_delay', 'step_sequencer', 'stagger_domino', 'scroll_progress', 'entrance_animation', 'typewriter',
         'count_up', 'magnetic', 'cursor_fx', 'physics_body', 'audio_reactive', 'follow_target', 'look_at', 'value_link', 'value_transform',
@@ -7045,6 +7440,10 @@
       if (cond === 'on_press' || cond === 'on_release') {
         const m = bus.mouse, held = !!m.isDown && this.isPointInside(m.pressX, m.pressY, sprite);
         return cond === 'on_press' ? held : !held;
+      }
+      if (cond === 'on_clip_end') {
+        const id = mod.params?.condClip;
+        return !!id && (bus.signals.has('~clip_end:' + id) || bus.prevSignals?.has?.('~clip_end:' + id) || false);
       }
       if (cond === 'on_var') {
         const p = mod.params || {};
@@ -7238,15 +7637,28 @@
 
           // Layer modules (added with the layer's +fx) apply to every sprite of
           // the layer, before the sprite's own modules.
-          const stack = this.expandStack((layer.modules && layer.modules.length) ? [...layer.modules, ...(sprite.modules || [])] : (sprite.modules || []), sprite);
+          // Settings wired to another module's value (node graph) follow it.
+          for (const m of sprite.modules || []) if (m.binds) this.applyBinds(m);
+          // (a layer's effects work on the finished layer: groupFx)
+          const shared = (layer.modules || []).filter(m => !String(m.type).startsWith('fx_'));
+          const stack = this.expandStack(shared.length ? [...shared, ...(sprite.modules || [])] : (sprite.modules || []), sprite);
+          let ran = null;
+          if (!this._modValues) this._modValues = new Map();
           for (const mod of stack) {
-            if (!mod.enabled) continue;
+            // The value each module passed down, for the settings wired to it.
+            if (ran) this._modValues.set(ran._presetOf || ran.id, ctx.value);
+            ran = mod;
+            if (!mod.enabled) { ran = null; continue; }
             if (this.disabledModuleIds && this.disabledModuleIds.has(mod._presetOf || mod.id)) continue;
             // Action blocks keep running after their trigger (a move takes time).
             if (mod.type === 'action_rules') { this.runActions(sprite, mod, mod.params || {}, ctx.gateOpen && this.actionFired(mod, sprite), dt); continue; }
             const open = ctx.gateOpen && this.evaluateCondition(mod, sprite, this.bus);
+            //<ScreenFx>
+            if (mod.type.startsWith('fx_')) { this.fadeFx(sprite.runtime, mod, open, dt); continue; }
+            //</ScreenFx>
             // A preset's blocks report as the preset (module status panel).
             if (mod._presetOf && sprite.runtime._cond && sprite.runtime._cond[mod.id]) sprite.runtime._cond[mod._presetOf] = sprite.runtime._cond[mod.id];
+            if (!open && mod.type === 'clip_player') { this.runClipPlayer(sprite, layer, mod, mod.params || {}, false, ctx, dt); continue; }
             if (!open) {
               if (sprite.runtime._fx && sprite.runtime._fx[mod.id]) this.stopFx(sprite, mod, mod.params || {}, dt);
               continue;
@@ -7543,6 +7955,10 @@
                 ctx.value = st.playing ? 1 : 0;
                 break;
               }
+
+              case 'clip_player':
+                this.runClipPlayer(sprite, layer, mod, p, true, ctx, dt);
+                break;
 
               case 'timeline_keyframes': {
                 // Its own playhead: e.g. "click → play the animation once".
@@ -7894,8 +8310,255 @@
               }
             }
           }
+          if (ran) this._modValues.set(ran._presetOf || ran.id, ctx.value);
         }
       }
+      if (this._actClips) this.runActionClips(dt);
+      //<ScreenFx>
+      this.groupFx(dt);
+      //</ScreenFx>
+    }
+
+    // ---------------- Clips ----------------
+    // The clip player module. on: its condition this frame.
+    runClipPlayer(sprite, layer, mod, p, on, ctx, dt) {
+      const clip = (this.doc.clips || []).find(c => c.id === p.clipId);
+      if (!clip) return;
+      const rt = sprite.runtime;
+      rt._clipRuns = rt._clipRuns || {};
+      const pairs = this.clipPairs(sprite, layer, p, clip);
+      const stagger = Math.max(0, Number(p.stagger) || 0) * (this.doc.fps || 30) * (['layer', 'name'].includes(p.applyTo) ? 1 : 0);
+      const total = clip.length + stagger * Math.max(0, pairs.length - 1);
+      let run = rt._clipRuns[mod.id];
+      if (!run) run = rt._clipRuns[mod.id] = { t: 0, dir: 0, mode: 'once', total, was: false, started: false };
+      run.total = total;
+      run.speed = Math.max(0.01, Number(p.speed) || 1);
+      const key = 'clip~' + mod.id;
+      if (p.position === 'input') {
+        if (!on) return;
+        run.t = Math.max(0, Math.min(1, Number(ctx.value) || 0)) * total;
+        this.applyClip(clip, pairs, run.t, key, stagger);
+        ctx.value = total ? run.t / total : 0;
+        return;
+      }
+      const mode = p.playMode || 'once';
+      const rise = on && !run.was;
+      run.was = on;
+      if (mode === 'while') {
+        run.mode = 'while';
+        run.dir = on ? (run.t < total ? 1 : 0) : (run.t > 0 ? -1 : 0);
+        run.started = run.started || on;
+      } else if (rise) {
+        const playing = run.dir !== 0;
+        if (playing && p.retrigger === 'ignore') { /* keep going */ }
+        else if (playing && p.retrigger === 'flip') run.dir = -run.dir;
+        else {
+          run.mode = mode === 'reverse' ? 'once' : mode;
+          run.t = mode === 'reverse' ? total : 0;
+          run.dir = mode === 'reverse' ? -1 : 1;
+          run.started = true;
+        }
+      }
+      if (!run.started) return;
+      if (this.stepClipRun(run, dt)) this.clipEnded(clip, run, sprite, p);
+      const finished = !run.dir && mode !== 'while' && (run.t >= total || (mode === 'reverse' && run.t <= 0));
+      if (finished && p.atEnd === 'reset') { this.clearClip(pairs, key); run.started = false; ctx.value = 0; return; }
+      this.applyClip(clip, pairs, run.t, key, stagger);
+      ctx.value = total ? run.t / total : 0;
+    }
+
+    // Clips started by action blocks (play_clip): advanced after the modules.
+    runActionClips(dt) {
+      for (const [key, run] of Object.entries(this._actClips || {})) {
+        const clip = (this.doc.clips || []).find(c => c.id === run.clipId);
+        const owner = this.doc.findSpriteById(run.ownerId);
+        if (!clip || !owner) { delete this._actClips[key]; continue; }
+        const layer = this.doc.layers.find(l => l.sprites.includes(owner));
+        const pairs = this.clipPairs(owner, layer, run.p, clip);
+        run.total = clip.length;
+        if (this.stepClipRun(run, dt)) this.clipEnded(clip, run, owner, run.p);
+        this.applyClip(clip, pairs, run.t, key);
+      }
+    }
+
+    // The sprites a clip plays on, each with the slot it plays.
+    clipPairs(owner, layer, p, clip) {
+      if (!clip) return [];
+      const by = id => this.doc.findSpriteById(id);
+      const apply = p.applyTo || 'original';
+      if (apply === 'original') return clip.slots.map(sl => ({ sp: by(sl.spriteId), slot: sl })).filter(x => x.sp && x.sp.runtime);
+      const slot = clip.slots[0];
+      if (!slot) return [];
+      let list;
+      if (apply === 'self') list = [owner];
+      else if (apply === 'sprite') list = p.targetSpriteId ? [by(p.targetSpriteId)] : [];
+      else if (apply === 'layer') { const l = p.targetLayerId ? this.doc.layers.find(x => x.id === p.targetLayerId) : layer; list = l ? l.sprites : []; }
+      else { const part = String(p.targetName || '').trim(); list = part ? this.doc.layers.flatMap(l => l.sprites).filter(x => String(x.name || '').includes(part)) : []; }
+      return list.filter(x => x && x.runtime).map(sp => ({ sp, slot }));
+    }
+
+    clipTargets(owner, layer, p) {
+      return this.clipPairs(owner, layer, p, (this.doc.clips || []).find(c => c.id === p.clipId)).map(x => x.sp);
+    }
+
+    // Put a clip's values at frame t on its sprites. key: who plays it (its
+    // own offsets, so two players add up and stopping removes only its own).
+    applyClip(clip, pairs, t, key, staggerFrames = 0) {
+      const rel = clip.mode === 'relative';
+      (this._clipProgress || (this._clipProgress = {}))[clip.id] = clip.length ? Math.max(0, Math.min(1, t / clip.length)) : 0;
+      pairs.forEach(({ sp, slot }, i) => {
+        const rt = sp.runtime;
+        const f = Math.max(0, Math.min(clip.length, t - i * staggerFrames));
+        rt._clipOffs = rt._clipOffs || {};
+        for (const [prop, kfs] of Object.entries(slot.tracks || {})) {
+          if (!kfs.length) continue;
+          const v = Sprite.trackValue(kfs, f);
+          const mt = Sprite.modTrack(prop);
+          if (mt) {
+            // A module setting: that module on the slot's sprite, else the first of its type.
+            const src = this.doc.findSpriteById(slot.spriteId);
+            const type = src && ((src.modules || []).find(m => m.id === mt.modId) || {}).type;
+            const mod = (sp.modules || []).find(m => m.id === mt.modId) || (type && (sp.modules || []).find(m => m.type === type));
+            if (mod) (mod.params || (mod.params = {}))[mt.key] = v;
+            continue;
+          }
+          const id = key + ':' + prop;
+          if (prop === 'scaleX' || prop === 'scaleY') {
+            // Scale returns to rest every frame.
+            if (typeof v === 'number') rt[prop] = rel ? rt[prop] * v : v * (rt[prop] / (sp[prop] || 1));
+            continue;
+          }
+          if (rel && typeof v === 'number' && (prop === 'x' || prop === 'y' || prop === 'rotation')) {
+            rt[prop] = (rt[prop] || 0) + v - (rt._clipOffs[id] || 0);
+            rt._clipOffs[id] = v;
+            continue;
+          }
+          if (!(id in (rt._clipStart || {}))) (rt._clipStart = rt._clipStart || {})[id] = prop in rt ? rt[prop] : sp[prop];
+          if (prop in rt && typeof v === 'number') rt[prop] = v;
+          else { sp[prop] = v; if (prop === 'fontSize') sp._wrapCache = null; }
+        }
+      });
+    }
+
+    // Take back what a player put on its sprites ("끝나면: 원래 값으로").
+    clearClip(pairs, key) {
+      for (const { sp } of pairs) {
+        const rt = sp.runtime;
+        for (const [id, v] of Object.entries(rt._clipOffs || {})) if (id.startsWith(key + ':')) { const prop = id.slice(key.length + 1); rt[prop] -= v; delete rt._clipOffs[id]; }
+        for (const [id, v] of Object.entries(rt._clipStart || {})) if (id.startsWith(key + ':')) {
+          const prop = id.slice(key.length + 1);
+          if (prop in rt) rt[prop] = v; else sp[prop] = v;
+          delete rt._clipStart[id];
+        }
+      }
+    }
+
+    // One step of a clip run: { t, dir, mode, speed, total }. Returns true on
+    // the frame it reaches its end (forward to the end, or back to 0).
+    stepClipRun(run, dt) {
+      if (!run.dir) return false;
+      run.t += run.dir * dt * (this.doc.fps || 30) * (run.speed || 1);
+      const end = run.total;
+      if (run.mode === 'loop') { if (run.t > end) run.t %= end || 1; if (run.t < 0) run.t = end + (run.t % (end || 1)); return false; }
+      if (run.mode === 'pingpong') {
+        if (run.t > end) { run.t = 2 * end - run.t; run.dir = -1; }
+        if (run.t < 0) { run.t = -run.t; run.dir = 1; }
+        return false;
+      }
+      if (run.t >= end && run.dir > 0) { run.t = end; run.dir = 0; return true; }
+      if (run.t <= 0 && run.dir < 0) { run.t = 0; run.dir = 0; return run.mode !== 'while'; }
+      return false;
+    }
+
+    clipEnded(clip, run, owner, p) {
+      this.bus.emitSignal('~clip_end:' + clip.id, owner.id);
+      this.bus.emitSignal(String((p && p.endSignal) || ('clip_end_' + clip.name)), owner.id);
+      run.ended = this.bus.time;
+    }
+
+    // Who moves each property of `target` while modules run, for the editor
+    // (inspector and node marks, canvas lock): { [prop]: { state, by } }.
+    // state: 'key' = keyframes, 'add' = modules add to the value (it can still
+    // be moved), 'set' = a module overwrites it (moving it does nothing).
+    drivers(target) {
+      const out = {}, rank = { key: 1, add: 2, set: 3 };
+      const note = (prop, state, by) => {
+        for (const k of prop === 'scale' ? ['scaleX', 'scaleY'] : [prop]) {
+          const o = out[k] || (out[k] = { state: null, by: [] });
+          if (!o.state || rank[state] > rank[o.state]) o.state = state;
+          o.by.push(by);
+        }
+      };
+      for (const [k, kfs] of Object.entries(target.keyframes || {})) if (Array.isArray(kfs) && kfs.length && !Sprite.modTrack(k)) note(k, 'key', { label: '키프레임' });
+      // Engine modules that put the sprite somewhere themselves.
+      const places = { physics_body: 1, path_follower: 1, follow_target: 1, wall_bounce: 1, distance_rope: 1 };
+      for (const layer of this.doc.layers) {
+        for (const sp of layer.sprites) {
+          for (const mod of [...(layer.modules || []), ...(sp.modules || [])]) {
+            if (mod.enabled === false) continue;
+            const by = { modId: mod.id, spriteId: sp.id, label: (sp === target ? '' : sp.name + ' › ') + (mod.name || mod.type) };
+            const blocks = ModuleEngine.isPreset(mod.type) ? this.expandPreset(mod, sp) : [mod];
+            for (const b of blocks) {
+              const p = b.params || {};
+              if (b.type === 'value_link' && p.outputProperty && p.outputProperty !== 'none' && this.linkTargets(sp, layer, p).includes(target)) {
+                note(p.outputProperty, ['add', 'offset', 'multiply'].includes(p.outputMode) ? 'add' : 'set', by);
+              } else if (b.type === 'clip_player' && this.clipTargets(sp, layer, p).includes(target)) {
+                const clip = (this.doc.clips || []).find(c => c.id === p.clipId);
+                for (const slot of (clip && clip.slots) || []) for (const k of Object.keys(slot.tracks || {})) if (!Sprite.modTrack(k)) note(k, clip.mode === 'absolute' ? 'set' : 'add', by);
+              } else if (sp === target && places[b.type]) { note('x', 'set', by); note('y', 'set', by); }
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+//<ScreenFx>
+    // How strongly an effect shows (0..1): it moves towards on or off over
+    // "서서히 바뀌는 시간". ScreenFx reads host._fxK.
+    fadeFx(host, mod, open, dt) {
+      const all = host._fxK || (host._fxK = {}), t = Number((mod.params || {}).fade) || 0, was = all[mod.id] || 0;
+      all[mod.id] = t > 0 ? Math.max(0, Math.min(1, was + (open ? dt : -dt) / t)) : open ? 1 : 0;
+    }
+
+    // Effects on layers and on the whole screen. A layer's effect is on while
+    // its condition holds for any of the layer's sprites.
+    groupFx(dt) {
+      const on = m => m.enabled !== false && String(m.type).startsWith('fx_');
+      for (const l of this.doc.layers) for (const m of (l.modules || []).filter(on)) this.fadeFx(l, m, l.sprites.filter(s => this.evaluateCondition(m, s, this.bus)).length > 0, dt);
+      const list = (this.doc.screenModules || []).filter(on);
+      if (!list.length) return;
+      if (!this._screen) this._screen = new Sprite({ id: 'screen', type: 'rect' });
+      const d = this.doc, sp = this._screen;
+      Object.assign(sp, { x: d.width / 2, y: d.height / 2, width: d.width, height: d.height });
+      Object.assign(sp.runtime, { x: sp.x, y: sp.y, scaleX: 1, scaleY: 1, rotation: 0, isHovered: this.bus.mouse.x >= 0 && this.bus.mouse.x <= d.width && this.bus.mouse.y >= 0 && this.bus.mouse.y <= d.height });
+      const host = d._screenFx || (d._screenFx = {});
+      for (const m of list) this.fadeFx(host, m, this.evaluateCondition(m, sp, this.bus), dt);
+    }
+
+//</ScreenFx>
+    // A module's settings wired to other modules' values (mod.binds, made in
+    // the node graph): the value that module passed down last, or its own
+    // number before it has run.
+    applyBinds(mod) {
+      if (!this._modValues) this._modValues = new Map();
+      for (const [k, b] of Object.entries(mod.binds)) {
+        if (!b || !b.modId) continue;
+        let v = this._modValues.get(b.modId);
+        if (v === undefined) {
+          const src = this.doc.layers.flatMap(l => l.sprites).flatMap(sp => sp.modules || []).find(m => m.id === b.modId);
+          v = src ? ModuleEngine.staticValue(src) : null;
+        }
+        if (v !== null && v !== undefined && isFinite(v)) (mod.params || (mod.params = {}))[k] = v;
+      }
+    }
+
+    // The number a module gives before it runs: a calculation's result or its value setting.
+    static staticValue(mod) {
+      const p = mod.params || {};
+      if (mod.type === 'math_calculate') return ModuleEngine.mathResult(p);
+      const v = parseFloat(p.value);
+      return p.value !== undefined && p.value !== '' && isFinite(v) ? v : null;
     }
 
     isPointInside(wx, wy, sprite) {
@@ -7916,6 +8579,1265 @@
   }
 
   // ==========================================================================
+  // GLKit: the one WebGL 2 context of the page, shared by textures, screen
+  // effects and 3D models (browsers allow only a few contexts). Everything is
+  // drawn into its canvas and copied into 2D canvases with drawImage, so the
+  // 2D renderer keeps doing layers, blending and masks.
+  // ==========================================================================
+  class GLKit {
+    // null when the browser has no WebGL 2 (callers fall back or skip).
+    static get() {
+      if (GLKit._off) return null;
+      if (!GLKit._kit) {
+        try { GLKit._kit = new GLKit(); } catch (e) { GLKit._off = true; return null; }
+      }
+      return GLKit._kit.lost ? null : GLKit._kit;
+    }
+
+    static get QUAD_VS() { return '#version 300 es\nin vec2 aPos; out vec2 vUv;\nvoid main() { vUv = vec2(aPos.x * .5 + .5, .5 - aPos.y * .5); gl_Position = vec4(aPos, 0., 1.); }'; }
+
+    constructor() {
+      this.canvas = document.createElement('canvas');
+      this.canvas.width = this.canvas.height = 256;
+      const gl = this.gl = this.canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, preserveDrawingBuffer: true });
+      if (!gl) throw new Error('no webgl2');
+      this.setup();
+      this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
+      this.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.generation++; this.setup(); });
+      this.generation = 1; // resources made before a loss are gone
+    }
+
+    setup() {
+      const gl = this.gl;
+      this.programs = new Map();
+      this.images = new WeakMap();
+      this.maxSize = Math.min(8192, gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+      this.quad = gl.createVertexArray();
+      gl.bindVertexArray(this.quad);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+    }
+
+    // Compiled once per source text. null: the shader does not compile.
+    program(frag, vert = GLKit.QUAD_VS) {
+      const key = vert === GLKit.QUAD_VS ? frag : vert + '\u0000' + frag;
+      if (this.programs.has(key)) return this.programs.get(key);
+      const gl = this.gl, p = gl.createProgram();
+      for (const [type, src] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        gl.attachShader(p, sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) console.warn('shader:', gl.getShaderInfoLog(sh));
+      }
+      gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aNormal'); gl.bindAttribLocation(p, 2, 'aUv');
+      gl.linkProgram(p);
+      const out = gl.getProgramParameter(p, gl.LINK_STATUS) ? { p, at: new Map() } : null;
+      if (this.programs.size > 200) this.programs.clear();
+      this.programs.set(key, out);
+      return out;
+    }
+
+    // Room for a w x h drawing (the canvas only grows), cleared.
+    begin(w, h) {
+      const gl = this.gl;
+      w = Math.max(1, Math.min(this.maxSize, Math.ceil(w))); h = Math.max(1, Math.min(this.maxSize, Math.ceil(h)));
+      if (this.canvas.width < w || this.canvas.height < h) { this.canvas.width = Math.max(w, this.canvas.width); this.canvas.height = Math.max(h, this.canvas.height); }
+      gl.viewport(0, 0, w, h);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      this.w = w; this.h = h;
+    }
+
+    // Uniforms by the shape of the value: number, [2..4], Float32Array(9|16),
+    // { f: [...] , size } for arrays, or an image / canvas for a sampler.
+    uniforms(prog, values) {
+      const gl = this.gl;
+      let unit = 0;
+      for (const [name, v] of Object.entries(values)) {
+        if (!prog.at.has(name)) prog.at.set(name, gl.getUniformLocation(prog.p, name));
+        const at = prog.at.get(name);
+        if (at === null) continue;
+        if (typeof v === 'number') gl.uniform1f(at, v);
+        else if (v && v.int !== undefined) gl.uniform1i(at, v.int);
+        else if (v instanceof Float32Array) { if (v.length === 9) gl.uniformMatrix3fv(at, false, v); else gl.uniformMatrix4fv(at, false, v); }
+        else if (Array.isArray(v)) gl['uniform' + v.length + 'fv'](at, v);
+        else if (v && v.f) gl['uniform' + v.size + 'fv'](at, v.f);
+        else if (v) { this.bind(v, unit); gl.uniform1i(at, unit++); }
+      }
+    }
+
+    // An image or canvas as a texture. Canvases change: `source._ver` says when.
+    bind(source, unit) {
+      const gl = this.gl, img = source.image || source;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      let t = this.images.get(img);
+      const ver = img._ver || 0;
+      if (!t) { t = { tex: gl.createTexture(), ver: -1 }; this.images.set(img, t); }
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+      if (t.ver !== ver) {
+        t.ver = ver;
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      }
+      const wrap = source.wrap === 'clamp' ? gl.CLAMP_TO_EDGE : source.wrap === 'mirror' ? gl.MIRRORED_REPEAT : gl.REPEAT;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    }
+
+    // Run a fragment shader over w x h and put the result into `out` (a 2D
+    // canvas of that size). vUv is 0..1 with y down, like the canvas.
+    // Shaders give premultiplied colours. False: nothing was drawn.
+    paint(frag, w, h, values, out) {
+      const prog = this.program(frag);
+      if (!prog) return false;
+      const gl = this.gl;
+      this.begin(w, h);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+      gl.useProgram(prog.p);
+      this.uniforms(prog, values);
+      gl.bindVertexArray(this.quad);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      this.copy(out);
+      return true;
+    }
+
+    copy(out) {
+      if (out.width !== this.w || out.height !== this.h) { out.width = this.w; out.height = this.h; }
+      const c = out.getContext('2d');
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'copy';
+      c.drawImage(this.canvas, 0, this.canvas.height - this.h, this.w, this.h, 0, 0, this.w, this.h);
+      c.globalCompositeOperation = 'source-over';
+      out._ver = (out._ver || 0) + 1;
+    }
+  }
+
+  // ==========================================================================
+  // Texture nodes. A texture is a document asset: { id, name, size, nodes:
+  // [{ id, type, params, x, y }], links: [{ from, fromPort, to, toPort }] }.
+  // Its graph becomes one GLSL shader; without WebGL the same formulas run on
+  // the CPU at a low resolution. Kept next to each other so they stay equal.
+  //
+  // Socket types: vec (a place, 3 numbers: x, y, change over time), val, col
+  // (r, g, b, a, not premultiplied). They convert into each other.
+  // def.glsl / def.js: (inputs by name, node params) -> { output: expression / value }
+  // ==========================================================================
+  class TextureGraph {
+    static defs() {
+      if (TextureGraph._defs) return TextureGraph._defs;
+      const V = (name, label) => ({ name, label, type: 'vec' });
+      const N = (name, label, def, range, step = 0.01) => ({ name, label, type: 'val', def, range, step });
+      const C = (name, label, def) => ({ name, label, type: 'col', def });
+      const out = (name, label, type) => ({ name, label, type });
+      const val = out('val', '값', 'val'), col = out('col', '색', 'col'), vec = out('vec', '좌표', 'vec');
+      const J = TextureGraph.js;
+      return (TextureGraph._defs = {
+        // ---- input ----
+        coord: { group: '입력', label: '좌표', in: [], out: [out('uv', 'UV (0~1)', 'vec'), out('center', '가운데 기준', 'vec'), out('polar', '방향·거리', 'vec')],
+          glsl: () => ({ uv: 'vec3(vUv, 0.)', center: 'vec3(vUv - .5, 0.)', polar: 'tPolar(vUv - .5)' }),
+          js: (i, p, c) => ({ uv: [c.u, c.v, 0], center: [c.u - 0.5, c.v - 0.5, 0], polar: J.polar(c.u - 0.5, c.v - 0.5) }) },
+        time: { group: '입력', label: '시간', in: [N('speed', '빠르기', 1, [-10, 10])], out: [val], live: true,
+          glsl: i => ({ val: `(uTime * ${i.speed})` }), js: (i, p, c) => ({ val: c.t * i.speed }) },
+        value: { group: '입력', label: '값', in: [N('v', '값', 0.5, [-1000, 1000])], out: [val], glsl: i => ({ val: i.v }), js: i => ({ val: i.v }) },
+        color: { group: '입력', label: '색', in: [C('c', '색', '#38bdf8')], out: [col], glsl: i => ({ col: i.c }), js: i => ({ col: i.c }) },
+        // ---- generators ----
+        noise: { group: '생성', label: '노이즈', in: [V('vec', '좌표'), N('scale', '크기', 5, [0, 200]), N('detail', '디테일', 3, [0, 8]), N('rough', '거칠기', 0.5, [0, 1]), N('distort', '왜곡', 0, [0, 10]), N('w', '변화', 0, [-1000, 1000])], out: [val, col],
+          glsl: i => ({ val: `tFbm(tWarp(${i.vec} * ${i.scale} + vec3(0., 0., ${i.w}), ${i.distort}), ${i.detail}, ${i.rough})`,
+            col: `tFbmCol(tWarp(${i.vec} * ${i.scale} + vec3(0., 0., ${i.w}), ${i.distort}), ${i.detail}, ${i.rough})` }),
+          js: (i, p, c, want) => { const q = J.warp([i.vec[0] * i.scale, i.vec[1] * i.scale, i.vec[2] * i.scale + i.w], i.distort);
+            return want === 'col' ? { col: [J.fbm(q, i.detail, i.rough), J.fbm([q[0] + 19.1, q[1] + 7.3, q[2]], i.detail, i.rough), J.fbm([q[0] + 41.7, q[1] + 63.9, q[2]], i.detail, i.rough), 1] } : { val: J.fbm(q, i.detail, i.rough) }; } },
+        voronoi: { group: '생성', label: '보로노이 (셀)', in: [V('vec', '좌표'), N('scale', '크기', 6, [0, 200]), N('rand', '불규칙', 1, [0, 1]), N('w', '변화', 0, [-1000, 1000])], out: [out('val', '거리', 'val'), out('col', '셀 색', 'col')],
+          opts: { mode: { label: '방식', def: 'f1', options: [['f1', '가까운 점까지'], ['f2', '두 번째 점까지'], ['edge', '셀 경계']] } },
+          glsl: (i, p) => { const k = { f1: 'x', f2: 'y', edge: 'z' }[p.mode] || 'x'; const e = `(${i.vec}).xy * ${i.scale}, ${i.rand}, ${i.w}`; return { val: `tVoronoi(${e}).${k}`, col: `tCellCol(${e})` }; },
+          js: (i, p, c, want) => { const r = J.voronoi(i.vec[0] * i.scale, i.vec[1] * i.scale, i.rand, i.w); return want === 'col' ? { col: r.col } : { val: p.mode === 'f2' ? r.f2 : p.mode === 'edge' ? r.f2 - r.f1 : r.f1 }; } },
+        gradient: { group: '생성', label: '그라데이션', in: [V('vec', '좌표')], out: [val],
+          opts: { kind: { label: '모양', def: 'linear', options: [['linear', '가로'], ['vertical', '세로'], ['diagonal', '대각선'], ['radial', '돌아가며'], ['sphere', '원형']] } },
+          glsl: (i, p) => ({ val: { vertical: `clamp((${i.vec}).y, 0., 1.)`, diagonal: `clamp(((${i.vec}).x + (${i.vec}).y) * .5, 0., 1.)`, radial: `tPolar((${i.vec}).xy - .5).x`, sphere: `clamp(1. - length((${i.vec}).xy - .5) * 2., 0., 1.)` }[p.kind] || `clamp((${i.vec}).x, 0., 1.)` }),
+          js: (i, p) => { const [x, y] = i.vec, cl = J.clamp01; return { val: p.kind === 'vertical' ? cl(y) : p.kind === 'diagonal' ? cl((x + y) / 2) : p.kind === 'radial' ? J.polar(x - 0.5, y - 0.5)[0] : p.kind === 'sphere' ? cl(1 - Math.hypot(x - 0.5, y - 0.5) * 2) : cl(x) }; } },
+        wave: { group: '생성', label: '파동', in: [V('vec', '좌표'), N('scale', '크기', 5, [0, 200]), N('distort', '왜곡', 0, [0, 20]), N('phase', '위상', 0, [-1000, 1000])], out: [val],
+          opts: { kind: { label: '모양', def: 'bands', options: [['bands', '띠'], ['rings', '고리']] }, shape: { label: '곡선', def: 'sine', options: [['sine', '사인'], ['saw', '톱니'], ['tri', '삼각']] } },
+          glsl: (i, p) => { const t = `(${p.kind === 'rings' ? `length((${i.vec}).xy - .5)` : `(${i.vec}).x`} * ${i.scale} + ${i.phase} + ${i.distort} * (tFbm(${i.vec} * 4., 2., .5) - .5))`;
+            return { val: p.shape === 'saw' ? `fract${t}` : p.shape === 'tri' ? `abs(fract${t} * 2. - 1.)` : `(.5 + .5 * sin${t.replace('(', '(6.2831853 * (')}))` }; },
+          js: (i, p) => { const [x, y, z] = i.vec, t = (p.kind === 'rings' ? Math.hypot(x - 0.5, y - 0.5) : x) * i.scale + i.phase + i.distort * (J.fbm([x * 4, y * 4, z * 4], 2, 0.5) - 0.5), f = t - Math.floor(t);
+            return { val: p.shape === 'saw' ? f : p.shape === 'tri' ? Math.abs(f * 2 - 1) : 0.5 + 0.5 * Math.sin(6.2831853 * t) }; } },
+        checker: { group: '생성', label: '체커', in: [V('vec', '좌표'), N('scale', '칸 수', 8, [0, 200]), C('a', '색 1', '#ffffff'), C('b', '색 2', '#27272a')], out: [col, val],
+          glsl: i => ({ val: `tCheck((${i.vec}).xy * ${i.scale})`, col: `mix(${i.a}, ${i.b}, tCheck((${i.vec}).xy * ${i.scale}))` }),
+          js: i => { const v = J.mod(Math.floor(i.vec[0] * i.scale) + Math.floor(i.vec[1] * i.scale), 2); return { val: v, col: J.mix4(i.a, i.b, v) }; } },
+        brick: { group: '생성', label: '벽돌', in: [V('vec', '좌표'), N('scale', '줄 수', 8, [0, 200]), N('ratio', '가로 비율', 2, [0.1, 20]), N('gap', '줄눈', 0.06, [0, 0.5]), C('a', '벽돌 1', '#b45309'), C('b', '벽돌 2', '#92400e'), C('m', '줄눈 색', '#e7e5e4')], out: [col, out('val', '벽돌 (1) / 줄눈 (0)', 'val')],
+          glsl: i => { const e = `(${i.vec}).xy, ${i.scale}, ${i.ratio}, ${i.gap}`; return { val: `tBrick(${e}).x`, col: `mix(${i.m}, mix(${i.a}, ${i.b}, tBrick(${e}).y), tBrick(${e}).x)` }; },
+          js: i => { const [on, r] = J.brick(i.vec[0], i.vec[1], i.scale, i.ratio, i.gap); return { val: on, col: J.mix4(i.m, J.mix4(i.a, i.b, r), on) }; } },
+        marble: { group: '생성', label: '마블', in: [V('vec', '좌표'), N('scale', '줄무늬', 4, [0, 100]), N('turb', '흐트러짐', 5, [0, 30]), N('detail', '디테일', 5, [0, 8]), N('w', '변화', 0, [-1000, 1000])], out: [val],
+          glsl: i => ({ val: `(.5 + .5 * sin(6.2831853 * ((${i.vec}).x * ${i.scale} * .5 + ${i.turb} * (tFbm(${i.vec} * ${i.scale} + vec3(0., 0., ${i.w}), ${i.detail}, .55) - .5))))` }),
+          js: i => { const [x, y, z] = i.vec, s = i.scale; return { val: 0.5 + 0.5 * Math.sin(6.2831853 * (x * s * 0.5 + i.turb * (J.fbm([x * s, y * s, z * s + i.w], i.detail, 0.55) - 0.5))) }; } },
+        // ---- moving the place ----
+        mapping: { group: '좌표 바꾸기', label: '매핑', in: [V('vec', '좌표'), N('x', '이동 X', 0, [-1000, 1000]), N('y', '이동 Y', 0, [-1000, 1000]), N('rot', '회전 (도)', 0, [-3600, 3600], 1), N('sx', '배율 X', 1, [-100, 100]), N('sy', '배율 Y', 1, [-100, 100])], out: [vec],
+          glsl: i => ({ vec: `tMap(${i.vec}, vec2(${i.x}, ${i.y}), radians(${i.rot}), vec2(${i.sx}, ${i.sy}))` }),
+          js: i => { const a = i.rot * Math.PI / 180, x = (i.vec[0] - 0.5) * i.sx, y = (i.vec[1] - 0.5) * i.sy, c = Math.cos(a), s = Math.sin(a); return { vec: [c * x - s * y + 0.5 + i.x, s * x + c * y + 0.5 + i.y, i.vec[2]] }; } },
+        twirl: { group: '좌표 바꾸기', label: '소용돌이', in: [V('vec', '좌표'), N('amount', '세기 (도)', 180, [-3600, 3600], 1), N('radius', '반경', 0.5, [0.01, 10])], out: [vec],
+          glsl: i => ({ vec: `tTwirl(${i.vec}, radians(${i.amount}), ${i.radius})` }),
+          js: i => { const x = i.vec[0] - 0.5, y = i.vec[1] - 0.5, k = Math.max(0, 1 - Math.hypot(x, y) / Math.max(0.0001, i.radius)), a = i.amount * Math.PI / 180 * k * k, c = Math.cos(a), s = Math.sin(a); return { vec: [c * x - s * y + 0.5, s * x + c * y + 0.5, i.vec[2]] }; } },
+        tile: { group: '좌표 바꾸기', label: '타일', in: [V('vec', '좌표'), N('n', '반복', 3, [0, 100], 1)], out: [vec], opts: { mirror: { label: '이웃 뒤집기', def: 'no', options: [['no', '아니요'], ['yes', '예']] } },
+          glsl: (i, p) => ({ vec: p.mirror === 'yes' ? `tMirror(${i.vec} * vec3(vec2(${i.n}), 1.))` : `vec3(fract((${i.vec}).xy * ${i.n}), (${i.vec}).z)` }),
+          js: (i, p) => { const f = v => { v *= i.n; const r = v - Math.floor(v); return p.mirror === 'yes' && J.mod(Math.floor(v), 2) === 1 ? 1 - r : r; }; return { vec: [f(i.vec[0]), f(i.vec[1]), i.vec[2]] }; } },
+        // ---- colour ----
+        ramp: { group: '색', label: '컬러 램프', in: [N('t', '값', 0.5, [0, 1])], out: [col], ramp: true,
+          glsl: (i, p, id) => ({ col: `tRamp(clamp(${i.t}, 0., 1.), u_${id}_pos, u_${id}_col, u_${id}_n)` }),
+          js: (i, p) => ({ col: J.ramp(J.clamp01(i.t), p._stops) }) },
+        mix: { group: '색', label: '섞기', in: [N('fac', '비율', 0.5, [0, 1]), C('a', '아래', '#000000'), C('b', '위', '#ffffff')], out: [col],
+          opts: { mode: { label: '방식', def: 'mix', options: [['mix', '섞기'], ['add', '더하기'], ['multiply', '곱하기'], ['screen', '스크린'], ['overlay', '오버레이'], ['subtract', '빼기'], ['difference', '차이'], ['darken', '어둡게'], ['lighten', '밝게'], ['dodge', '닷지'], ['burn', '번'], ['softlight', '소프트 라이트']] } },
+          glsl: (i, p) => ({ col: `tBlend(${i.a}, ${i.b}, clamp(${i.fac}, 0., 1.), ${Math.max(0, J.MODES.indexOf(p.mode))})` }),
+          js: (i, p) => ({ col: J.blend(i.a, i.b, J.clamp01(i.fac), Math.max(0, J.MODES.indexOf(p.mode))) }) },
+        bright: { group: '색', label: '밝기·대비', in: [C('c', '색', '#808080'), N('b', '밝기', 0, [-1, 1]), N('k', '대비', 0, [-1, 5])], out: [col],
+          glsl: i => ({ col: `tBright(${i.c}, ${i.b}, ${i.k})` }), js: i => ({ col: [0, 1, 2].map(n => J.clamp01((i.c[n] - 0.5) * (1 + i.k) + 0.5 + i.b)).concat(i.c[3]) }) },
+        hsv: { group: '색', label: '색조·채도', in: [C('c', '색', '#38bdf8'), N('h', '색조 (도)', 0, [-360, 360], 1), N('s', '채도', 1, [0, 5]), N('v', '밝기', 1, [0, 5])], out: [col],
+          glsl: i => ({ col: `tHsv(${i.c}, ${i.h}, ${i.s}, ${i.v})` }), js: i => ({ col: J.hsv(i.c, i.h, i.s, i.v) }) },
+        invert: { group: '색', label: '반전', in: [C('c', '색', '#000000')], out: [col], glsl: i => ({ col: `tInvert(${i.c})` }), js: i => ({ col: [1 - i.c[0], 1 - i.c[1], 1 - i.c[2], i.c[3]] }) },
+        steps: { group: '색', label: '단계 (포스터)', in: [C('c', '색', '#808080'), N('n', '단계 수', 4, [2, 64], 1)], out: [col],
+          glsl: i => ({ col: `tSteps(${i.c}, ${i.n})` }), js: i => { const n = Math.max(2, Math.floor(i.n)); return { col: [0, 1, 2].map(k => Math.min(n - 1, Math.floor(i.c[k] * n)) / (n - 1)).concat(i.c[3]) }; } },
+        // ---- numbers ----
+        math: { group: '값', label: '수학', in: [N('a', 'A', 0.5, [-1000, 1000]), N('b', 'B', 0.5, [-1000, 1000])], out: [val],
+          opts: { op: { label: '계산', def: 'mul', options: [['add', '더하기'], ['sub', '빼기'], ['mul', '곱하기'], ['div', '나누기'], ['pow', '거듭제곱'], ['min', '작은 값'], ['max', '큰 값'], ['mod', '나머지'], ['sin', '사인 (A×B)'], ['abs', '절댓값 (A−B)']] } },
+          glsl: (i, p) => ({ val: { add: `(${i.a} + ${i.b})`, sub: `(${i.a} - ${i.b})`, div: `tDiv(${i.a}, ${i.b})`, pow: `pow(max(0., ${i.a}), ${i.b})`, min: `min(${i.a}, ${i.b})`, max: `max(${i.a}, ${i.b})`, mod: `tMod(${i.a}, ${i.b})`, sin: `sin(${i.a} * ${i.b})`, abs: `abs(${i.a} - ${i.b})` }[p.op] || `(${i.a} * ${i.b})` }),
+          js: ({ a, b }, p) => ({ val: p.op === 'add' ? a + b : p.op === 'sub' ? a - b : p.op === 'div' ? (b ? a / b : 0) : p.op === 'pow' ? Math.pow(Math.max(0, a), b) : p.op === 'min' ? Math.min(a, b) : p.op === 'max' ? Math.max(a, b) : p.op === 'mod' ? (b ? J.mod(a, b) : 0) : p.op === 'sin' ? Math.sin(a * b) : p.op === 'abs' ? Math.abs(a - b) : a * b }) },
+        range: { group: '값', label: '범위 바꾸기', in: [N('v', '값', 0.5, [-1000, 1000]), N('a0', '입력 최소', 0, [-1000, 1000]), N('a1', '입력 최대', 1, [-1000, 1000]), N('b0', '출력 최소', 0, [-1000, 1000]), N('b1', '출력 최대', 1, [-1000, 1000])], out: [val],
+          glsl: i => ({ val: `mix(${i.b0}, ${i.b1}, clamp(tDiv(${i.v} - ${i.a0}, ${i.a1} - ${i.a0}), 0., 1.))` }), js: i => { const d = i.a1 - i.a0, t = J.clamp01(d ? (i.v - i.a0) / d : 0); return { val: i.b0 + (i.b1 - i.b0) * t }; } },
+        edge: { group: '값', label: '문턱', in: [N('v', '값', 0.5, [0, 1]), N('at', '기준', 0.5, [0, 1]), N('soft', '부드럽게', 0.02, [0, 1])], out: [val],
+          glsl: i => ({ val: `smoothstep(${i.at} - ${i.soft} - .0001, ${i.at} + ${i.soft} + .0001, ${i.v})` }), js: i => { const a = i.at - i.soft - 0.0001, b = i.at + i.soft + 0.0001, t = J.clamp01((i.v - a) / (b - a)); return { val: t * t * (3 - 2 * t) }; } },
+        // ---- pictures ----
+        image: { group: '그림', label: '이미지', in: [V('vec', '좌표')], out: [col, out('alpha', '알파', 'val')], sampler: 'image', opts: { src: { label: '이미지', def: '', pick: 'image' } },
+          glsl: (i, p, id) => ({ col: `tUnpre(texture(s_${id}, (${i.vec}).xy))`, alpha: `texture(s_${id}, (${i.vec}).xy).a` }), js: (i, p, c, want, src) => { const s = J.sample(src, i.vec[0], i.vec[1]); return { col: s, alpha: s[3] }; } },
+        texture: { group: '그림', label: '다른 텍스처', in: [V('vec', '좌표')], out: [col, out('alpha', '알파', 'val')], sampler: 'texture', opts: { src: { label: '텍스처', def: '', pick: 'texture' } },
+          glsl: (i, p, id) => ({ col: `tUnpre(texture(s_${id}, (${i.vec}).xy))`, alpha: `texture(s_${id}, (${i.vec}).xy).a` }), js: (i, p, c, want, src) => { const s = J.sample(src, i.vec[0], i.vec[1]); return { col: s, alpha: s[3] }; } },
+        output: { group: '출력', label: '출력', in: [C('col', '색', '#808080'), N('alpha', '알파', 1, [0, 1])], out: [] }
+      });
+    }
+
+    static node(type, id, x, y, params = {}) {
+      const d = TextureGraph.defs()[type], p = {};
+      for (const i of d.in) if (i.def !== undefined) p[i.name] = i.def;
+      for (const [k, o] of Object.entries(d.opts || {})) p[k] = o.def;
+      if (d.ramp) p.stops = [{ pos: 0, color: '#000000' }, { pos: 1, color: '#ffffff' }];
+      return { id, type, params: Object.assign(p, params), x, y };
+    }
+
+    // Starting points for a new texture.
+    static examples() {
+      const n = TextureGraph.node, L = (from, fromPort, to, toPort) => ({ from, fromPort, to, toPort });
+      return {
+        empty: { name: '새 텍스처', nodes: [n('noise', 'n1', 60, 60), n('output', 'out', 420, 60)], links: [L('n1', 'val', 'out', 'col')] },
+        cloud: { name: '구름', nodes: [n('time', 't', 40, 60, { speed: 0.15 }), n('noise', 'n1', 270, 40, { scale: 3, detail: 6, rough: 0.55, distort: 0.6 }), n('ramp', 'r', 520, 40, { stops: [{ pos: 0.35, color: '#0369a1' }, { pos: 0.55, color: '#7dd3fc' }, { pos: 0.75, color: '#ffffff' }] }), n('output', 'out', 770, 40)],
+          links: [L('t', 'val', 'n1', 'w'), L('n1', 'val', 'r', 't'), L('r', 'col', 'out', 'col')] },
+        marble: { name: '대리석', nodes: [n('marble', 'm', 60, 60), n('ramp', 'r', 320, 60, { stops: [{ pos: 0, color: '#1f2937' }, { pos: 0.25, color: '#9ca3af' }, { pos: 1, color: '#f9fafb' }] }), n('output', 'out', 580, 60)], links: [L('m', 'val', 'r', 't'), L('r', 'col', 'out', 'col')] },
+        water: { name: '물결', nodes: [n('time', 't', 40, 80, { speed: 0.4 }), n('wave', 'w', 270, 40, { scale: 6, distort: 3, kind: 'rings' }), n('ramp', 'r', 520, 40, { stops: [{ pos: 0, color: '#082f49' }, { pos: 0.7, color: '#0ea5e9' }, { pos: 1, color: '#e0f2fe' }] }), n('output', 'out', 770, 40)],
+          links: [L('t', 'val', 'w', 'phase'), L('w', 'val', 'r', 't'), L('r', 'col', 'out', 'col')] },
+        cells: { name: '셀', nodes: [n('voronoi', 'v', 60, 60, { mode: 'edge', scale: 7 }), n('edge', 'e', 320, 60, { at: 0.08, soft: 0.03 }), n('mix', 'x', 580, 60, { a: '#18181b' }), n('voronoi', 'v2', 320, 270, { scale: 7 }), n('output', 'out', 840, 60)],
+          links: [L('v', 'val', 'e', 'v'), L('e', 'val', 'x', 'fac'), L('v2', 'col', 'x', 'b'), L('x', 'col', 'out', 'col')] },
+        checker: { name: '체커', nodes: [n('checker', 'c', 60, 60), n('output', 'out', 340, 60)], links: [L('c', 'col', 'out', 'col')] }
+      };
+    }
+
+    // ---- from a file: known nodes and sockets, no cycles ----
+    static clean(list) {
+      const defs = TextureGraph.defs(), num = v => (typeof v === 'number' && isFinite(v) ? v : null), str = v => (typeof v === 'string' ? v : '');
+      const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+      return (Array.isArray(list) ? list : []).filter(t => t && typeof t === 'object').slice(0, 200).map(t => {
+        const nodes = [], ids = new Set();
+        for (const n of (Array.isArray(t.nodes) ? t.nodes : []).slice(0, 200)) {
+          // Ids become names in the shader.
+          if (!n || !own(defs, n.type) || !/^[A-Za-z][A-Za-z0-9]{0,31}$/.test(str(n.id)) || ids.has(n.id) || (n.type === 'output' && nodes.some(x => x.type === 'output'))) continue;
+          ids.add(n.id);
+          const d = defs[n.type], q = n.params && typeof n.params === 'object' ? n.params : {}, node = TextureGraph.node(n.type, n.id, num(n.x) || 0, num(n.y) || 0);
+          for (const i of d.in) if (i.type === 'val') { const v = num(q[i.name]); if (v !== null) node.params[i.name] = v; } else if (i.type === 'col' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(str(q[i.name]))) node.params[i.name] = q[i.name];
+          for (const [k, o] of Object.entries(d.opts || {})) if (o.pick ? typeof q[k] === 'string' : o.options.some(([v]) => v === q[k])) node.params[k] = q[k];
+          if (d.ramp && Array.isArray(q.stops)) {
+            const st = q.stops.filter(s => s && num(s.pos) !== null && /^#[0-9a-f]{6}$/i.test(str(s.color))).slice(0, 8).map(s => ({ pos: Math.max(0, Math.min(1, s.pos)), color: s.color })).sort((a, b) => a.pos - b.pos);
+            if (st.length) node.params.stops = st;
+          }
+          nodes.push(node);
+        }
+        if (!nodes.some(n => n.type === 'output')) nodes.push(TextureGraph.node('output', ids.has('out') ? 'outNode' : 'out', 600, 60));
+        const tex = { id: str(t.id) || 'tex_' + Math.random().toString(36).slice(2, 9), name: str(t.name) || '텍스처', size: Math.max(16, Math.min(2048, Math.round(num(t.size) || 512))), nodes, links: [] };
+        for (const l of (Array.isArray(t.links) ? t.links : []).slice(0, 1000)) if (l) TextureGraph.link(tex, str(l.from), str(l.fromPort), str(l.to), str(l.toPort));
+        return tex;
+      });
+    }
+
+    // Join two sockets (an input keeps one wire). False if they cannot be joined.
+    static link(tex, from, fromPort, to, toPort) {
+      const defs = TextureGraph.defs(), a = tex.nodes.find(n => n.id === from), b = tex.nodes.find(n => n.id === to);
+      if (!a || !b || a === b || !defs[a.type].out.some(o => o.name === fromPort) || !defs[b.type].in.some(i => i.name === toPort)) return false;
+      const reaches = (x, seen = new Set()) => x === from || (!seen.has(x) && (seen.add(x), tex.links.some(l => l.from === x && reaches(l.to, seen))));
+      if (reaches(to)) return false; // a circle has no value
+      tex.links = tex.links.filter(l => !(l.to === to && l.toPort === toPort));
+      tex.links.push({ from, fromPort, to, toPort });
+      return true;
+    }
+
+    static rgba(hex) {
+      const h = String(hex || '#000000').slice(1), n = i => parseInt(h.slice(i, i + 2), 16) / 255 || 0;
+      return [n(0), n(2), n(4), h.length === 8 ? n(6) : 1];
+    }
+
+    // Nodes the output needs, inputs before users.
+    static order(tex, rootId = null) {
+      const out = [], seen = new Set(), root = rootId || (tex.nodes.find(n => n.type === 'output') || {}).id;
+      const go = id => { if (seen.has(id)) return; seen.add(id); for (const l of tex.links) if (l.to === id) go(l.from); const n = tex.nodes.find(x => x.id === id); if (n) out.push(n); };
+      if (root) go(root);
+      return out;
+    }
+
+    static isLive(tex, all = [], seen = new Set()) {
+      if (seen.has(tex.id)) return false;
+      seen.add(tex.id);
+      return TextureGraph.order(tex).some(n => TextureGraph.defs()[n.type].live || (n.type === 'texture' && all.some(t => t.id === n.params.src && TextureGraph.isLive(t, all, seen))));
+    }
+
+    // The graph as a shader. Numbers and colours are uniforms, so moving a
+    // value does not compile again. root: show that node instead of the output.
+    static compile(tex, rootId = null) {
+      const defs = TextureGraph.defs(), nodes = TextureGraph.order(tex, rootId), uni = {}, samplers = [], decl = [], body = [], F = v => { const s = String(+(+v).toFixed(6)); return /[.e]/.test(s) ? s : s + '.'; };
+      const conv = (e, a, b) => a === b ? e : a === 'val' ? (b === 'col' ? `vec4(vec3(${e}), 1.)` : `vec3(${e})`) : a === 'col' ? (b === 'val' ? `dot((${e}).rgb, vec3(.2126, .7152, .0722))` : `(${e}).rgb`) : (b === 'val' ? `(${e}).x` : `vec4(${e}, 1.)`);
+      const T = { val: 'float', col: 'vec4', vec: 'vec3' };
+      const input = (n, i) => {
+        const l = tex.links.find(x => x.to === n.id && x.toPort === i.name), src = l && nodes.find(x => x.id === l.from);
+        if (src) return conv(`v_${l.from}_${l.fromPort}`, defs[src.type].out.find(o => o.name === l.fromPort).type, i.type);
+        if (i.type === 'vec') return 'vec3(vUv, 0.)';
+        const u = `u_${n.id}_${i.name}`;
+        decl.push(`uniform ${T[i.type]} ${u};`);
+        uni[u] = () => i.type === 'col' ? TextureGraph.rgba(n.params[i.name]) : Number(n.params[i.name]) || 0;
+        return u;
+      };
+      let final = 'vec4(0.)';
+      for (const n of nodes) {
+        const d = defs[n.type], ins = {};
+        for (const i of d.in) ins[i.name] = input(n, i);
+        if (n.type === 'output') { final = `tOut(${ins.col}, ${ins.alpha})`; continue; }
+        if (d.ramp) {
+          decl.push(`uniform float u_${n.id}_pos[8]; uniform vec4 u_${n.id}_col[8]; uniform int u_${n.id}_n;`);
+          uni[`u_${n.id}_pos`] = () => { const f = new Float32Array(8); n.params.stops.forEach((s, k) => { f[k] = s.pos; }); return { f, size: 1 }; };
+          uni[`u_${n.id}_col`] = () => { const f = new Float32Array(32); n.params.stops.forEach((s, k) => f.set(TextureGraph.rgba(s.color), k * 4)); return { f, size: 4 }; };
+          uni[`u_${n.id}_n`] = () => ({ int: n.params.stops.length });
+        }
+        if (d.sampler) { decl.push(`uniform sampler2D s_${n.id};`); samplers.push({ name: `s_${n.id}`, kind: d.sampler, node: n }); }
+        const ex = d.glsl(ins, n.params, n.id);
+        for (const o of d.out) if ((n.id === rootId && o === d.out[0]) || tex.links.some(l => l.from === n.id && l.fromPort === o.name && nodes.some(x => x.id === l.to))) body.push(`${T[o.type]} v_${n.id}_${o.name} = ${ex[o.name]};`);
+        if (n.id === rootId) { const o = d.out[0]; final = `tOut(${conv(`v_${n.id}_${o.name}`, o.type, 'col')}, 1.)`; }
+      }
+      return { frag: TextureGraph.LIB + decl.join('\n') + '\nvoid main() {\n' + body.join('\n') + '\noutColor = ' + final + ';\n}', uni, samplers };
+    }
+
+    // One pixel on the CPU (no WebGL). u, v: 0..1.
+    static evaluator(tex, t, sources, rootId = null) {
+      const defs = TextureGraph.defs(), J = TextureGraph.js, c = { u: 0, v: 0, t };
+      const lum = x => x[0] * 0.2126 + x[1] * 0.7152 + x[2] * 0.0722;
+      const conv = (x, a, b) => a === b ? x : a === 'val' ? (b === 'col' ? [x, x, x, 1] : [x, x, x]) : a === 'col' ? (b === 'val' ? lum(x) : [x[0], x[1], x[2]]) : (b === 'val' ? x[0] : [x[0], x[1], x[2], 1]);
+      const make = id => {
+        const n = tex.nodes.find(x => x.id === id), d = defs[n.type];
+        const ins = d.in.map(i => {
+          const l = tex.links.find(x => x.to === id && x.toPort === i.name);
+          if (l) { const f = make(l.from), a = defs[tex.nodes.find(x => x.id === l.from).type].out.find(o => o.name === l.fromPort).type; return [i.name, () => conv(f(l.fromPort), a, i.type)]; }
+          if (i.type === 'vec') return [i.name, () => [c.u, c.v, 0]];
+          const k = i.type === 'col' ? TextureGraph.rgba(n.params[i.name]) : Number(n.params[i.name]) || 0;
+          return [i.name, () => k];
+        });
+        const p = d.ramp ? Object.assign({}, n.params, { _stops: n.params.stops.map(s => ({ pos: s.pos, c: TextureGraph.rgba(s.color) })) }) : n.params;
+        const read = () => { const o = {}; for (const [k, f] of ins) o[k] = f(); return o; };
+        if (n.type === 'output') return () => { const i = read(), a = J.clamp01(i.col[3] * i.alpha); return [J.clamp01(i.col[0]), J.clamp01(i.col[1]), J.clamp01(i.col[2]), a]; };
+        return port => d.js(read(), p, c, port, sources && sources[id])[port];
+      };
+      const root = rootId || (tex.nodes.find(n => n.type === 'output') || {}).id;
+      if (!root) return () => [0, 0, 0, 0];
+      const f = make(root), d = defs[tex.nodes.find(n => n.id === root).type];
+      return (u, v) => { c.u = u; c.v = v; if (!d.out.length) return f(); const x = conv(f(d.out[0].name), d.out[0].type, 'col'); return [J.clamp01(x[0]), J.clamp01(x[1]), J.clamp01(x[2]), x[3]]; };
+    }
+
+    // The same formulas as LIB, on the CPU.
+    static get js() { return TextureGraph._js || (TextureGraph._js = TextureGraph.makeJs()); }
+    static makeJs() {
+      const u32 = v => v >>> 0, clamp01 = v => Math.max(0, Math.min(1, v)), mod = (a, b) => a - b * Math.floor(a / b);
+      const hash = (x, y, z) => {
+        let h = u32(Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177));
+        h = u32(Math.imul(h ^ (h >>> 13), 1103515245)); h = u32(Math.imul(h ^ (h >>> 16), 2654435761 | 0)); return (h ^ (h >>> 15)) >>> 0;
+      };
+      const rnd = (x, y, z) => (hash(x, y, z) >>> 8) / 16777215;
+      const noise = (x, y, z) => {
+        const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), s = t => t * t * t * (t * (t * 6 - 15) + 10), a = s(x - ix), b = s(y - iy), c = s(z - iz), L = (p, q, t) => p + (q - p) * t;
+        const r = (i, j, k) => rnd(ix + i, iy + j, iz + k);
+        return L(L(L(r(0, 0, 0), r(1, 0, 0), a), L(r(0, 1, 0), r(1, 1, 0), a), b), L(L(r(0, 0, 1), r(1, 0, 1), a), L(r(0, 1, 1), r(1, 1, 1), a), b), c);
+      };
+      const fbm = (p, detail, rough) => {
+        let v = 0, amp = 1, sum = 0, f = 1;
+        const d = Math.max(0, Math.min(8, detail));
+        for (let i = 0; i <= 8; i++) {
+          const w = clamp01(d + 1 - i);
+          if (w <= 0) break;
+          v += amp * w * noise(p[0] * f + i * 17.3, p[1] * f + i * 9.1, p[2] * f + i * 5.7); sum += amp * w; amp *= rough; f *= 2;
+        }
+        return sum ? v / sum : 0;
+      };
+      const warp = (p, k) => k === 0 ? p : [p[0] + k * (noise(p[0] + 5.2, p[1] + 1.3, p[2]) - 0.5) * 2, p[1] + k * (noise(p[0] + 9.7, p[1] + 2.8, p[2]) - 0.5) * 2, p[2]];
+      const cell = (cx, cy, rand, w) => {
+        const a = rnd(cx, cy, 1) * 6.2831853 + w, r = rnd(cx, cy, 2);
+        return [cx + 0.5 + rand * 0.5 * Math.cos(a) * r, cy + 0.5 + rand * 0.5 * Math.sin(a) * r];
+      };
+      const voronoi = (x, y, rand, w) => {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        let f1 = 9, f2 = 9, id = [0, 0];
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+          const c = cell(ix + i, iy + j, rand, w), d = Math.hypot(c[0] - x, c[1] - y);
+          if (d < f1) { f2 = f1; f1 = d; id = [ix + i, iy + j]; } else if (d < f2) f2 = d;
+        }
+        return { f1, f2, col: [rnd(id[0], id[1], 3), rnd(id[0], id[1], 4), rnd(id[0], id[1], 5), 1] };
+      };
+      const brick = (x, y, scale, ratio, gap) => {
+        const v = y * scale, row = Math.floor(v), u = x * scale / Math.max(0.0001, ratio) + 0.5 * mod(row, 2), col = Math.floor(u), fu = (u - col) * ratio, fv = v - row, g = gap * 0.5;
+        return [fu > g && fu < ratio - g && fv > g && fv < 1 - g ? 1 : 0, rnd(col, row, 7)];
+      };
+      const mix4 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+      const MODES = ['mix', 'add', 'multiply', 'screen', 'overlay', 'subtract', 'difference', 'darken', 'lighten', 'dodge', 'burn', 'softlight'];
+      const one = (a, b, m) => m === 1 ? a + b : m === 2 ? a * b : m === 3 ? 1 - (1 - a) * (1 - b) : m === 4 ? (a < 0.5 ? 2 * a * b : 1 - 2 * (1 - a) * (1 - b)) : m === 5 ? a - b : m === 6 ? Math.abs(a - b) : m === 7 ? Math.min(a, b) : m === 8 ? Math.max(a, b)
+        : m === 9 ? (b >= 1 ? 1 : Math.min(1, a / (1 - b))) : m === 10 ? (b <= 0 ? 0 : 1 - Math.min(1, (1 - a) / b)) : m === 11 ? (1 - 2 * b) * a * a + 2 * b * a : b;
+      const hsv = (c, h, s, v) => {
+        const a = h * Math.PI / 180, C = Math.cos(a), S = Math.sin(a), l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, k = 0.57735;
+        const d = k * (c[0] + c[1] + c[2]) * (1 - C), x = [k * (c[2] - c[1]), k * (c[0] - c[2]), k * (c[1] - c[0])];
+        return [0, 1, 2].map(i => { const r = c[i] * C + x[i] * S + k * d; return clamp01((l + (r - l) * s) * v); }).concat(c[3]);
+      };
+      const ramp = (t, st) => {
+        if (t <= st[0].pos) return st[0].c;
+        for (let i = 1; i < st.length; i++) if (t <= st[i].pos) return mix4(st[i - 1].c, st[i].c, (t - st[i - 1].pos) / Math.max(0.00001, st[i].pos - st[i - 1].pos));
+        return st[st.length - 1].c;
+      };
+      const sample = (src, u, v) => {
+        if (!src || !src.data) return [0, 0, 0, 0];
+        const x = Math.floor((u - Math.floor(u)) * src.width) % src.width, y = Math.floor((v - Math.floor(v)) * src.height) % src.height, i = (y * src.width + x) * 4;
+        return [src.data[i] / 255, src.data[i + 1] / 255, src.data[i + 2] / 255, src.data[i + 3] / 255];
+      };
+      const polar = (x, y) => { const a = Math.atan2(y, x) / 6.2831853; return [a - Math.floor(a), Math.hypot(x, y) * 2, 0]; };
+      const blend = (a, b, f, m) => [0, 1, 2].map(i => clamp01(a[i] + (one(a[i], b[i], m) - a[i]) * f)).concat(a[3] + (b[3] - a[3]) * (m === 0 ? f : 0));
+      return { clamp01, mod, fbm, warp, voronoi, brick, mix4, blend, hsv, ramp, sample, polar, MODES };
+    }
+
+    static get LIB() { return `#version 300 es
+precision highp float; precision highp int;
+in vec2 vUv; out vec4 outColor;
+uniform float uTime;
+uint tHash(ivec3 p) { uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 1274126177u; h = (h ^ (h >> 13)) * 1103515245u; h = (h ^ (h >> 16)) * 2654435761u; return h ^ (h >> 15); }
+float tRnd(ivec3 p) { return float(tHash(p) >> 8) / 16777215.; }
+float tNoise(vec3 p) { vec3 f = floor(p), t = p - f; ivec3 i = ivec3(f); t = t * t * t * (t * (t * 6. - 15.) + 10.);
+return mix(mix(mix(tRnd(i), tRnd(i + ivec3(1, 0, 0)), t.x), mix(tRnd(i + ivec3(0, 1, 0)), tRnd(i + ivec3(1, 1, 0)), t.x), t.y), mix(mix(tRnd(i + ivec3(0, 0, 1)), tRnd(i + ivec3(1, 0, 1)), t.x), mix(tRnd(i + ivec3(0, 1, 1)), tRnd(i + ivec3(1, 1, 1)), t.x), t.y), t.z); }
+float tFbm(vec3 p, float detail, float rough) { float v = 0., amp = 1., sum = 0., f = 1., d = clamp(detail, 0., 8.);
+for (int i = 0; i <= 8; i++) { float w = clamp(d + 1. - float(i), 0., 1.); if (w <= 0.) break; v += amp * w * tNoise(p * f + float(i) * vec3(17.3, 9.1, 5.7)); sum += amp * w; amp *= rough; f *= 2.; }
+return sum > 0. ? v / sum : 0.; }
+vec4 tFbmCol(vec3 p, float d, float r) { return vec4(tFbm(p, d, r), tFbm(p + vec3(19.1, 7.3, 0.), d, r), tFbm(p + vec3(41.7, 63.9, 0.), d, r), 1.); }
+vec3 tWarp(vec3 p, float k) { return k == 0. ? p : p + k * 2. * vec3(tNoise(p + vec3(5.2, 1.3, 0.)) - .5, tNoise(p + vec3(9.7, 2.8, 0.)) - .5, 0.); }
+vec2 tCell(ivec2 c, float rand, float w) { float a = tRnd(ivec3(c, 1)) * 6.2831853 + w, r = tRnd(ivec3(c, 2)); return vec2(c) + .5 + rand * .5 * r * vec2(cos(a), sin(a)); }
+vec3 tVor(vec2 p, float rand, float w, out ivec2 id) { ivec2 b = ivec2(floor(p)); float f1 = 9., f2 = 9.; id = b;
+for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ivec2 c = b + ivec2(i, j); float d = distance(tCell(c, rand, w), p); if (d < f1) { f2 = f1; f1 = d; id = c; } else if (d < f2) f2 = d; }
+return vec3(f1, f2, f2 - f1); }
+vec3 tVoronoi(vec2 p, float rand, float w) { ivec2 id; return tVor(p, rand, w, id); }
+vec4 tCellCol(vec2 p, float rand, float w) { ivec2 id; tVor(p, rand, w, id); return vec4(tRnd(ivec3(id, 3)), tRnd(ivec3(id, 4)), tRnd(ivec3(id, 5)), 1.); }
+vec3 tPolar(vec2 p) { return vec3(p == vec2(0.) ? 0. : fract(atan(p.y, p.x) / 6.2831853), length(p) * 2., 0.); }
+float tMod(float a, float b) { return b == 0. ? 0. : a - b * floor(a / b); }
+float tDiv(float a, float b) { return b == 0. ? 0. : a / b; }
+float tCheck(vec2 p) { return tMod(floor(p.x) + floor(p.y), 2.); }
+vec2 tBrick(vec2 p, float s, float ratio, float gap) { float v = p.y * s, row = floor(v), u = p.x * s / max(.0001, ratio) + .5 * tMod(row, 2.), col = floor(u), fu = (u - col) * ratio, fv = v - row, g = gap * .5;
+return vec2(fu > g && fu < ratio - g && fv > g && fv < 1. - g ? 1. : 0., tRnd(ivec3(int(col), int(row), 7))); }
+vec3 tMap(vec3 p, vec2 o, float a, vec2 s) { vec2 q = (p.xy - .5) * s; float c = cos(a), n = sin(a); return vec3(c * q.x - n * q.y + .5 + o.x, n * q.x + c * q.y + .5 + o.y, p.z); }
+vec3 tTwirl(vec3 p, float a, float r) { vec2 q = p.xy - .5; float k = max(0., 1. - length(q) / max(.0001, r)); a *= k * k; float c = cos(a), n = sin(a); return vec3(c * q.x - n * q.y + .5, n * q.x + c * q.y + .5, p.z); }
+vec3 tMirror(vec3 p) { vec2 f = fract(p.xy), o = floor(p.xy); return vec3(tMod(o.x, 2.) == 1. ? 1. - f.x : f.x, tMod(o.y, 2.) == 1. ? 1. - f.y : f.y, p.z); }
+vec4 tRamp(float t, float pos[8], vec4 col[8], int n) { if (t <= pos[0]) return col[0]; for (int i = 1; i < n; i++) if (t <= pos[i]) return mix(col[i - 1], col[i], (t - pos[i - 1]) / max(.00001, pos[i] - pos[i - 1])); return col[n - 1]; }
+float tOne(float a, float b, int m) { return m == 1 ? a + b : m == 2 ? a * b : m == 3 ? 1. - (1. - a) * (1. - b) : m == 4 ? (a < .5 ? 2. * a * b : 1. - 2. * (1. - a) * (1. - b)) : m == 5 ? a - b : m == 6 ? abs(a - b) : m == 7 ? min(a, b) : m == 8 ? max(a, b) : m == 9 ? (b >= 1. ? 1. : min(1., a / (1. - b))) : m == 10 ? (b <= 0. ? 0. : 1. - min(1., (1. - a) / b)) : m == 11 ? (1. - 2. * b) * a * a + 2. * b * a : b; }
+vec4 tBlend(vec4 a, vec4 b, float f, int m) { return vec4(clamp(mix(a.rgb, vec3(tOne(a.r, b.r, m), tOne(a.g, b.g, m), tOne(a.b, b.b, m)), f), 0., 1.), m == 0 ? mix(a.a, b.a, f) : a.a); }
+vec4 tBright(vec4 c, float b, float k) { return vec4(clamp((c.rgb - .5) * (1. + k) + .5 + b, 0., 1.), c.a); }
+vec4 tHsv(vec4 c, float h, float s, float v) { float a = radians(h), l = dot(c.rgb, vec3(.2126, .7152, .0722)); vec3 k = vec3(.57735), r = c.rgb * cos(a) + cross(k, c.rgb) * sin(a) + k * dot(k, c.rgb) * (1. - cos(a)); return vec4(clamp(mix(vec3(l), r, s) * v, 0., 1.), c.a); }
+vec4 tInvert(vec4 c) { return vec4(1. - c.rgb, c.a); }
+vec4 tSteps(vec4 c, float n) { n = max(2., floor(n)); return vec4(min(vec3(n - 1.), floor(c.rgb * n)) / (n - 1.), c.a); }
+vec4 tUnpre(vec4 c) { return c.a > 0. ? vec4(c.rgb / c.a, c.a) : vec4(0.); }
+vec4 tOut(vec4 c, float a) { a = clamp(c.a * a, 0., 1.); return vec4(clamp(c.rgb, 0., 1.) * a, a); }
+`; }
+  }
+
+  // The document's textures as canvases, made when asked for and kept while
+  // nothing changed. Animated ones follow `time` (seconds).
+  class TextureStore {
+    constructor(doc) { this.doc = doc; this.time = 0; this.made = new Map(); this.busy = new Set(); }
+
+    static of(doc) { return doc._textures || (doc._textures = new TextureStore(doc)); }
+
+    find(id) { return id ? (this.doc.textures || []).find(t => t.id === id) || null : null; }
+    isLive(id) { const t = this.find(id); return !!t && TextureGraph.isLive(t, this.doc.textures); }
+
+    // { canvas } or null. node: preview of one node of the graph.
+    canvas(id, node = null, size = 0) {
+      const tex = this.find(id), key = id + '|' + (node || '') + '|' + size;
+      if (!tex || this.busy.has(id)) return null; // a texture that uses itself stays empty there
+      this.busy.add(id);
+      try {
+        const order = TextureGraph.order(tex, node), live = order.some(n => TextureGraph.defs()[n.type].live);
+        const pics = {};
+        let sig = size + JSON.stringify([order.map(n => [n.id, n.type, n.params]), tex.links, tex.size]) + (live ? this.time.toFixed(3) : '');
+        for (const n of order) {
+          const kind = TextureGraph.defs()[n.type].sampler;
+          if (!kind) continue;
+          const pic = kind === 'texture' ? this.canvas(n.params.src) : this.image(n.params.src);
+          pics[n.id] = pic;
+          sig += '|' + (pic ? (pic._ver || 0) + ':' + (pic.naturalWidth || pic.width) : '-');
+        }
+        const gl = GLKit.get();
+        let m = this.made.get(key);
+        if (!m) this.made.set(key, m = { canvas: document.createElement('canvas'), sig: null });
+        sig += gl ? 'g' + gl.generation : 'c';
+        if (m.sig === sig) return m.canvas;
+        m.sig = sig;
+        const px = size || tex.size;
+        if (!gl || !this.paint(gl, tex, node, px, pics, m.canvas)) this.cpu(tex, node, Math.min(px, 128), pics, m.canvas);
+        return m.canvas;
+      } finally { this.busy.delete(id); }
+    }
+
+    paint(gl, tex, node, px, pics, out) {
+      const prog = TextureGraph.compile(tex, node), values = { uTime: this.time };
+      for (const [k, f] of Object.entries(prog.uni)) values[k] = f();
+      for (const s of prog.samplers) values[s.name] = pics[s.node.id] || TextureStore.blank();
+      return gl.paint(prog.frag, px, px, values, out);
+    }
+
+    cpu(tex, node, px, pics, out) {
+      const data = {};
+      for (const [id, pic] of Object.entries(pics)) {
+        if (!pic) continue;
+        const c = document.createElement('canvas'), w = Math.min(256, pic.naturalWidth || pic.width), h = Math.min(256, pic.naturalHeight || pic.height);
+        c.width = w; c.height = h;
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(pic, 0, 0, w, h);
+        try { data[id] = x.getImageData(0, 0, w, h); } catch (e) { /* a picture from another site */ }
+      }
+      const at = TextureGraph.evaluator(tex, this.time, data, node), img = new ImageData(px, px);
+      for (let y = 0, i = 0; y < px; y++) for (let x = 0; x < px; x++, i += 4) { const c = at((x + 0.5) / px, (y + 0.5) / px); img.data[i] = c[0] * 255 + 0.5; img.data[i + 1] = c[1] * 255 + 0.5; img.data[i + 2] = c[2] * 255 + 0.5; img.data[i + 3] = c[3] * 255 + 0.5; }
+      out.width = out.height = px;
+      out.getContext('2d').putImageData(img, 0, 0);
+      out._ver = (out._ver || 0) + 1;
+    }
+
+    // Built-in pictures for effects: soft noise spread over 0..1, and film grain.
+    static noise() {
+      if (!TextureStore._own) {
+        const n = TextureGraph.node, L = (from, fromPort, to, toPort) => ({ from, fromPort, to, toPort });
+        TextureStore._own = new TextureStore({ textures: TextureGraph.clean([{ id: 'noise', name: 'noise', size: 256, nodes: [n('noise', 'n', 0, 0, { scale: 6, detail: 4 }), n('range', 'r', 0, 0, { a0: 0.28, a1: 0.72 }), n('output', 'out', 0, 0)], links: [L('n', 'val', 'r', 'v'), L('r', 'val', 'out', 'col')] }]), findSpriteById: () => null });
+      }
+      return TextureStore._own.canvas('noise');
+    }
+    static grain() {
+      if (!TextureStore._grain) {
+        const c = TextureStore._grain = document.createElement('canvas');
+        c.width = c.height = 256;
+        const x = c.getContext('2d'), d = x.createImageData(256, 256);
+        let r = 12345;
+        for (let i = 0; i < d.data.length; i += 4) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = r >>> 24; d.data[i + 3] = 255; }
+        x.putImageData(d, 0, 0);
+      }
+      return TextureStore._grain;
+    }
+
+    static blank() {
+      if (!TextureStore._blank) { TextureStore._blank = document.createElement('canvas'); TextureStore._blank.width = TextureStore._blank.height = 1; TextureStore._blank.getContext('2d'); }
+      return TextureStore._blank;
+    }
+
+    // src: 'sprite:<id>' of an image sprite, or a data: URL.
+    image(src) {
+      let url = String(src || '');
+      if (url.startsWith('sprite:')) { const sp = this.doc.findSpriteById(url.slice(7)); url = sp && sp.type === 'image' ? sp.imageUrl || '' : ''; }
+      if (!/^data:image\//i.test(url)) return null; // others would taint the canvas
+      const all = TextureStore._images || (TextureStore._images = new Map());
+      let img = all.get(url);
+      if (!img) {
+        img = new Image();
+        img.onload = () => { img._ready = true; if (TextureStore.onLoad) TextureStore.onLoad(); };
+        img.src = url;
+        all.set(url, img);
+      }
+      return img._ready && img.naturalWidth ? img : null;
+    }
+
+    // Brightness at a point (value links: "텍스처 밝기").
+    sample(id, u, v) {
+      const tex = this.find(id);
+      if (!tex) return 0;
+      const live = this.isLive(id), sig = JSON.stringify([tex.nodes, tex.links]);
+      if (!this._at || this._at.id !== id || this._at.sig !== sig || (live && this._at.t !== this.time)) this._at = { id, sig, t: this.time, f: TextureGraph.evaluator(tex, this.time, {}) };
+      const c = this._at.f(u - Math.floor(u), v - Math.floor(v));
+      return (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722) * c[3];
+    }
+  }
+
+  // ==========================================================================
+  // Screen effects: modules (category 'effect') that work on a finished
+  // picture - a sprite, a whole layer, or the whole screen. The picture is
+  // drawn on a canvas a little larger than its box, every effect changes it in
+  // turn, and the result is put in place. Masks and blends use Canvas 2D;
+  // moving and dissolving pixels use GLKit (skipped without WebGL).
+  // ==========================================================================
+  class ScreenFx {
+    static is(type) { return String(type || '').startsWith('fx_'); }
+
+    // The effects that show now, with how strongly (0..1, see "서서히 바뀌는 시간").
+    static active(mods, host, preview) {
+      const out = [];
+      for (const m of mods || []) {
+        if (!ScreenFx.is(m.type) || m.enabled === false) continue;
+        const k = preview && host && host._fxK && host._fxK[m.id] !== undefined ? host._fxK[m.id] : 1;
+        if (k > 0 || (m.type === 'fx_dissolve' && (m.params || {}).dir === 'in')) out.push({ m, p: m.params || {}, k });
+      }
+      return out;
+    }
+
+    static num(v, d) { const n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : d; }
+
+    // How far effects reach outside the box.
+    static reach(list) {
+      let r = 0;
+      const n = ScreenFx.num;
+      for (const { m, p } of list) {
+        if (m.type === 'fx_glow' && p.kind !== 'inner') r += n(p.blur, 16) * 2 + Math.max(Math.abs(n(p.dx, 0)), Math.abs(n(p.dy, 0)));
+        else if (m.type === 'fx_displace') r += Math.abs(n(p.strength, 20));
+        else if (m.type === 'fx_blur') r += Math.abs(n(p.size, 12));
+        else if (m.type === 'fx_bloom') r += n(p.size, 24) * 2;
+        else if (m.type === 'fx_chromatic') r += Math.abs(n(p.amount, 4));
+      }
+      return Math.min(400, Math.ceil(r));
+    }
+
+    // draw(ctx): paints the plain picture around (0, 0) (w x h).
+    // env: { renderer, sprite, layer } for masks made of other sprites.
+    static paint(ctx, w, h, list, env, draw) {
+      const pad = ScreenFx.reach(list) + 2 + (env.pad || 0), t = ctx.getTransform();
+      const W = w + pad * 2, H = h + pad * 2;
+      let k = Math.max(0.25, Math.min(3, Math.hypot(t.a, t.b) || 1));
+      k = Math.min(k, 4096 / W, 4096 / H);
+      const pool = ScreenFx._pool || (ScreenFx._pool = []), taken = [];
+      const take = () => {
+        const c = pool.pop() || document.createElement('canvas'), pw = Math.max(1, Math.ceil(W * k)), ph = Math.max(1, Math.ceil(H * k));
+        c.width = pw; c.height = ph; // also clears it
+        c._ver = (c._ver || 0) + 1;
+        taken.push(c);
+        const x = c.getContext('2d');
+        x.setTransform(k, 0, 0, k, c.width / 2, c.height / 2);
+        return x;
+      };
+      const flat = (x, f) => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); f(x); x.restore(); };
+      const g = { w, h, W, H, k, take, flat, env, time: env.renderer.fxTime() };
+      try {
+        let x = take();
+        x.save(); draw(x); x.restore();
+        for (const e of list) { const f = ScreenFx[e.m.type]; if (f) x = f(x, e.p, e.k, g, e.m) || x; }
+        ctx.drawImage(x.canvas, -W / 2, -H / 2, W, H);
+      } finally { for (const c of taken) if (pool.length < 8) pool.push(c); }
+    }
+
+    // A texture (or the built-in noise when none is chosen) for an effect.
+    static texture(g, id, plain = false) {
+      if (typeof TextureStore === 'undefined') return null;
+      return (id && TextureStore.of(g.env.renderer.doc).canvas(id)) || (plain ? null : TextureStore.noise());
+    }
+
+    // Lay a texture over the box: size 1 = the box's longer side.
+    static lay(x, pic, p, g) {
+      const n = ScreenFx.num, s = Math.max(g.w, g.h) / pic.width * (n(p.texScale, 1) || 0.001), pt = x.createPattern(pic, 'repeat');
+      pt.setTransform(new DOMMatrix().translateSelf(n(p.texX, 0), n(p.texY, 0)).rotateSelf(n(p.texRot, 0)).scaleSelf(s, s).translateSelf(-pic.width / 2, -pic.height / 2));
+      x.fillStyle = pt;
+      x.fillRect(-g.W / 2, -g.H / 2, g.W, g.H);
+    }
+
+    // Brightness of a picture as its opacity.
+    static luma(pic, out) {
+      const gl = GLKit.get();
+      if (gl && gl.paint('#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uSrc;\nvoid main() { vec4 c = texture(uSrc, vUv); o = vec4(0., 0., 0., dot(c.rgb, vec3(.2126, .7152, .0722))); }', pic.width, pic.height, { uSrc: { image: pic, flat: true } }, out)) return out;
+      out.width = pic.width; out.height = pic.height;
+      const x = out.getContext('2d');
+      x.drawImage(pic, 0, 0);
+      const d = x.getImageData(0, 0, out.width, out.height);
+      for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = (d.data[i] * 0.2126 + d.data[i + 1] * 0.7152 + d.data[i + 2] * 0.0722) * d.data[i + 3] / 255;
+      x.putImageData(d, 0, 0);
+      return out;
+    }
+
+    // Another sprite's picture, where it is relative to this one.
+    static other(x, sp, g) {
+      const me = g.env.sprite, R = g.env.renderer;
+      if (me) {
+        const v = R.mode === 'preview' ? me.runtime : me, rot = (v.rotation || 0) + (R.mode === 'preview' ? me.runtime.tiltAngle || 0 : 0);
+        x.scale(1 / (v.scaleX || 0.0001), 1 / (v.scaleY || 0.0001));
+        x.rotate(-rot * Math.PI / 180);
+        x.translate(-v.x, -v.y);
+      } else x.translate(-R.doc.width / 2, -R.doc.height / 2);
+      R.drawSprite(x, sp);
+    }
+
+    // ---- the effects: (picture, settings, strength, geometry) -> picture ----
+    static fx_mask(x, p, k, g) {
+      const n = ScreenFx.num, m = g.take(), src = p.source || 'sprite', feather = Math.max(0, n(p.feather, 0));
+      m.save();
+      if (feather) m.filter = `blur(${feather * g.k}px)`;
+      if (src === 'sprite') {
+        const list = g.env.layer ? g.env.layer.sprites : [], doc = g.env.renderer.doc;
+        const sp = p.targetSpriteId ? doc.findSpriteById(p.targetSpriteId) : list[list.indexOf(g.env.sprite) - 1];
+        if (!sp || sp === g.env.sprite || !sp.visible || ScreenFx._deep > 4) { m.restore(); return x; } // nothing to cut with
+        ScreenFx._deep = (ScreenFx._deep || 0) + 1;
+        try { ScreenFx.other(m, sp, g); } finally { ScreenFx._deep--; }
+      } else if (src === 'texture') {
+        const pic = ScreenFx.texture(g, p.texture);
+        if (!pic) { m.restore(); return x; }
+        const c = p.use === 'alpha' ? pic : ScreenFx.luma(pic, ScreenFx._luma || (ScreenFx._luma = document.createElement('canvas')));
+        ScreenFx.lay(m, c, p, g);
+      } else if (src === 'gradient') {
+        const a = n(p.angle, 90) * Math.PI / 180, l = Math.abs(Math.cos(a)) * g.w / 2 + Math.abs(Math.sin(a)) * g.h / 2;
+        const gr = p.round ? m.createRadialGradient(0, 0, 0, 0, 0, Math.hypot(g.w, g.h) / 2) : m.createLinearGradient(-Math.cos(a) * l, -Math.sin(a) * l, Math.cos(a) * l, Math.sin(a) * l);
+        const c0 = Math.max(0, Math.min(1, n(p.from, 0) / 100)), c1 = Math.max(0, Math.min(1, n(p.to, 100) / 100));
+        gr.addColorStop(Math.min(c0, c1), c0 <= c1 ? '#000' : 'rgba(0,0,0,0)');
+        gr.addColorStop(Math.max(c0, c1), c0 <= c1 ? 'rgba(0,0,0,0)' : '#000');
+        m.fillStyle = gr;
+        m.fillRect(-g.W / 2, -g.H / 2, g.W, g.H);
+      } else m.fillRect(-g.W / 2, -g.H / 2, g.W, g.H); // the whole picture: only its opacity
+      m.restore();
+      const s = Math.max(0, Math.min(1, n(p.amount, 100) / 100 * k)), out = p.mode === 'out', al = Math.max(0, Math.min(1, n(p.alpha, 100) / 100));
+      const y = g.take();
+      g.flat(y, c => {
+        // masked part (strength s) + the untouched rest (1 - s)
+        c.globalAlpha = al * s;
+        c.drawImage(x.canvas, 0, 0);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = out ? 'destination-out' : 'destination-in';
+        c.drawImage(m.canvas, 0, 0);
+        if (s < 1) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - s; c.drawImage(x.canvas, 0, 0); }
+      });
+      return y;
+    }
+
+    static fx_overlay(x, p, k, g) {
+      const pic = ScreenFx.texture(g, p.texture);
+      if (!pic) return x;
+      const o = g.take();
+      ScreenFx.lay(o, pic, p, g);
+      g.flat(o, c => { c.globalCompositeOperation = 'destination-in'; c.drawImage(x.canvas, 0, 0); });
+      const y = g.take();
+      g.flat(y, c => {
+        c.drawImage(x.canvas, 0, 0);
+        c.globalAlpha = Math.max(0, Math.min(1, ScreenFx.num(p.opacity, 60) / 100 * k));
+        c.globalCompositeOperation = p.blend || 'overlay';
+        c.drawImage(o.canvas, 0, 0);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'destination-in'; // edges keep their softness
+        c.drawImage(x.canvas, 0, 0);
+      });
+      return y;
+    }
+
+    static shade(x, g, frag, values) {
+      const gl = GLKit.get();
+      if (!gl) return x;
+      const y = g.take();
+      x.canvas._ver++;
+      return gl.paint(`#version 300 es\nprecision highp float; in vec2 vUv; out vec4 outColor; uniform sampler2D uSrc;\n` + frag, x.canvas.width, x.canvas.height, Object.assign({ uSrc: { image: x.canvas, wrap: 'clamp', flat: true } }, values), y.canvas) ? y : x;
+    }
+
+    // From a place on the picture to the texture laid over the box.
+    static texUniforms(p, g) {
+      const n = ScreenFx.num, s = Math.max(g.w, g.h) * (n(p.texScale, 1) || 0.001);
+      return { uMap: [g.W / s, g.H / s, n(p.texX, 0) / s, n(p.texY, 0) / s], uRot: n(p.texRot, 0) * Math.PI / 180 };
+    }
+    static get TEX() { return 'uniform sampler2D uTex; uniform vec4 uMap; uniform float uRot;\nfloat tex(vec2 uv, vec2 off) { vec2 q = (uv - .5) * uMap.xy - uMap.zw; float c = cos(uRot), s = sin(uRot); q = vec2(c * q.x + s * q.y, c * q.y - s * q.x) + .5 + off; vec4 t = texture(uTex, q); return dot(t.rgb, vec3(.2126, .7152, .0722)); }\n'; }
+
+    static fx_displace(x, p, k, g) {
+      const pic = ScreenFx.texture(g, p.texture), s = ScreenFx.num(p.strength, 20) * k * g.k;
+      if (!pic || !s) return x;
+      const dir = p.dir || 'both';
+      return ScreenFx.shade(x, g, ScreenFx.TEX + 'uniform vec2 uAmt;\nvoid main() { vec2 d = vec2(tex(vUv, vec2(0.)), tex(vUv, vec2(.37, .61))) * 2. - 1.; vec2 uv = vUv + d * uAmt; outColor = uv == clamp(uv, 0., 1.) ? texture(uSrc, uv) : vec4(0.); }',
+        Object.assign({ uTex: { image: pic, wrap: 'mirror' }, uAmt: [dir === 'y' ? 0 : s / x.canvas.width, dir === 'x' ? 0 : s / x.canvas.height] }, ScreenFx.texUniforms(p, g)));
+    }
+
+    static fx_dissolve(x, p, k, g) {
+      const pic = ScreenFx.texture(g, p.texture), n = ScreenFx.num, at = Math.max(0, Math.min(1, n(p.progress, 50) / 100)) * k, t = p.dir === 'in' ? 1 - (n(p.progress, 50) >= 100 ? k : at) : at;
+      if (t <= 0) return x;
+      if (t >= 1) return g.take();
+      if (!pic || !GLKit.get()) { const y = g.take(); g.flat(y, c => { c.globalAlpha = 1 - t; c.drawImage(x.canvas, 0, 0); }); return y; }
+      const h = String(p.edgeColor || '#fbbf24'), rgb = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255 || 0);
+      return ScreenFx.shade(x, g, ScreenFx.TEX + 'uniform float uAt, uSoft, uEdge; uniform vec3 uCol;\nvoid main() { vec4 c = texture(uSrc, vUv); float v = tex(vUv, vec2(0.)), at = mix(-uSoft - uEdge, 1. + uSoft, uAt), keep = smoothstep(at - uSoft, at + uSoft + .0001, v), rim = uEdge > 0. ? 1. - smoothstep(at, at + uEdge, v) : 0.; outColor = vec4(mix(c.rgb, uCol * c.a, rim), c.a) * keep; }',
+        Object.assign({ uTex: { image: pic, wrap: 'mirror' }, uAt: t, uSoft: Math.max(0, n(p.soft, 4)) / 200, uEdge: Math.max(0, n(p.edge, 8)) / 100, uCol: rgb }, ScreenFx.texUniforms(p, g)));
+    }
+
+    static fx_color(x, p, k, g) {
+      const rgb = (h, d) => { h = /^#[0-9a-f]{6}/i.test(h) ? h : d; return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
+      return ScreenFx.shade(x, g, 'uniform vec3 uA, uB, uC; uniform float uK;\nvoid main() { vec4 c = texture(uSrc, vUv); vec3 q = c.a > 0. ? c.rgb / c.a : vec3(0.); float l = dot(q, vec3(.2126, .7152, .0722)); vec3 m = l < .5 ? mix(uA, uB, l * 2.) : mix(uB, uC, l * 2. - 1.); outColor = vec4(mix(q, m, uK) * c.a, c.a); }',
+        { uA: rgb(p.dark, '#1e1b4b'), uB: rgb(p.mid, '#db2777'), uC: rgb(p.light, '#fde68a'), uK: Math.max(0, Math.min(1, ScreenFx.num(p.amount, 100) / 100 * k)) });
+    }
+
+    static fx_glow(x, p, k, g) {
+      const n = ScreenFx.num, blur = Math.max(0, n(p.blur, 16)) * g.k, dx = n(p.dx, 0) * g.k, dy = n(p.dy, p.kind === 'shadow' || !p.kind ? 8 : 0) * g.k, al = Math.max(0, Math.min(1, n(p.opacity, 60) / 100 * k)), inner = p.kind === 'inner';
+      const s = g.take(), y = g.take();
+      // the shape (or, inside, everything around it) in one colour
+      g.flat(s, c => { c.fillStyle = p.color || '#000000'; if (inner) { c.fillRect(0, 0, s.canvas.width, s.canvas.height); c.globalCompositeOperation = 'destination-out'; c.drawImage(x.canvas, 0, 0); } else { c.drawImage(x.canvas, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillRect(0, 0, s.canvas.width, s.canvas.height); } });
+      g.flat(y, c => {
+        if (inner) c.drawImage(x.canvas, 0, 0);
+        c.save();
+        c.globalAlpha = al;
+        if (inner) c.globalCompositeOperation = 'source-atop';
+        if (blur) c.filter = `blur(${blur / 2}px)`;
+        // a glow is laid twice: bright near the edge
+        for (let i = 0; i < (p.kind === 'glow' ? 2 : 1); i++) c.drawImage(s.canvas, dx, dy);
+        c.restore();
+        if (!inner) c.drawImage(x.canvas, 0, 0);
+      });
+      return y;
+    }
+
+    static fx_blur(x, p, k, g) {
+      const len = ScreenFx.num(p.size, 12) * g.k * k, y = g.take();
+      if (Math.abs(len) < 0.5) return x;
+      if ((p.kind || 'mosaic') === 'mosaic') {
+        const cw = x.canvas.width, ch = x.canvas.height, sw = Math.max(1, Math.round(cw / Math.abs(len))), sh = Math.max(1, Math.round(ch / Math.abs(len))), t = g.take();
+        g.flat(t, c => { c.imageSmoothingQuality = 'high'; c.drawImage(x.canvas, 0, 0, sw, sh); });
+        g.flat(y, c => { c.imageSmoothingEnabled = false; c.drawImage(t.canvas, 0, 0, sw, sh, 0, 0, cw, ch); });
+        return y;
+      }
+      const a = ScreenFx.num(p.angle, 0) * Math.PI / 180, n = Math.min(24, Math.max(3, Math.ceil(Math.abs(len) / 2)));
+      g.flat(y, c => { c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 / n; for (let i = 0; i < n; i++) { const t = (i / (n - 1) - 0.5) * len; c.drawImage(x.canvas, Math.cos(a) * t, Math.sin(a) * t); } });
+      return y;
+    }
+
+    static fx_vignette(x, p, k, g) {
+      const n = ScreenFx.num, r = Math.hypot(g.w, g.h) / 2, gr = x.createRadialGradient(0, 0, r * Math.max(0, Math.min(0.99, n(p.size, 45) / 100)), 0, 0, r);
+      const col = /^#[0-9a-f]{6}/i.test(p.color) ? p.color.slice(0, 7) : '#000000';
+      gr.addColorStop(0, col + '00'); gr.addColorStop(1, col);
+      x.save();
+      x.globalCompositeOperation = 'source-atop';
+      x.globalAlpha = Math.max(0, Math.min(1, n(p.amount, 60) / 100 * k));
+      x.fillStyle = gr;
+      x.fillRect(-g.W / 2, -g.H / 2, g.W, g.H);
+      x.restore();
+      return x;
+    }
+
+    static fx_grain(x, p, k, g) {
+      if (typeof TextureStore === 'undefined') return x;
+      const pic = TextureStore.grain(), n = ScreenFx.num, o = g.take(), s = Math.max(0.25, n(p.size, 1)), f = p.still ? 0 : Math.floor(g.time * 18);
+      const pt = o.createPattern(pic, 'repeat');
+      pt.setTransform(new DOMMatrix().translateSelf((f * 97) % 256 * s, (f * 57) % 256 * s).scaleSelf(s, s));
+      o.fillStyle = pt;
+      o.fillRect(-g.W / 2, -g.H / 2, g.W, g.H);
+      g.flat(o, c => { c.globalCompositeOperation = 'destination-in'; c.drawImage(x.canvas, 0, 0); });
+      g.flat(x, c => { c.globalCompositeOperation = 'overlay'; c.globalAlpha = Math.max(0, Math.min(1, n(p.amount, 25) / 100 * k)); c.drawImage(o.canvas, 0, 0); });
+      return x;
+    }
+
+    static fx_chromatic(x, p, k, g) {
+      const a = ScreenFx.num(p.amount, 4) * k * g.k;
+      if (!a) return x;
+      return ScreenFx.shade(x, g, 'uniform vec2 uAmt; uniform float uRound;\nvoid main() { vec2 d = uRound > .5 ? (vUv - .5) * 2. * uAmt : vec2(uAmt.x, 0.); vec4 r = texture(uSrc, vUv + d), m = texture(uSrc, vUv), b = texture(uSrc, vUv - d); outColor = vec4(r.r, m.g, b.b, max(m.a, max(r.a, b.a))); }',
+        { uAmt: [a / x.canvas.width, a / x.canvas.height], uRound: p.dir === 'side' ? 0 : 1 });
+    }
+
+    static fx_bloom(x, p, k, g) {
+      const n = ScreenFx.num, b = g.take(), size = Math.max(1, n(p.size, 24)) * g.k, at = Math.max(0, Math.min(0.99, n(p.at, 60) / 100));
+      const bright = ScreenFx.shade(x, g, 'uniform float uAt;\nvoid main() { vec4 c = texture(uSrc, vUv); float l = dot(c.rgb, vec3(.2126, .7152, .0722)); outColor = c * smoothstep(uAt, 1., l); }', { uAt: at });
+      if (bright === x) return x;
+      g.flat(b, c => { c.filter = `blur(${size / 2}px)`; c.drawImage(bright.canvas, 0, 0); });
+      g.flat(x, c => { c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.max(0, Math.min(1, n(p.amount, 80) / 100 * k)); c.drawImage(b.canvas, 0, 0); });
+      return x;
+    }
+
+    // ---- old files ----
+    // The mask module and mask fields of older versions, as an fx_mask.
+    static fromOldMask(type, p) {
+      const n = ScreenFx.num, v = Math.max(0, Math.min(100, n(p.intensity, 100))), inv = p.invert === true || p.invert === 'true';
+      const base = { condition: p.condition || 'always', feather: Math.max(0, n(p.feather, 0)), targetSpriteId: p.targetSpriteId || '' };
+      if (type === 'clip' || type === 'invert') return Object.assign(base, { source: 'sprite', mode: type === 'invert' || inv ? 'out' : 'in', alpha: v });
+      return Object.assign(base, { source: 'whole', mode: 'in', alpha: (type === 'black') !== inv ? 100 - v : v });
+    }
+  }
+
+  // ==========================================================================
+  // 3D models (sprite type 'model3d'): reads GLB, glTF with its data inside,
+  // and OBJ; draws through GLKit into a 2D canvas, so layers, masks and
+  // effects work on it like on any other sprite. The files are in doc.models
+  // (Map: id -> { id, name, format, src }), a sprite names one in `model`.
+  // ==========================================================================
+  class Model3D {
+    static formats() { return ['glb', 'gltf', 'obj']; }
+
+    // Files are untrusted: only known fields, only embedded data.
+    static clean(list) {
+      const out = [];
+      for (const m of Array.isArray(list) ? list : []) {
+        if (!m || typeof m !== 'object' || !/^[A-Za-z0-9_-]{1,64}$/.test(String(m.id))) continue;
+        const src = typeof m.src === 'string' && /^data:[a-z0-9.+/-]*;base64,/i.test(m.src) ? m.src : '';
+        out.push({ id: String(m.id), name: String(m.name || '3D 모델').slice(0, 200), format: Model3D.formats().includes(m.format) ? m.format : 'glb', src });
+      }
+      return out;
+    }
+
+    static bytes(src) {
+      const b = atob(src.slice(src.indexOf(',') + 1)), out = new Uint8Array(b.length);
+      for (let i = 0; i < b.length; i++) out[i] = b.charCodeAt(i);
+      return out;
+    }
+
+    // The model of an asset, read once: { parts, nodes, roots, anims, size,
+    // centre, notes, triangles } or { error }.
+    static of(asset) {
+      const all = Model3D._all || (Model3D._all = new Map()), key = asset.id;
+      let e = all.get(key);
+      if (!e || e.src !== asset.src) {
+        if (e) Model3D.free(e.model);
+        e = { src: asset.src };
+        try { e.model = Model3D.read(Model3D.bytes(asset.src), asset.format); } catch (err) { e.model = { error: String((err && err.message) || err) }; }
+        all.set(key, e);
+        if (all.size > 16) { const [k, old] = all.entries().next().value; Model3D.free(old.model); all.delete(k); }
+      }
+      return e.model;
+    }
+
+    static free(model) {
+      const kit = GLKit.get();
+      for (const p of model.parts || []) { if (kit && p.gpu && p.gpu.gen === kit.generation) { for (const b of p.gpu.buffers) kit.gl.deleteBuffer(b); kit.gl.deleteVertexArray(p.gpu.vao); } p.gpu = null; }
+    }
+
+    // ---- reading ----
+    static read(bytes, format) {
+      const m = format === 'obj' ? Model3D.readObj(new TextDecoder().decode(bytes)) : Model3D.readGltf(bytes);
+      m.triangles = m.parts.reduce((n, p) => n + p.count / 3, 0);
+      if (!m.parts.length) throw new Error('그릴 수 있는 면이 없습니다.' + (m.notes.length ? ' ' + m.notes.join(' ') : ''));
+      // The box around everything at rest decides the camera.
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const { part, world } of Model3D.pose(m, -1, 0)) {
+        const a = part.pos;
+        for (let i = 0; i < a.length; i += 3) for (let k = 0; k < 3; k++) {
+          const v = world[k] * a[i] + world[4 + k] * a[i + 1] + world[8 + k] * a[i + 2] + world[12 + k];
+          if (v < lo[k]) lo[k] = v;
+          if (v > hi[k]) hi[k] = v;
+        }
+      }
+      if (!lo.concat(hi).every(isFinite)) throw new Error('꼭짓점 값이 잘못되었습니다.');
+      m.centre = lo.map((v, k) => (v + hi[k]) / 2);
+      m.size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 || 1;
+      return m;
+    }
+
+    static readObj(text) {
+      const v = [], vt = [], vn = [], pos = [], uv = [], nor = [];
+      const at = (list, i, n) => { i = parseInt(i, 10); i = i < 0 ? list.length / n + i : i - 1; return i >= 0 && i * n < list.length ? i * n : -1; };
+      for (const line of text.replace(/\\\r?\n/g, ' ').split(/\r?\n/)) {
+        const p = line.trim().split(/\s+/);
+        if (p[0] === 'v') v.push(+p[1] || 0, +p[2] || 0, +p[3] || 0);
+        else if (p[0] === 'vt') vt.push(+p[1] || 0, 1 - (+p[2] || 0));
+        else if (p[0] === 'vn') vn.push(+p[1] || 0, +p[2] || 0, +p[3] || 0);
+        else if (p[0] === 'f') {
+          const c = p.slice(1).map(s => { const [a, b, n] = s.split('/'); return [at(v, a, 3), b ? at(vt, b, 2) : -1, n ? at(vn, n, 3) : -1]; });
+          if (c.length < 3 || c.some(x => x[0] < 0)) continue;
+          for (let i = 1; i < c.length - 1; i++) for (const q of [c[0], c[i], c[i + 1]]) {
+            pos.push(v[q[0]], v[q[0] + 1], v[q[0] + 2]);
+            if (q[1] >= 0) uv.push(vt[q[1]], vt[q[1] + 1]); else uv.push(NaN, NaN);
+            if (q[2] >= 0) nor.push(vn[q[2]], vn[q[2] + 1], vn[q[2] + 2]); else nor.push(NaN, NaN, NaN);
+          }
+        }
+      }
+      const parts = pos.length ? [Model3D.part({ pos: new Float32Array(pos), uv: uv.some(isNaN) ? null : new Float32Array(uv), nor: nor.some(isNaN) ? null : new Float32Array(nor), mat: {} })] : [];
+      return { parts, nodes: [{ parts: [0], kids: [], t: [0, 0, 0], r: [0, 0, 0, 1], s: [1, 1, 1] }], roots: [0], anims: [], notes: [] };
+    }
+
+    // Fills in what a mesh lacks: flat normals, a flat projection for textures.
+    static part(p) {
+      const a = p.pos;
+      if (!p.nor) {
+        if (p.index) { // one corner per face corner
+          const pick = (src, n) => { if (!src) return null; const out = new Float32Array(p.index.length * n); for (let i = 0; i < p.index.length; i++) for (let k = 0; k < n; k++) out[i * n + k] = src[p.index[i] * n + k]; return out; };
+          return Model3D.part({ pos: pick(p.pos, 3), uv: pick(p.uv, 2), col: pick(p.col, 4), nor: null, index: null, mat: p.mat });
+        }
+        p.nor = new Float32Array(a.length);
+        for (let i = 0; i + 8 < a.length; i += 9) {
+          const x1 = a[i + 3] - a[i], y1 = a[i + 4] - a[i + 1], z1 = a[i + 5] - a[i + 2], x2 = a[i + 6] - a[i], y2 = a[i + 7] - a[i + 1], z2 = a[i + 8] - a[i + 2];
+          const n = [y1 * z2 - z1 * y2, z1 * x2 - x1 * z2, x1 * y2 - y1 * x2], l = Math.hypot(...n) || 1;
+          for (let k = 0; k < 9; k++) p.nor[i + k] = n[k % 3] / l;
+        }
+      }
+      if (!p.uv) {
+        const lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+        for (let i = 0; i < a.length; i += 3) for (let k = 0; k < 2; k++) { lo[k] = Math.min(lo[k], a[i + k]); hi[k] = Math.max(hi[k], a[i + k]); }
+        const s = Math.max(hi[0] - lo[0], hi[1] - lo[1]) || 1;
+        p.uv = new Float32Array(a.length / 3 * 2);
+        for (let i = 0, j = 0; i < a.length; i += 3, j += 2) { p.uv[j] = (a[i] - lo[0]) / s; p.uv[j + 1] = 1 - (a[i + 1] - lo[1]) / s; }
+      }
+      p.count = p.index ? p.index.length : a.length / 3;
+      return p;
+    }
+
+    static readGltf(bytes) {
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), notes = new Set();
+      let json, bin = null;
+      if (bytes.length > 12 && dv.getUint32(0, true) === 0x46546C67) {
+        if (dv.getUint32(4, true) !== 2) throw new Error('glTF 2.0 파일만 읽을 수 있습니다.');
+        for (let at = 12; at + 8 <= bytes.length;) {
+          const len = dv.getUint32(at, true), type = dv.getUint32(at + 4, true), body = bytes.subarray(at + 8, at + 8 + len);
+          if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(body)); else if (type === 0x004E4942 && !bin) bin = body;
+          at += 8 + len;
+        }
+      } else json = JSON.parse(new TextDecoder().decode(bytes));
+      if (!json || typeof json !== 'object' || !json.asset || !/^2/.test(json.asset.version)) throw new Error('glTF 2.0 파일만 읽을 수 있습니다.');
+      const list = k => (Array.isArray(json[k]) ? json[k] : []);
+      for (const x of json.extensionsRequired || []) {
+        if (/draco|meshopt/i.test(x)) throw new Error('압축된 모델(' + x + ')은 아직 읽을 수 없습니다. 압축 없이 내보내 주세요.');
+        if (!/quantization|unlit|texture_transform/i.test(x)) notes.add(x + ' 기능은 아직 그리지 않습니다.');
+      }
+      const buffers = list('buffers').map((b, i) => {
+        if (b.uri === undefined && i === 0 && bin) return bin;
+        if (typeof b.uri === 'string' && /^data:[^,]*;base64,/.test(b.uri)) return Model3D.bytes(b.uri);
+        throw new Error('데이터가 다른 파일(' + String(b.uri || '.bin').slice(0, 60) + ')에 있는 glTF입니다. GLB 한 파일로 내보내 주세요.');
+      });
+      const view = i => { const v = list('bufferViews')[i], b = buffers[v.buffer]; return { data: b.subarray(v.byteOffset || 0, (v.byteOffset || 0) + v.byteLength), stride: v.byteStride || 0 }; };
+      const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+      const KIND = { 5120: ['getInt8', 1, 127], 5121: ['getUint8', 1, 255], 5122: ['getInt16', 2, 32767], 5123: ['getUint16', 2, 65535], 5125: ['getUint32', 4, 1], 5126: ['getFloat32', 4, 1] };
+      const read = (i, whole) => {
+        const a = list('accessors')[i], n = SIZE[a.type], [get, step, max] = KIND[a.componentType], count = a.count | 0;
+        if (!n || count < 0 || count * n > 6e7) throw new Error('모델이 너무 크거나 형식이 잘못되었습니다.');
+        const out = whole ? new Uint32Array(count * n) : new Float32Array(count * n);
+        if (a.sparse) notes.add('일부 꼭짓점 변경(sparse)은 빠집니다.');
+        if (a.bufferView === undefined) return out;
+        const { data, stride } = view(a.bufferView), d = new DataView(data.buffer, data.byteOffset, data.byteLength), gap = stride || step * n;
+        for (let k = 0; k < count; k++) for (let c = 0; c < n; c++) { const v = d[get]((a.byteOffset || 0) + k * gap + c * step, true); out[k * n + c] = a.normalized && max > 1 ? Math.max(-1, v / max) : v; }
+        return out;
+      };
+      const pics = list('images').map(im => {
+        let url = '';
+        if (im.bufferView !== undefined) { const b = view(im.bufferView).data; let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); url = 'data:' + (im.mimeType === 'image/jpeg' ? 'image/jpeg' : im.mimeType === 'image/webp' ? 'image/webp' : 'image/png') + ';base64,' + btoa(s); }
+        else if (typeof im.uri === 'string' && /^data:image\/(png|jpeg|webp);/.test(im.uri)) url = im.uri;
+        if (!url) { notes.add('모델 밖에 있는 그림은 빠집니다.'); return null; }
+        const img = new Image();
+        img.onload = () => { img._ok = true; Model3D._loads = (Model3D._loads || 0) + 1; if (TextureStore.onLoad) TextureStore.onLoad(); };
+        img.src = url;
+        return img;
+      });
+      const tex = t => { if (!t || t.index === undefined) return null; if (t.extensions && t.extensions.KHR_texture_transform) notes.add('그림 위치 변환은 아직 그리지 않습니다.'); const x = list('textures')[t.index]; return (x && pics[x.source]) || null; };
+      const nums = (v, d) => (Array.isArray(v) && v.length === d.length && v.every(n => typeof n === 'number' && isFinite(n)) ? v : d), one = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+      const mats = list('materials').map(m => { const p = m.pbrMetallicRoughness || {}; if (m.normalTexture) notes.add('노멀 맵은 그리지 않습니다.'); return { color: nums(p.baseColorFactor, [1, 1, 1, 1]), pic: tex(p.baseColorTexture), metal: one(p.metallicFactor, 1), rough: one(p.roughnessFactor, 1), mr: tex(p.metallicRoughnessTexture), glow: nums(m.emissiveFactor, [0, 0, 0]), glowPic: tex(m.emissiveTexture), unlit: !!(m.extensions && m.extensions.KHR_materials_unlit), blend: m.alphaMode === 'BLEND', cut: m.alphaMode === 'MASK' ? one(m.alphaCutoff, 0.5) : 0 }; });
+      const parts = [], meshes = list('meshes').map(mesh => {
+        const own = [];
+        for (const pr of mesh.primitives || []) {
+          const at = pr.attributes || {}, mode = pr.mode === undefined ? 4 : pr.mode;
+          if (pr.targets) notes.add('모프(표정) 움직임은 빠집니다.');
+          if (at.POSITION === undefined || mode < 4) { notes.add('점과 선은 그리지 않습니다.'); continue; }
+          const pos = read(at.POSITION);
+          let index = pr.indices !== undefined ? read(pr.indices, true) : null;
+          if (mode > 4) { // strips and fans as separate triangles
+            const src = index || Uint32Array.from({ length: pos.length / 3 }, (x, i) => i), tri = [];
+            for (let i = 0; i + 2 < src.length; i++) { if (mode === 6) tri.push(src[0], src[i + 1], src[i + 2]); else if (i % 2) tri.push(src[i + 1], src[i], src[i + 2]); else tri.push(src[i], src[i + 1], src[i + 2]); }
+            index = Uint32Array.from(tri);
+          }
+          if (index && index.some(i => i * 3 >= pos.length)) throw new Error('면 번호가 잘못되었습니다.');
+          let col = at.COLOR_0 !== undefined ? read(at.COLOR_0) : null;
+          if (col && col.length === pos.length) { const c = new Float32Array(pos.length / 3 * 4).fill(1); for (let i = 0; i < pos.length / 3; i++) for (let k = 0; k < 3; k++) c[i * 4 + k] = col[i * 3 + k]; col = c; }
+          const fits = (a, n) => (a && a.length === pos.length / 3 * n ? a : null);
+          parts.push(Model3D.part({ pos, index, nor: fits(at.NORMAL !== undefined ? read(at.NORMAL) : null, 3), uv: fits(at.TEXCOORD_0 !== undefined ? read(at.TEXCOORD_0) : null, 2), col: fits(col, 4), mat: mats[pr.material] || {} }));
+          own.push(parts.length - 1);
+        }
+        return own;
+      });
+      const nodes = list('nodes').map(n => {
+        const o = { name: String(n.name || ''), kids: (n.children || []).filter(Number.isInteger), parts: meshes[n.mesh] || [], t: nums(n.translation, [0, 0, 0]), r: nums(n.rotation, [0, 0, 0, 1]), s: nums(n.scale, [1, 1, 1]), m: Array.isArray(n.matrix) ? nums(n.matrix, Model3D.unit()) : null };
+        if (n.skin !== undefined) { notes.add('뼈대 움직임은 아직 되지 않아 기본 자세로 보입니다.'); o.still = true; }
+        return o;
+      });
+      const scene = list('scenes')[json.scene || 0], child = new Set(nodes.flatMap(n => n.kids));
+      const roots = ((scene && scene.nodes) || nodes.map((n, i) => i).filter(i => !child.has(i))).filter(i => nodes[i]);
+      const anims = list('animations').map((a, i) => {
+        const tracks = [];
+        for (const c of a.channels || []) {
+          const s = (a.samplers || [])[c.sampler], path = { translation: 't', rotation: 'r', scale: 's' }[c.target && c.target.path];
+          if (!s || !path || !nodes[c.target.node]) continue;
+          const times = read(s.input), n = path === 'r' ? 4 : 3;
+          let val = read(s.output);
+          if (s.interpolation === 'CUBICSPLINE') { const v = new Float32Array(times.length * n); for (let k = 0; k < times.length; k++) for (let q = 0; q < n; q++) v[k * n + q] = val[(k * 3 + 1) * n + q]; val = v; }
+          if (times.length && val.length >= times.length * n) tracks.push({ node: c.target.node, path, times, val, n, step: s.interpolation === 'STEP' });
+        }
+        return { name: String(a.name || '움직임 ' + (i + 1)), tracks, length: tracks.reduce((m, t) => Math.max(m, t.times[t.times.length - 1]), 0) };
+      }).filter(a => a.tracks.length);
+      return { parts, nodes, roots, anims, notes: [...notes] };
+    }
+
+    // ---- matrices (column by column, like WebGL) ----
+    static unit() { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; }
+    static mul(a, b) {
+      const o = new Array(16);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+      return o;
+    }
+    static trs(t, q, s) {
+      const l = Math.hypot(...q) || 1, [x, y, z, w] = q.map(v => v / l);
+      return [(1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * w) * s[0], 2 * (x * z - y * w) * s[0], 0,
+        2 * (x * y - z * w) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * w) * s[1], 0,
+        2 * (x * z + y * w) * s[2], 2 * (y * z - x * w) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0, t[0], t[1], t[2], 1];
+    }
+    static turn(ax, deg) {
+      const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), m = Model3D.unit(), [i, j] = ax === 0 ? [1, 2] : ax === 1 ? [2, 0] : [0, 1];
+      m[i * 4 + i] = c; m[i * 4 + j] = s; m[j * 4 + i] = -s; m[j * 4 + j] = c;
+      return m;
+    }
+
+    // Every part with where it is, at a time of an animation (-1: at rest).
+    static pose(model, anim, time) {
+      const moved = new Map(), a = model.anims[anim];
+      if (a) for (const t of a.tracks) {
+        const T = t.times, last = T.length - 1;
+        let i = 0;
+        while (i < last && T[i + 1] <= time) i++;
+        const f = i >= last || t.step ? 0 : Math.max(0, Math.min(1, (time - T[i]) / (T[i + 1] - T[i] || 1))), v = [];
+        let near = 1;
+        if (t.path === 'r' && f) { let d = 0; for (let k = 0; k < 4; k++) d += t.val[i * 4 + k] * t.val[i * 4 + 4 + k]; near = d < 0 ? -1 : 1; }
+        for (let k = 0; k < t.n; k++) { const p = t.val[i * t.n + k]; v.push(f ? p + (t.val[(i + 1) * t.n + k] * near - p) * f : p); }
+        if (!moved.has(t.node)) moved.set(t.node, {});
+        moved.get(t.node)[t.path] = v;
+      }
+      const out = [], seen = new Set();
+      const walk = (i, up) => {
+        const n = model.nodes[i];
+        if (!n || seen.has(i)) return; // (a node has one parent; circles end here)
+        seen.add(i);
+        const m = moved.get(i), here = Model3D.mul(up, n.m && !m ? n.m : Model3D.trs((m && m.t) || n.t, (m && m.r) || n.r, (m && m.s) || n.s));
+        for (const p of n.parts) out.push({ part: model.parts[p], world: n.still ? Model3D.unit() : here });
+        for (const k of n.kids) walk(k, here);
+      };
+      for (const r of model.roots) walk(r, Model3D.unit());
+      return out;
+    }
+
+    // ---- drawing ----
+    static get VS() { return `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec2 aUv; layout(location=3) in vec4 aCol;
+uniform mat4 uView, uProj; out vec3 vN, vP; out vec2 vT; out vec4 vC;
+void main() { vec4 p = uView * vec4(aPos, 1.); vP = p.xyz; vN = transpose(inverse(mat3(uView))) * aNormal; vT = aUv; vC = aCol; gl_Position = uProj * p; }`; }
+
+    static get FS() { return `#version 300 es
+precision highp float; in vec3 vN, vP; in vec2 vT; in vec4 vC; out vec4 o;
+uniform vec4 uCol; uniform vec3 uGlow, uLight; uniform vec4 uSet; uniform vec2 uCut; uniform sampler2D uPic, uMr, uGlowPic;
+vec3 lin(vec3 c) { return pow(max(c, 0.), vec3(2.2)); }
+void main() {
+  vec4 t = texture(uPic, vT); vec4 base = uCol * vC * vec4(lin(t.rgb / max(t.a, .001)), t.a);
+  if (base.a < uCut.x) discard;
+  vec3 glow = uGlow * lin(texture(uGlowPic, vT).rgb), c;
+  if (uCut.y > .5) c = base.rgb;
+  else {
+    vec4 mr = texture(uMr, vT); float metal = clamp(uSet.x * mr.b, 0., 1.), rough = clamp(uSet.y * mr.g, .06, 1.);
+    vec3 v = normalize(-vP), n = normalize(vN); if (dot(n, v) < 0.) n = -n; // (files disagree on which side is the front)
+    vec3 l = normalize(uLight), h = normalize(l + v), f0 = mix(vec3(.04), base.rgb, metal), r = reflect(-v, n);
+    float nl = max(dot(n, l), 0.), s = 2. / pow(rough, 4.) + 2., fres = pow(1. - max(dot(n, v), 0.), 5.);
+    vec3 diff = base.rgb * (1. - metal), env = mix(vec3(.25, .24, .23), vec3(1.), smoothstep(-.6, .8, mix(r.y, n.y, rough)));
+    c = uSet.z * nl * (diff + f0 * pow(max(dot(n, h), 0.), s) * (s + 2.) / 12.) + uSet.w * (diff * mix(.55, 1., n.y * .5 + .5) + (f0 + (1. - rough) * .5 * fres) * env);
+  }
+  o = vec4(pow(clamp(c + glow, 0., 1.), vec3(1. / 2.2)) * base.a, base.a);
+}`; }
+
+    static upload(kit, p) {
+      if (p.gpu && p.gpu.gen === kit.generation) return p.gpu;
+      const gl = kit.gl, vao = gl.createVertexArray(), buffers = [];
+      gl.bindVertexArray(vao);
+      const put = (data, kind) => { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW); };
+      for (const [at, data, n] of [[0, p.pos, 3], [1, p.nor, 3], [2, p.uv, 2], [3, p.col, 4]]) { if (!data) continue; put(data, gl.ARRAY_BUFFER); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, gl.FLOAT, false, 0, 0); }
+      if (p.index) put(p.index, gl.ELEMENT_ARRAY_BUFFER);
+      gl.bindVertexArray(null);
+      return (p.gpu = { gen: kit.generation, vao, buffers });
+    }
+
+    static white() {
+      let c = Model3D._white;
+      if (!c) { c = Model3D._white = document.createElement('canvas'); c.width = c.height = 2; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 2, 2); }
+      return c;
+    }
+
+    // Draw into a 2D canvas of pw x ph pixels. o: the numbers of Sprite.modelDefaults(),
+    // mat ('model' | 'color' | 'texture'), color, pic, anim. False: no WebGL.
+    static render(model, pw, ph, o, out) {
+      const kit = GLKit.get(), prog = kit && kit.program(Model3D.FS, Model3D.VS);
+      if (!prog) return false;
+      const gl = kit.gl, M = Model3D, fov = Math.max(1, Math.min(150, o.fov)) * Math.PI / 180, asp = pw / ph;
+      // Far enough back that the ball around the model fits the shorter side.
+      const half = Math.tan(fov / 2) * Math.min(1, asp), dist = model.size / Math.sin(Math.atan(half)) * 1.04, near = Math.max(dist - model.size * 1.5, dist * 0.02), far = dist + model.size * 1.5, z = Math.max(0.001, o.zoom), f = z / Math.tan(fov / 2);
+      const proj = new Float32Array([f / asp, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
+      const move = (x, y, d) => { const m = M.unit(); m[12] = x; m[13] = y; m[14] = d; return m; };
+      const cam = M.mul(M.mul(M.mul(M.mul(move(0, 0, -dist), M.turn(0, o.rotX)), M.turn(1, o.rotY)), M.turn(2, o.rotZ)), move(-model.centre[0], -model.centre[1], -model.centre[2]));
+      const lx = Math.max(-1, Math.min(1, o.lightX)), ly = Math.max(-1, Math.min(1, o.lightY)), light = [lx, ly, Math.sqrt(Math.max(0.05, 1 - lx * lx - ly * ly))];
+      const hex = i => Math.pow((parseInt(String(o.color).slice(i, i + 2), 16) || 0) / 255, 2.2), white = M.white(), ok = img => (img && (img._ok || img.getContext) ? img : null);
+      kit.begin(pw, ph);
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(prog.p);
+      const list = M.pose(model, o.anim, o.animTime).map(d => { const view = M.mul(cam, d.world), [a, b, c] = [d.world[12], d.world[13], d.world[14]]; return { part: d.part, view, deep: cam[2] * a + cam[6] * b + cam[10] * c }; });
+      const own = o.mat === 'model', see = m => own && (m.blend || false);
+      for (const pass of [0, 1]) {
+        gl.depthMask(!pass);
+        for (const d of list.filter(x => +see(x.part.mat) === pass).sort((a, b) => a.deep - b.deep)) {
+          const m = d.part.mat, g = M.upload(kit, d.part);
+          kit.uniforms(prog, {
+            uView: new Float32Array(d.view), uProj: proj, uLight: light,
+            uCol: own ? m.color || [0.8, 0.8, 0.8, 1] : o.mat === 'color' ? [hex(1), hex(3), hex(5), 1] : [1, 1, 1, 1],
+            uGlow: own ? m.glow || [0, 0, 0] : [0, 0, 0],
+            uSet: [own && m.metal !== undefined ? m.metal : o.metal, own && m.rough !== undefined ? m.rough : o.rough, Math.max(0, o.lightPower) * 1.6, Math.max(0, o.ambient)],
+            uCut: [own ? m.cut || 0 : 0, own && m.unlit ? 1 : 0],
+            uPic: { image: (own ? ok(m.pic) : o.mat === 'texture' ? o.pic : null) || white }, uMr: { image: (own && ok(m.mr)) || white }, uGlowPic: { image: (own && ok(m.glowPic)) || white }
+          });
+          gl.bindVertexArray(g.vao);
+          if (!d.part.col || !own) { gl.disableVertexAttribArray(3); gl.vertexAttrib4f(3, 1, 1, 1, 1); } else gl.enableVertexAttribArray(3);
+          if (d.part.index) gl.drawElements(gl.TRIANGLES, d.part.count, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, d.part.count);
+        }
+      }
+      gl.depthMask(true);
+      gl.bindVertexArray(null);
+      gl.disable(gl.DEPTH_TEST);
+      kit.copy(out);
+      return true;
+    }
+
+    static asset(doc, sprite) { return (doc.models && doc.models.get(sprite.model)) || null; }
+
+    // The animation of a sprite: its number and the second it shows.
+    static moment(model, sprite, clock) {
+      const i = sprite.modelAnim === 'none' ? -1 : Math.max(0, model.anims.findIndex(a => a.name === sprite.modelAnim)), a = model.anims[i], t = (Number(sprite.animTime) || 0) + (sprite.animPlay ? clock : 0);
+      return { i: a ? i : -1, t: a && a.length ? (t > a.length || t < 0 ? ((t % a.length) + a.length) % a.length : t) : 0 };
+    }
+
+    // A sprite's model, centred on (0, 0); drawn again only when something
+    // changed. Returns a message instead when there is nothing to show.
+    static draw(ctx, sprite, doc, clock) {
+      const asset = Model3D.asset(doc, sprite);
+      if (!asset || !asset.src) return '3D 모델 없음';
+      const model = Model3D.of(asset);
+      if (model.error) return model.error;
+      const w = sprite.width, h = sprite.height, t = ctx.getTransform();
+      let k = Math.max(0.25, Math.min(3, Math.hypot(t.a, t.b) || 1));
+      k = Math.min(k, 4096 / w, 4096 / h);
+      const at = Model3D.moment(model, sprite, clock), o = { mat: sprite.modelMat || 'model', color: sprite.fill, anim: at.i }, d = Sprite.modelDefaults();
+      for (const n of Object.keys(d)) o[n] = typeof sprite[n] === 'number' && isFinite(sprite[n]) ? sprite[n] : d[n];
+      o.animTime = at.t;
+      const pic = o.mat === 'texture' ? TextureStore.of(doc).canvas(sprite.fillTexture) : null, pw = Math.max(1, Math.round(w * k)), ph = Math.max(1, Math.round(h * k));
+      const own = sprite._m3 || (sprite._m3 = { canvas: document.createElement('canvas'), sig: '' });
+      const sig = JSON.stringify([asset.id, asset.src.length, pw, ph, o, sprite.fillTexture, pic ? pic._ver : 0, Model3D._loads || 0]);
+      if (own.sig !== sig || own.canvas.width !== pw) {
+        if (!Model3D.render(model, pw, ph, Object.assign(o, { pic }), own.canvas)) return '이 기기에서는 3D를 그릴 수 없습니다 (WebGL 2 없음)';
+        own.sig = sig;
+      }
+      ctx.drawImage(own.canvas, -w / 2, -h / 2, w, h);
+      return '';
+    }
+  }
+
+  // ==========================================================================
   // 9. Photoshop JS Exporter (Pure Vanilla HTML5 Canvas 2D)
   // ==========================================================================
   class PhotoshopJSExporter {
@@ -7924,10 +9846,45 @@
     // the output is drawn by exactly the same code as the studio canvas:
     // shapes, paths, brush strokes, text and text_label modules, gradients,
     // images, filters, masks and timeline keyframes.
-    static getRuntimeSource(withEngine = true) {
-      const parts = [safeUrl, Sprite, Layer, Reflow, DocumentModel, PhotoshopCanvas];
-      if (withEngine) parts.push(FormRuntime, ModuleEngine);
-      let src = parts.map(c => PhotoshopJSExporter.compactSource(c.toString())).join('\n');
+    // An outer shadow or glow as CSS filters (k: how strongly it shows).
+    static glowCss(p, k) {
+      const n = (v, d) => (isFinite(parseFloat(v)) ? parseFloat(v) : d), a = Math.max(0, Math.min(1, n(p.opacity, 60) / 100 * k));
+      if (!a) return [];
+      const h = /^#[0-9a-f]{6}/i.test(p.color) ? p.color.slice(0, 7) : '#000000', one = 'drop-shadow(' + n(p.dx, 0) + 'px ' + n(p.dy, p.kind === 'glow' ? 0 : 8) + 'px ' + Math.max(0, n(p.blur, 16)) / 2 + 'px ' + h + Math.round(a * 255).toString(16).padStart(2, '0') + ')';
+      return p.kind === 'glow' ? [one, one] : [one];
+    }
+
+    // Libraries only some documents need (textures, screen effects).
+    static visualParts(data) {
+      const out = [], { textures = [], models, ...rest } = data, body = JSON.stringify(rest);
+      const fx = /"type":"fx_[a-z]+"/.test(body), solid = body.includes('"type":"model3d"');
+      if (fx || solid || textures.some(t => body.includes(JSON.stringify(t.id).slice(0, -1)))) out.push(GLKit, TextureGraph, TextureStore);
+      if (fx) out.push(ScreenFx);
+      if (solid) out.push(Model3D);
+      return out;
+    }
+
+    // Sprites HTML and CSS cannot show: the website draws them on a canvas
+    // inside their element.
+    static needsRaster(sprite) {
+      // (an outer shadow or glow is a CSS filter: words stay words)
+      return sprite.type === 'model3d' || sprite.fillType === 'texture' || (sprite.modules || []).some(m => m.enabled !== false && ScreenFx.is(m.type) && !(m.type === 'fx_glow' && (m.params || {}).kind !== 'inner'));
+    }
+
+    // Layers drawn as one picture on the website, or all of them.
+    static fxLayers(doc) {
+      const has = list => (list || []).some(m => m.enabled !== false && ScreenFx.is(m.type));
+      return has(doc.screenModules) ? doc.layers : doc.layers.filter(l => has(l.modules));
+    }
+
+    // usedTypes: the module types the document can run (see usedModuleTypes);
+    // the engine is embedded without the code of every other module.
+    static getRuntimeSource(withEngine = true, usedTypes = null, visual = []) {
+      const parts = [safeUrl, Sprite, Layer, Reflow, ...visual, DocumentModel, PhotoshopCanvas];
+      if (withEngine) parts.push(FormRuntime);
+      const short = src => PhotoshopJSExporter.compactSource(PhotoshopJSExporter.without(src, visual));
+      let src = parts.map(c => short(c.toString())).join('\n');
+      if (withEngine) src += '\n' + short(PhotoshopJSExporter.engineSource(usedTypes));
       if (!withEngine) {
         // Documents without interactive modules: a small stand-in with only the
         // hit-testing and link navigation the player needs.
@@ -7952,7 +9909,11 @@
       const allowed = jsonForScript(allowedScripts);
       const data = jsonForScript(doc.toJSON());
       const disabled = jsonForScript(disabledModuleIds ? [...disabledModuleIds] : []);
-      const engineSrc = [safeUrl, Sprite, Layer, Reflow, DocumentModel, FormRuntime, ModuleEngine].map(c => PhotoshopJSExporter.compactSource(c.toString())).join('\n');
+      const fxLayers = PhotoshopJSExporter.fxLayers(doc), scenes = (doc.screenModules || []).some(m => m.enabled !== false) ? ['*'] : fxLayers.map(l => l.id);
+      const raster = scenes.length > 0 || doc.layers.some(l => l.sprites.some(sp => PhotoshopJSExporter.needsRaster(sp)));
+      const visual = PhotoshopJSExporter.visualParts(doc.toJSON()), short = src => PhotoshopJSExporter.compactSource(PhotoshopJSExporter.without(src, visual));
+      const engineSrc = [safeUrl, Sprite, Layer, Reflow, ...visual, DocumentModel, FormRuntime, ...(raster ? [PhotoshopCanvas] : [])].map(c => short(c.toString())).join('\n') +
+        '\n' + short(PhotoshopJSExporter.engineSource(PhotoshopJSExporter.usedModuleTypes(doc.toJSON())));
       const player = function () {
         const artboard = document.getElementById('webArtboard');
         if (!artboard) return;
@@ -8010,6 +9971,9 @@
             if (f.invert) out.push('invert(' + Math.max(0, Math.min(100, f.invert)) + '%)');
             if (f.opacity !== undefined && f.opacity !== 100) out.push('opacity(' + Math.max(0, Math.min(100, f.opacity)) + '%)');
           }
+          //<ScreenFx>
+          if (!sp._pic) for (const m of sp.modules || []) if (m.enabled !== false && m.type === 'fx_glow' && (m.params || {}).kind !== 'inner') out.push(...GLOW_CSS(m.params || {}, sp.runtime._fxK && sp.runtime._fxK[m.id] !== undefined ? sp.runtime._fxK[m.id] : 1));
+          //</ScreenFx>
           return out.join(' ');
         };
         const labelOf = sp => (sp.modules || []).find(m => m.type === 'text_label' && m.enabled !== false);
@@ -8030,10 +9994,76 @@
             const b = base.get(sp.id);
             if (!el || !b) continue;
             const hasText = sp.type === 'text' || !!labelOf(sp) || !!sp.text;
-            items.push({ sp, el, b, textEl: hasText && !el.querySelector('img,svg') ? el : null,
+            const pic = el.querySelector(':scope > canvas.jspen-raster');
+            sp._pic = !!pic;
+            items.push({ sp, el, b, pic, textEl: pic ? el.querySelector(':scope > .jspen-sr') : hasText && !el.querySelector('img,svg') ? el : null,
               snap: snapshot(sp), transform: transformOf(sp, b), opacity: null, hidden: false });
           }
         }
+
+        // Sprites drawn on their own canvas (textures ...): the studio's
+        // renderer paints the picture, CSS places the element.
+        const textures = typeof TextureStore !== 'undefined' ? TextureStore.of(model) : null;
+        let painter = null, again = true;
+//<TextureStore>
+        // A mask made of another sprite changes when either of them moves.
+        const around = sp => (sp.modules || []).some(m => m.type === 'fx_mask' && (m.params || {}).source !== 'texture' && m.enabled !== false) ? items.map(o => [o.sp.runtime.x, o.sp.runtime.y, o.sp.runtime.rotation, o.sp.runtime.scaleX, o.sp.runtime.scaleY, o.sp.width, o.sp.height]) : 0;
+        const paint = it => {
+          const sp = it.sp, moving = textures && textures.isLive(sp.fillTexture);
+          const sig = JSON.stringify([sp.width, sp.height, sp.fill, sp.fillType, sp.fillOpacity, sp.stroke, sp.strokeWidth, sp.text, sp.fontSize, sp.cornerRadius, sp.textColor, sp.fillTexture, sp.texMode, sp.texX, sp.texY, sp.texScale, sp.texRot, sp.texTint, sp.type === 'model3d' ? [sp.model, sp.modelMat, sp.modelAnim, Object.keys(Sprite.modelDefaults()).map(k => sp[k]), sp.animPlay ? textures.time : 0] : 0,
+            (sp.modules || []).filter(m => m.type === 'text_label' || m.type.startsWith('fx_')).map(m => [m.params, m.enabled, (sp.runtime._fxK || {})[m.id]]),
+            sp.strokeOpacity, (sp.pathPoints || []).length, around(sp), moving || (textures && (sp.modules || []).some(m => m.enabled !== false && m.type.startsWith('fx_') && (m.type === 'fx_grain' || textures.isLive((m.params || {}).texture)))) ? textures.time : 0, model.textures.map(t => t.nodes.map(n => n.params))]);
+          if (!again && it.sig === sig) return;
+          it.sig = sig;
+          if (!painter) { painter = new PhotoshopCanvas(document.createElement('canvas'), model); painter.mode = 'preview'; }
+          const m = PhotoshopCanvas.overhang(sp) + 2 + (typeof ScreenFx === 'undefined' ? 0 : ScreenFx.reach(ScreenFx.active(sp.modules, sp.runtime, true))), k = Math.min(3, window.devicePixelRatio || 1), c = it.pic, w = Math.ceil((sp.width + m * 2) * k), h = Math.ceil((sp.height + m * 2) * k);
+          if (c.width !== w || c.height !== h) { c.width = w; c.height = h; c.style.cssText = 'position:absolute;left:' + -m + 'px;top:' + -m + 'px;width:' + (sp.width + m * 2) + 'px;height:' + (sp.height + m * 2) + 'px;pointer-events:none;max-width:none;'; }
+          const x = c.getContext('2d');
+          x.setTransform(1, 0, 0, 1, 0, 0);
+          x.clearRect(0, 0, w, h);
+          x.setTransform(k, 0, 0, k, w / 2, h / 2);
+          painter.paintSprite(x, sp, 1);
+        };
+//</TextureStore>
+//<ScreenFx>
+        // Layers (or the whole page) with effects: one canvas shows the
+        // finished picture; the elements stay above it, unseen, so links,
+        // hovering, selecting text and screen readers work as before.
+        const scenes = SCENES.map(id => {
+          const layer = id === '*' ? null : model.layers.find(l => l.id === id), c = document.createElement('canvas');
+          c.className = 'jspen-scene';
+          c.setAttribute('aria-hidden', 'true');
+          c.style.cssText = 'position:absolute;pointer-events:none;max-width:none;z-index:' + (layer ? model.layers.indexOf(layer) * 100 : 0) + ';';
+          artboard.insertBefore(c, artboard.firstChild);
+          for (const it of items) if (!layer || layer.sprites.includes(it.sp)) { if (it.sp.type === 'form_field' || it.el.querySelector('video')) continue; it.covered = true; it.el.style.setProperty('opacity', '0', 'important'); it.el.style.transition = 'none'; }
+          return { layer, c, sig: '' };
+        });
+        const paintScenes = () => {
+          for (const sc of scenes) {
+            const r = artboard.getBoundingClientRect(), s = scaleOf(r) || 1, tall = model.height > window.innerHeight / s * 1.2;
+            const y0 = tall ? Math.max(0, Math.floor(-r.top / s) - (sc.layer ? 200 : 0)) : 0, y1 = tall ? Math.min(model.height, Math.ceil((window.innerHeight - r.top) / s) + (sc.layer ? 200 : 0)) : model.height, h = y1 - y0;
+            if (h < 1) continue;
+            const live = textures && (GRAIN || model.textures.some(t => textures.isLive(t.id)));
+            const sig = JSON.stringify([y0, h, model.width, live ? textures.time : 0, model.screenModules, model._screenFx, model.layers.map(l => [l.visible, l.modules, l._fxK, l.sprites.map(sp => [sp.visible, sp.width, sp.height, sp.fill, sp.stroke, sp.text, sp.fontSize, sp.textColor, sp.filters, sp.texX, sp.texY, sp.texScale, sp.texRot, sp.type === 'model3d' ? [Object.keys(Sprite.modelDefaults()).map(k => sp[k]), sp.animPlay ? textures.time : 0] : 0, sp.modules.map(m => m.params), [sp.runtime.x, sp.runtime.y, sp.runtime.rotation, sp.runtime.tiltAngle, sp.runtime.scaleX, sp.runtime.scaleY, sp.runtime.opacity, sp.runtime.visible, sp.runtime._fxK]])]), model.textures.map(t => t.nodes.map(n => n.params))]);
+            if (!again && sig === sc.sig) continue;
+            sc.sig = sig;
+            if (!painter) { painter = new PhotoshopCanvas(document.createElement('canvas'), model); painter.mode = 'preview'; }
+            const k = Math.min(3, window.devicePixelRatio || 1), W = Math.ceil(model.width * k), H = Math.ceil(h * k);
+            if (sc.c.width !== W || sc.c.height !== H) { sc.c.width = W; sc.c.height = H; }
+            sc.c.style.left = '0px'; sc.c.style.top = y0 + 'px'; sc.c.style.width = model.width + 'px'; sc.c.style.height = h + 'px';
+            const x = sc.c.getContext('2d');
+            x.setTransform(1, 0, 0, 1, 0, 0);
+            x.clearRect(0, 0, W, H);
+            x.setTransform(k, 0, 0, k, 0, -y0 * k);
+            if (sc.layer) painter.drawLayer(x, sc.layer); else painter.drawScene(x, { x: 0, y: y0, w: model.width, h });
+          }
+        };
+//</ScreenFx>
+        //<TextureStore>
+        if (SCENES.length || items.some(it => it.pic)) PhotoshopCanvas.onImage = () => { again = true; };
+        TextureStore.onLoad = () => { again = true; };
+        //</TextureStore>
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const it of items) it.sp._wrapCache = null; again = true; });
 
         // Overlay for particles and the scene fade.
         const old = document.getElementById('jspenFx');
@@ -8096,7 +10126,7 @@
             // important: responsive view rules use !important for positions
             if (t !== it.transform) { el.style.setProperty('transform', t, 'important'); it.transform = t; }
             const o = o0;
-            if (o !== it.opacity) { if (it.opacity !== null || o !== (it.b.opacity ?? 1)) el.style.setProperty('opacity', String(o), 'important'); it.opacity = o; }
+            if (o !== it.opacity && !it.covered) { if (it.opacity !== null || o !== (it.b.opacity ?? 1)) el.style.setProperty('opacity', String(o), 'important'); it.opacity = o; }
             const hidden = rt.visible === false || sp.visible === false;
             if (hidden !== it.hidden) { el.style.visibility = hidden ? 'hidden' : ''; it.hidden = hidden; }
             if (rt._videoPlay !== undefined || rt._videoSeek !== undefined) {
@@ -8108,6 +10138,15 @@
               }
             }
             const s = s0, prev = p0;
+            if (it.pic) {
+              //<TextureStore>
+              if (!hidden && !it.covered) paint(it);
+              //</TextureStore>
+              if (s.text !== prev.text && it.textEl) it.textEl.textContent = s.text;
+              if (s.filter !== prev.filter) el.style.filter = s.filter;
+              it.snap = s;
+              continue;
+            }
             if (s.fill !== prev.fill) {
               if (sp.type === 'text') el.style.color = s.fill;
               else if (sp.fillType !== 'linear-gradient') el.style.background = s.fill;
@@ -8118,6 +10157,10 @@
             if (s.filter !== prev.filter) el.style.filter = s.filter;
             it.snap = s;
           }
+          //<ScreenFx>
+          if (scenes.length) paintScenes();
+          //</ScreenFx>
+          again = false;
           artboard.style.cursor = engine.bus.hideCursor ? 'none' : '';
           const parts = engine.bus.particles, fade = engine.bus.fade;
           if (parts.length || fade || fxDirty) {
@@ -8140,14 +10183,16 @@
 
         let last = performance.now(), frameAcc = 0;
         const step = (dt) => {
-          if (hasKeyframes && model.fps > 0) {
+          const r = artboard.getBoundingClientRect(), s = scaleOf(r) || 1;
+          engine.bus.scroll.scrollY = Math.max(0, -r.top / s);
+          model.viewportHeight = window.innerHeight / s;
+          if (hasKeyframes && model.timelineDriver === 'scroll') model.followScroll(engine.bus.scroll.scrollY, model.viewportHeight);
+          else if (hasKeyframes && model.fps > 0) {
             frameAcc += dt;
             const iv = 1 / model.fps;
             while (frameAcc >= iv) { frameAcc -= iv; model.stepFrame(1); }
           }
-          const r = artboard.getBoundingClientRect(), s = scaleOf(r) || 1;
-          engine.bus.scroll.scrollY = Math.max(0, -r.top / s);
-          model.viewportHeight = window.innerHeight / s;
+          if (textures) textures.time += dt;
           engine.update(dt, pointer.mw, pointer.ms, pointer.isDown, pointer.clicked, pointer.press);
           pointer.clicked = false;
           engine.forms.sync(model);
@@ -8177,7 +10222,7 @@
           engine.start();
           for (const it of items) {
             it.b = base.get(it.sp.id) || it.b;
-            it.el.style.transform = ''; it.el.style.opacity = ''; it.el.style.visibility = '';
+            it.el.style.transform = ''; if (!it.covered) it.el.style.opacity = ''; it.el.style.visibility = '';
             it.transform = transformOf(it.sp, it.b); it.opacity = null; it.hidden = false; it.owned = false;
             it.el.style.transition = '';
           }
@@ -8194,9 +10239,9 @@
         requestAnimationFrame(loop);
         window.JSPenWebRuntime = { model, engine };
       };
-      const code = '(function () {\n  \'use strict\';\n  const DOC_DATA = ' + data + ';\n  const DISABLED_MODULE_IDS = ' + disabled + ';\n' +
-        '  const ALLOWED_SCRIPTS = ' + allowed + ';\n' +
-        engineSrc + '\n  (' + player.toString() + ')();\n})();';
+      const code = '(function () {\n  \'use strict\';\n' + (visual.includes(ScreenFx) ? '  const GLOW_CSS = ' + short(PhotoshopJSExporter.glowCss.toString().replace(/^glowCss/, 'function')) + ';\n' : '') + '  const DOC_DATA = ' + data + ';\n  const DISABLED_MODULE_IDS = ' + disabled + ';\n' +
+        '  const ALLOWED_SCRIPTS = ' + allowed + ';\n  const SCENES = ' + jsonForScript(scenes) + ', GRAIN = ' + data.includes('"type":"fx_grain"') + ';\n' +
+        engineSrc + '\n  (' + short(player.toString()) + ')();\n})();';
       return code.replace(/<\/script/gi, '<\\/script');
     }
 
@@ -8205,10 +10250,78 @@
     static needsEngine(doc, disabledModuleIds, forDom = false) {
       const dis = disabledModuleIds || new Set();
       const layers = doc.layers || [];
-      const passive = m => m.type === 'text_label' || m.type === 'substance_mask' ||
+      const passive = m => m.type === 'text_label' || (m.type.startsWith('fx_') && ((m.params || {}).condition || 'always') === 'always' && !(Number((m.params || {}).fade) > 0)) ||
         (forDom && m.type === 'hyperlink' && (m.params?.trigger || 'click') === 'click');
       return layers.some(l => (l.sprites || []).some(s => s.type === 'screen_trigger' || s.type === 'form_field' || (!forDom && !!s.linkUrl) ||
         (s.modules || []).some(m => m.enabled !== false && !passive(m) && !dis.has(m.id))));
+    }
+
+    // Module types a document can run: every module anywhere in its data
+    // (disabled ones too, since actions can switch them on), plus the basic
+    // blocks its presets expand into. null = keep the whole engine: a user
+    // script can reach any module.
+    static usedModuleTypes(data) {
+      const used = new Set();
+      const walk = o => {
+        if (Array.isArray(o)) { for (const x of o) walk(x); return; }
+        if (!o || typeof o !== 'object') return;
+        for (const [k, v] of Object.entries(o)) {
+          if (k === 'modules' && Array.isArray(v)) for (const m of v) if (m && typeof m.type === 'string') used.add(m.type);
+          walk(v);
+        }
+      };
+      walk(data);
+      if (used.has('custom_script')) return null;
+      if ([...used].some(t => ModuleEngine.isPreset(t))) for (const t of ModuleEngine.basicBlocks()) used.add(t);
+      return used;
+    }
+
+    // ModuleEngine's source without the run code and preset definitions of
+    // modules outside usedTypes (null = the whole engine). Works on the
+    // source's indentation: module cases of the update switch, preset
+    // entries of presetDefs, and the helper methods only some modules call.
+    static engineSource(usedTypes) {
+      const src = ModuleEngine.toString();
+      if (!usedTypes) return src;
+      const has = (...types) => types.some(t => usedTypes.has(t));
+      const dropMethods = new Set([
+        'drivers', // editor only
+        ...(has('custom_script') ? [] : ['compileScript', 'scriptSprite', 'runScript']),
+        ...(has('action_rules') ? [] : ['actionTakesTime', 'actionFired', 'runActions', 'applyActionHolds', 'runActionStep']),
+        ...(has('value_link', 'value_transform') ? [] : ['linkTargets', 'runTransforms', 'addFx', 'flushFx', 'writeLinkOutput']),
+        ...(has('form_submit') ? [] : ['submitForm']),
+        ...(has('clip_player', 'action_rules', 'value_link') ? [] : ['clipPairs', 'clipTargets', 'applyClip', 'clearClip', 'stepClipRun', 'clipEnded', 'runClipPlayer', 'runActionClips'])
+      ]);
+      const out = [];
+      let where = null, keep = true, labels = false, inDropped = false;
+      for (const line of src.split(/\r?\n/)) {
+        if (inDropped) { if (/^ {4}\}/.test(line)) inDropped = false; continue; }
+        const method = line.match(/^ {4}(?:static )?([A-Za-z_]+)\(.*\{\s*$/);
+        if (method && dropMethods.has(method[1])) { inDropped = true; continue; }
+        if (/^ {12}switch \(mod\.type\) \{/.test(line)) { where = 'cases'; out.push(line); continue; }
+        if (/^ {4}static presetDefs\(\) \{/.test(line)) where = 'presets';
+        if (where === 'cases') {
+          if (/^ {12}\}/.test(line)) { where = null; keep = true; }
+          else {
+            const m = line.match(/^ {14}case '([a-z_0-9]+)':/);
+            if (m) {
+              // Labels written one after another share one body.
+              keep = labels ? keep || usedTypes.has(m[1]) : usedTypes.has(m[1]);
+              labels = /:\s*$/.test(line);
+            } else labels = false;
+            if (!keep) continue;
+          }
+        } else if (where === 'presets') {
+          if (/^ {6}\};/.test(line)) { where = 'done'; keep = true; }
+          else {
+            const m = line.match(/^ {8}([a-z_0-9]+): \(/);
+            if (m) keep = usedTypes.has(m[1]);
+            if (!keep) continue;
+          }
+        }
+        out.push(line);
+      }
+      return out.join('\n');
     }
 
     static hasKeyframes(doc) {
@@ -8218,6 +10331,13 @@
 
     // Strip whole-line comments and indentation from embedded class sources
     // (never inside multi-line template literals).
+    // Take out the code of features whose class is not embedded: the pieces
+    // between a //<Class> and a //</Class> line. //<Studio> pieces always go.
+    static without(src, embedded) {
+      const names = embedded.map(c => c.name);
+      return src.replace(/^[ \t]*\/\/<(\w+)>[^\n]*\n[\s\S]*?\/\/<\/\1>[^\n]*\n/gm, (all, name) => (names.includes(name) ? all : ''));
+    }
+
     static compactSource(src) {
       const out = [];
       let inTemplate = false;
@@ -8242,7 +10362,7 @@
         for (const s of l.sprites || []) {
           if (s.visible === false || s.type === 'screen_trigger') continue;
           const lbl = (s.modules || []).find(m => m.type === 'text_label' && m.enabled !== false);
-          const text = String((s.type !== 'text' && lbl ? lbl.params?.text : s.text) || '').trim();
+          const text = String((s.type !== 'text' && lbl ? lbl.params?.text : s.text) || (s.type === 'model3d' && s.alt) || '').trim();
           const link = (s.modules || []).find(m => m.type === 'hyperlink' && m.enabled !== false);
           const href = safeUrl((link ? link.params?.url : s.linkUrl) || '');
           if (!text && !href) continue;
@@ -8280,7 +10400,7 @@
   const FALLBACK = ${fallbackData};
 
   // ---- JSPen engine (identical to the studio) ----
-${this.getRuntimeSource(withEngine)}
+${this.getRuntimeSource(withEngine, PhotoshopJSExporter.usedModuleTypes(doc.toJSON()), PhotoshopJSExporter.visualParts(doc.toJSON()))}
 
   // ---- Player ----
   class JSPenPlayerCanvas extends PhotoshopCanvas {
@@ -8440,9 +10560,10 @@ ${this.getRuntimeSource(withEngine)}
       ctx.beginPath();
       ctx.rect(0, 0, model.width, model.height);
       ctx.clip();
-      for (const layer of model.layers) {
-        if (layer.visible) renderer.drawLayer(ctx, layer);
-      }
+      // On a page taller than the window, screen effects belong to the window.
+      const cr = canvas.getBoundingClientRect(), k = cr.width ? model.width / cr.width : 1, y0 = Math.max(0, -cr.top * k), y1 = Math.min(model.height, (window.innerHeight - cr.top) * k);
+      const view = model.height > window.innerHeight * k * 1.2 && y1 - y0 > 10 ? { x: 0, y: y0, w: model.width, h: y1 - y0 } : null;
+      renderer.drawScene(ctx, view);
       renderer.drawParticles(ctx);
       renderer.drawScreenFade(ctx);
       ctx.restore();
@@ -8512,10 +10633,20 @@ ${this.getRuntimeSource(withEngine)}
 
   let last = performance.now();
   let frameAcc = 0;
+  // Textures that change over time keep the picture moving.
+  const textures = typeof TextureStore !== 'undefined' ? TextureStore.of(model) : null;
+  const grain = JSON.stringify([DOC_DATA.layers, DOC_DATA.screenModules]).includes('"type":"fx_grain"');
+  const moving = !!textures && (grain || model.layers.some(l => l.sprites.some(sp => sp.type === 'model3d' && sp.animPlay)) || model.textures.some(t => textures.isLive(t.id)));
+  if ((model.screenModules || []).length) window.addEventListener('scroll', () => player.requestDraw(), { passive: true });
+  if (textures) TextureStore.onLoad = () => player.requestDraw();
   function loop(now) {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
-    if (hasKeyframes && model.fps > 0) {
+    if (textures) { textures.time += dt; if (moving) player.dirty = true; }
+    if (hasKeyframes && model.timelineDriver === 'scroll') {
+      const r = canvas.getBoundingClientRect(), scale = r.height ? model.height / r.height : 1;
+      if (model.followScroll(Math.max(0, -r.top * scale), window.innerHeight * scale)) player.dirty = true;
+    } else if (hasKeyframes && model.fps > 0) {
       frameAcc += dt;
       const interval = 1 / model.fps;
       while (frameAcc >= interval) {
@@ -8651,14 +10782,8 @@ ${this.getRuntimeSource(withEngine)}
 
     render() {
       const t = this.tools.activeTool;
-      let html = `
+      let html = AreaLayout.headButton('viewport') + `
         <div class="ps-option-group"><span class="ps-option-title">${this.getToolName(t)}</span></div>
-        <!-- Mode Switcher & Quick Controls -->
-        <div class="ps-option-group" style="border-left:1px solid var(--ps-border);padding-left:10px;margin-left:4px;display:flex;align-items:center;gap:6px;">
-          <button class="btn btn-secondary btn-sm" id="btnOptWebPreview" style="height:24px;font-size:11px;padding:2px 8px;color:#e4e4e7;border-color:#e4e4e7;display:flex;align-items:center;gap:4px;" title="새 창에서 웹 미리보기 (Alt+W) — 캔버스에서 바로 실행하려면 Ctrl+Space">
-            웹 미리보기
-          </button>
-        </div>
       `;
 
       if (t === 'brush') {
@@ -8716,7 +10841,7 @@ ${this.getRuntimeSource(withEngine)}
         `;
       }
 
-      this.el.innerHTML = html;
+      this.el.innerHTML = html + '<span class="jspen-fill"></span>' + AreaLayout.menuButton();
 
       this.el.querySelector('#optBrushSize')?.addEventListener('input', e => {
         this.tools.brushSize = Number(e.target.value);
@@ -8752,12 +10877,6 @@ ${this.getRuntimeSource(withEngine)}
         this.render();
       });
 
-      // Web Preview Controls Event Handlers
-      this.el.querySelector('#btnOptWebPreview')?.addEventListener('click', () => {
-        if (window.jspenApp?.openWebPreviewWindow) {
-          window.jspenApp.openWebPreviewWindow();
-        }
-      });
     }
 
     getToolName(t) {
@@ -8801,29 +10920,125 @@ ${this.getRuntimeSource(withEngine)}
       // Re-rendering replaces the list; keep the user's scroll position.
       const prevList = this.el.querySelector('.ps-layer-list');
       const prevScroll = prevList ? prevList.scrollTop : 0;
+      const keys = this.treeKeys && prevList && document.activeElement === prevList;
       this._renderList();
       const list = this.el.querySelector('.ps-layer-list');
       if (list && prevScroll) list.scrollTop = prevScroll;
+      if (keys && !this.renamingId) list.focus({ preventScroll: true });
+      this.markTree();
+    }
+
+    // ---- the outliner as a tree: F6 brings the keys here ----
+    // ↑↓ move, → open / go in, ← close / go out, Home / End, Enter: settings,
+    // F2 rename, Delete, Shift+F10 menu. Clicking a row leaves the arrow keys
+    // to the canvas (they nudge the sprite), as before.
+    focusTree() {
+      this.treeKeys = true;
+      const d = this.doc;
+      this.treeAt = d.selectedModuleId ? 'm:' + d.selectedModuleId : d.selectedSpriteId ? 's:' + d.selectedSpriteId : 'l:' + d.selectedLayerId;
+      this.el.querySelector('.ps-layer-list')?.focus({ preventScroll: true });
+      this.markTree();
+    }
+
+    treeRows() { return [...this.el.querySelectorAll('[data-tree]')]; }
+
+    markTree() {
+      const list = this.el.querySelector('.ps-layer-list');
+      if (!list) return;
+      const on = !!this.treeKeys && document.activeElement === list;
+      let at = null;
+      for (const r of this.treeRows()) { const hit = on && r.dataset.tree === this.treeAt; r.classList.toggle('is-tree-at', hit); if (hit) at = r; }
+      if (at) { list.setAttribute('aria-activedescendant', at.id); at.scrollIntoView({ block: 'nearest' }); } else list.removeAttribute('aria-activedescendant');
+    }
+
+    // Selecting a row by key selects the thing on the canvas too.
+    treeGo(row) {
+      if (!row) return;
+      const [kind, id] = [row.dataset.tree[0], row.dataset.tree.slice(2)], d = this.doc;
+      this.treeAt = row.dataset.tree;
+      if (kind === 'l') { d.selectedLayerId = id; d.selectedSpriteId = null; d.selectedSpriteIds = new Set(); d.selectedModuleId = null; }
+      else {
+        const sid = kind === 's' ? id : row.dataset.spriteId;
+        const l = d.layers.find(x => x.sprites.some(s => s.id === sid));
+        if (l) d.selectedLayerId = l.id;
+        d.selectedSpriteId = sid; d.selectedSpriteIds = new Set([sid]);
+        d.selectedModuleId = kind === 'm' ? id : null;
+      }
+      this.cb.onUpdate();
+    }
+
+    treeKey(e) {
+      if (e.target !== this.el.querySelector('.ps-layer-list')) return;
+      const rows = this.treeRows(), i = rows.findIndex(r => r.dataset.tree === this.treeAt), row = rows[i];
+      const level = r => +r.getAttribute('aria-level'), open = row && row.getAttribute('aria-expanded');
+      const fold = () => { const b = row.querySelector('[data-act="fold-layer"], [data-act="toggle-sprite-fold"]'); if (b) b.click(); };
+      const take = () => { e.preventDefault(); e.stopPropagation(); };
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.key === 'ArrowDown') { take(); this.treeGo(rows[Math.min(rows.length - 1, i + 1)]); }
+      else if (e.key === 'ArrowUp') { take(); this.treeGo(rows[Math.max(0, i - 1)]); }
+      else if (e.key === 'Home') { take(); this.treeGo(rows[0]); }
+      else if (e.key === 'End') { take(); this.treeGo(rows[rows.length - 1]); }
+      else if (e.key === 'ArrowRight') { take(); if (open === 'false') fold(); else if (rows[i + 1] && level(rows[i + 1]) > level(row)) this.treeGo(rows[i + 1]); }
+      else if (e.key === 'ArrowLeft') { take(); if (open === 'true') fold(); else if (row) this.treeGo(rows.slice(0, i).reverse().find(r => level(r) < level(row))); }
+      else if (e.key === 'Enter' && row) { take(); window.jspenApp?.areas.show('inspector'); }
+      else if (e.key === 'F2' && row && row.dataset.tree[0] !== 'm') { take(); this.renamingId = row.dataset.tree.slice(2); this.render(); }
+      else if (e.key === 'Delete' && row) { take(); this.rowAct(row, { l: 'delete-layer', s: 'delete-sprite', m: 'del-mod' }[row.dataset.tree[0]]); const left = this.treeRows(); if (!left.some(r => r.dataset.tree === this.treeAt)) this.treeGo(left[Math.min(i, left.length - 1)]); }
+      else if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { take(); if (row) { const r = row.getBoundingClientRect(); this.openRowMenu(row, r.left + 24, r.bottom); } }
+      else if (e.key === 'Escape') { take(); this.treeKeys = false; e.target.blur(); this.markTree(); }
+    }
+
+    rowAct(row, act) { row.querySelector(`[data-act="${act}"]`)?.click(); }
+
+    openRowMenu(row, x, y) {
+      const kind = row.dataset.tree[0], app = window.jspenApp, act = (label, a, o = {}) => Object.assign({ label, run: () => this.rowAct(row, a) }, o);
+      if (row.dataset.tree !== this.treeAt || !this.treeKeys) { this.treeAt = row.dataset.tree; this.treeGo(row); row = this.treeRows().find(r => r.dataset.tree === this.treeAt) || row; }
+      const items = kind === 'l' ? [
+        act('새 스프라이트', 'add-child-sprite'), act('화면 트리거', 'add-screen-trigger'), act('모듈 추가…', 'add-layer-mod'), { sep: true },
+        act('이름 바꾸기', 'rename-item', { key: 'F2' }), act('보이기 / 숨기기', 'vis-layer'), { sep: true }, act('삭제', 'delete-layer', { key: 'Delete', disabled: this.doc.layers.length <= 1 })
+      ] : kind === 's' ? app.spriteMenuItems() : [
+        act('켜기 / 끄기', 'toggle-mod'), { label: '노드에서 보기', run: () => app.showModuleNode(row.dataset.modId) }, { sep: true }, act('삭제', 'del-mod', { key: 'Delete' })
+      ];
+      PopupMenu.show(x, y, items, '동작');
+    }
+
+    // Add a module of a type to a sprite or layer, with its default settings.
+    addModuleTo(target, key) {
+      const def = MODULE_REGISTRY[key];
+      if (!target || !def) return null;
+      const isLayer = Array.isArray(target.sprites);
+      const mod = { id: 'mod_' + Math.random().toString(36).substr(2, 9), type: key, name: def.name, enabled: true, params: JSON.parse(JSON.stringify(def.defaultParams || {})) };
+      // A clip player starts on the newest clip.
+      if (key === 'clip_player' && (this.doc.clips || []).length) mod.params.clipId = this.doc.clips[this.doc.clips.length - 1].id;
+      (target.modules || (target.modules = [])).push(mod);
+      // Select what the module was added to, so the inspector shows the
+      // new module's settings straight away.
+      const owner = isLayer ? target : this.doc.layers.find(l => l.sprites.includes(target));
+      if (owner) { this.doc.selectedLayerId = owner.id; owner.expanded = true; }
+      if (isLayer) this.doc.selectedSpriteId = null;
+      else { this.doc.selectedSpriteId = target.id; this.doc.selectedSpriteIds = new Set([target.id]); target.collapsed = false; }
+      this.doc.selectedModuleId = mod.id;
+      this.doc.saveState();
+      this.cb.onUpdate();
+      this.scrollToSelected?.();
+      return mod;
     }
 
     _renderList() {
       const reversedLayers = [...this.doc.layers].reverse();
       this.el.innerHTML = `
-        <div class="ps-dock-header krita-docker-titlebar">
-          <button class="krita-action-btn krita-area-btn" data-docker-act="area-menu" title="창 종류 바꾸기 / 나누기">⊞</button>
-          <span class="ps-dock-title">레이어 (Layers)</span>
-          <div class="ps-dock-tools">
-            <button class="ps-dock-tool-btn" id="btnNewLayer" title="새 레이어 생성">+ 레이어</button>
-            <button class="krita-action-btn" data-docker-act="toggle-collapse" title="접기/펼치기">▼</button>
-            <button class="krita-action-btn" data-docker-act="toggle-float" title="창 분리(Float) / 도킹(Dock)">⧉</button>
-          </div>
+        <div class="ps-dock-header jspen-head">
+          ${AreaLayout.headButton('layers')}
+          <span class="jspen-fill"></span>
+          <button class="jspen-icon-btn" id="btnNewLayer" title="새 레이어" aria-label="새 레이어">＋</button>
+          ${AreaLayout.menuButton()}
         </div>
 
-        <div class="ps-layer-list">
-          ${reversedLayers.length === 0 ? '<div class="ps-empty-layers">레이어가 없습니다. 상단 + 레이어를 클릭하세요.</div>' : reversedLayers.map(l => `
+        <div class="ps-layer-list" role="tree" aria-label="레이어와 스프라이트" tabindex="-1">
+          ${reversedLayers.length === 0 ? '<div class="ps-empty-layers">레이어가 없습니다. 위의 ＋로 새 레이어를 만드세요.</div>' : reversedLayers.map(l => `
             <div class="ps-layer-group ${l.id === this.doc.selectedLayerId ? 'selected' : ''}" data-layer-id="${escapeHtml(l.id)}">
               <!-- Layer Container Row (Entire row clickable to select layer) -->
-              <div class="ps-layer-row ${l.id === this.doc.selectedLayerId ? 'selected' : ''}" data-act="select-layer" data-layer-id="${escapeHtml(l.id)}" draggable="true">
+              <div class="ps-layer-row ${l.id === this.doc.selectedLayerId ? 'selected' : ''}" data-act="select-layer" data-layer-id="${escapeHtml(l.id)}" draggable="true"
+                id="tree-l-${escapeHtml(l.id)}" data-tree="l:${escapeHtml(l.id)}" role="treeitem" aria-level="1" aria-expanded="${!!l.expanded}" aria-selected="${l.id === this.doc.selectedLayerId && !this.doc.selectedSpriteId}">
                 <button class="ps-layer-fold-btn" data-act="fold-layer" title="접기/펼치기">${l.expanded ? '▼' : '▶'}</button>
                 <button class="ps-layer-vis-btn ${l.visible ? '' : 'muted'}" data-act="vis-layer" title="레이어 가시성">${l.visible ? '●' : '○'}</button>
                 <div class="ps-layer-color-tag"></div>
@@ -8851,13 +11066,14 @@ ${this.getRuntimeSource(withEngine)}
                     const isFolded = s.collapsed === true;
                     return `
                     <div class="ps-sprite-item-wrap">
-                      <div class="ps-sprite-sub-item ${s.id === this.doc.selectedSpriteId ? 'selected' : (this.doc.getMultiSelection().has(s.id) ? 'multi-selected' : '')}" data-act="select-sprite" data-sprite-id="${escapeHtml(s.id)}" data-layer-id="${escapeHtml(l.id)}" draggable="true">
+                      <div class="ps-sprite-sub-item ${s.id === this.doc.selectedSpriteId ? 'selected' : (this.doc.getMultiSelection().has(s.id) ? 'multi-selected' : '')}" data-act="select-sprite" data-sprite-id="${escapeHtml(s.id)}" data-layer-id="${escapeHtml(l.id)}" draggable="true"
+                        id="tree-s-${escapeHtml(s.id)}" data-tree="s:${escapeHtml(s.id)}" role="treeitem" aria-level="2"${hasMods ? ` aria-expanded="${!isFolded}"` : ''} aria-selected="${s.id === this.doc.selectedSpriteId && !this.doc.selectedModuleId}">
                         <button class="ps-sp-fold-btn" data-act="toggle-sprite-fold" title="모듈 접기/펼치기" style="${hasMods ? '' : 'visibility:hidden;'}">
                           ${isFolded ? '▶' : '▼'}
                         </button>
                         <button class="ps-layer-vis-btn ${s.visible ? '' : 'muted'}" data-act="vis-sprite" title="스프라이트 가시성">${s.visible ? '●' : '○'}</button>
-                        ${(s.isMask || (s.maskMode && s.maskMode !== 'none')) ? '<span title="클리핑 마스크 적용됨" style="color:#a855f7;font-weight:bold;margin-right:2px;font-size:12px;">↳</span>' : ''}
-                        <span class="ps-sp-icon" title="${escapeHtml(s.type)}">${({ rect: '▭', bevel_rect: '⬠', circle: '○', star: '☆', text: 'T', path: '⟿', brush: '✎', image: '▣', form_field: '▤', screen_trigger: '⌖' })[s.type] || '◇'}</span>
+                        ${(s.modules || []).some(m => m.type === 'fx_mask' && m.enabled !== false) ? '<span title="마스크 적용됨" style="color:#a855f7;font-weight:bold;margin-right:2px;font-size:12px;">↳</span>' : ''}
+                        <span class="ps-sp-icon" title="${escapeHtml(s.type)}">${({ rect: '▭', bevel_rect: '⬠', circle: '○', star: '☆', text: 'T', path: '⟿', brush: '✎', image: '▣', form_field: '▤', screen_trigger: '⌖', model3d: '⬢' })[s.type] || '◇'}</span>
                         
                         ${this.renamingId === s.id ? `
                           <input type="text" class="ps-layer-title-input" value="${escapeHtml(s.name)}" autofocus>
@@ -8880,7 +11096,8 @@ ${this.getRuntimeSource(withEngine)}
                       ${(hasMods && !isFolded) ? `
                         <div class="ps-layer-sub-modules">
                           ${s.modules.map((m, mIdx) => `
-                            <div class="ps-layer-module-row ${m.id === this.doc.selectedModuleId ? 'selected-mod' : ''}" data-mod-id="${escapeHtml(m.id)}" data-sprite-id="${escapeHtml(s.id)}" data-mod-idx="${mIdx}" draggable="true">
+                            <div class="ps-layer-module-row ${m.id === this.doc.selectedModuleId ? 'selected-mod' : ''}" data-mod-id="${escapeHtml(m.id)}" data-sprite-id="${escapeHtml(s.id)}" data-mod-idx="${mIdx}" draggable="true"
+                              id="tree-m-${escapeHtml(m.id)}" data-tree="m:${escapeHtml(m.id)}" role="treeitem" aria-level="3" aria-selected="${m.id === this.doc.selectedModuleId}">
                               <span class="mod-indent">↳</span>
                               <span class="mod-badge">${escapeHtml(MODULE_REGISTRY[m.type]?.icon || 'MOD')}</span>
                               <span class="mod-name" data-act="select-mod" title="클릭하여 모듈 설정">${escapeHtml(m.name)}</span>
@@ -8939,6 +11156,17 @@ ${this.getRuntimeSource(withEngine)}
     }
 
     initEventsOnce() {
+      this.el.addEventListener('keydown', e => this.treeKey(e));
+      this.el.addEventListener('focusout', () => setTimeout(() => this.markTree(), 0));
+      this.el.addEventListener('focusin', () => this.markTree());
+      this.el.addEventListener('pointerdown', () => { this.treeKeys = false; });
+      this.el.addEventListener('contextmenu', e => {
+        const row = e.target.closest('[data-tree]');
+        if (!row) return;
+        e.preventDefault();
+        this.openRowMenu(row, e.clientX, e.clientY);
+      });
+
       // 1. Single click delegation on persistent container
       this.el.addEventListener('click', e => {
         // Double-click on a name starts renaming. The first click re-renders the
@@ -9035,6 +11263,7 @@ ${this.getRuntimeSource(withEngine)}
           }
           this.doc.removeLayer(layer.id);
           this.cb.onUpdate();
+          window.jspenApp?.undoToast(`'${layer.name}' 삭제됨`);
         } else if (act === 'vis-sprite' && sprite) {
           sprite.visible = !sprite.visible;
           this.doc.saveState();
@@ -9051,6 +11280,7 @@ ${this.getRuntimeSource(withEngine)}
           }
           this.doc.saveState();
           this.cb.onUpdate();
+          window.jspenApp?.undoToast(`'${sprite.name}' 삭제됨`);
         } else if (act === 'select-mod' && modId) {
           if (sprite) { this.doc.selectedSpriteId = sprite.id; } this.doc.selectedModuleId = modId;
           this.cb.onUpdate();
@@ -9062,6 +11292,7 @@ ${this.getRuntimeSource(withEngine)}
           if (this.doc.selectedModuleId === modId) this.doc.selectedModuleId = null;
           this.doc.saveState();
           this.cb.onUpdate();
+          window.jspenApp?.undoToast('모듈 삭제됨');
                 } else if (act === 'toggle-sprite-fold' && sprite) {
           sprite.collapsed = !sprite.collapsed;
           this.render();
@@ -9289,7 +11520,7 @@ ${this.getRuntimeSource(withEngine)}
           <div class="mod-category-tabs">
             <button class="mod-category-tab ${this.activeCategory==='all'?'active':''}" data-cat="all">전체</button>
             <button class="mod-category-tab ${this.activeCategory==='basic'?'active':''}" data-cat="basic" title="다른 모듈을 이것들로 조합할 수 있습니다">기본 블록</button>
-            <button class="mod-category-tab ${this.activeCategory==='mask'?'active':''}" data-cat="mask">마스크</button>
+            <button class="mod-category-tab ${this.activeCategory==='effect'?'active':''}" data-cat="effect">화면 효과</button>
             <button class="mod-category-tab ${this.activeCategory==='filter'?'active':''}" data-cat="filter">필터</button>
             <button class="mod-category-tab ${this.activeCategory==='web'?'active':''}" data-cat="web">웹 & 인터랙션</button>
             <button class="mod-category-tab ${this.activeCategory==='motion'?'active':''}" data-cat="motion">모션 & FX</button>
@@ -9319,7 +11550,6 @@ ${this.getRuntimeSource(withEngine)}
           if (this.activeCategory === 'advanced') return false;
           if (this.activeCategory === 'all') return true;
           if (this.activeCategory === 'basic') return ModuleEngine.basicBlocks().includes(k);
-          if (this.activeCategory === 'mask') return k === 'substance_mask' || MODULE_REGISTRY[k].category === 'mask';
           if (this.activeCategory === 'filter') return k === 'photoshop_filter' || MODULE_REGISTRY[k].category === 'filter';
           return MODULE_REGISTRY[k].category === this.activeCategory;
         });
@@ -9339,28 +11569,9 @@ ${this.getRuntimeSource(withEngine)}
 
         grid.querySelectorAll('.ps-module-card').forEach(c => {
           c.addEventListener('click', () => {
-            const mKey = c.dataset.key;
-            const def = MODULE_REGISTRY[mKey];
-            const newMod = {
-              id: 'mod_' + Math.random().toString(36).substr(2, 9),
-              type: mKey,
-              name: def.name,
-              enabled: true,
-              params: JSON.parse(JSON.stringify(def.defaultParams || {}))
-            };
-            target.modules.push(newMod);
-            // Select what the module was added to, so the inspector shows the
-            // new module's settings straight away.
-            const owner = isLayer ? target : this.doc.layers.find(l => l.sprites.includes(target));
-            if (owner) { this.doc.selectedLayerId = owner.id; owner.expanded = true; }
-            if (isLayer) this.doc.selectedSpriteId = null;
-            else { this.doc.selectedSpriteId = target.id; this.doc.selectedSpriteIds = new Set([target.id]); target.collapsed = false; }
-            this.doc.selectedModuleId = newMod.id;
-            this.doc.saveState();
             modal.remove();
             window.removeEventListener('keydown', onKeyDown);
-            this.cb.onUpdate();
-            this.scrollToSelected?.();
+            this.addModuleTo(target, c.dataset.key);
           });
         });
       };
@@ -9407,43 +11618,155 @@ ${this.getRuntimeSource(withEngine)}
       const selectedLayer = this.doc.getSelectedLayer();
       const selectedMod = this.getSelectedModule(selectedSprite);
 
+      // Tabs: what the selection has, or the document. A new selection goes
+      // back to showing what was selected.
+      const who = (selectedSprite ? selectedSprite.id : '') + '|' + (selectedMod ? selectedMod.id : '');
+      if (this._tabFor !== who) { this._tabFor = who; this.tab = null; }
+      const tab = selectedSprite ? (this.tab || (selectedMod ? 'module' : 'sprite')) : 'document';
       let contentHtml = '';
-      if (selectedMod && selectedSprite) {
+      if (tab === 'module' && !selectedMod) {
+        contentHtml = this.renderModuleList(selectedSprite);
+      } else if (tab === 'document' && selectedSprite) {
+        contentHtml = this.renderCanvasSection() + (selectedLayer ? this.renderLayerInspector(selectedLayer) + this.renderFxStack('layer', selectedLayer.modules) : '') + this.renderFxStack('screen', this.doc.screenModules);
+      } else if (tab === 'module') {
         contentHtml = this.renderModuleInspector(selectedMod, selectedSprite);
       } else if (selectedSprite) {
         contentHtml = this.renderSpriteInspector(selectedSprite);
       } else if (selectedLayer) {
-        contentHtml = this.renderCanvasSection() + this.renderLayerInspector(selectedLayer);
+        contentHtml = this.renderCanvasSection() + this.renderLayerInspector(selectedLayer) + this.renderFxStack('layer', selectedLayer.modules) + this.renderFxStack('screen', this.doc.screenModules);
       } else {
-        contentHtml = this.renderCanvasSection() + '<div class="ps-empty-layers">선택된 레이어나 스프라이트가 없습니다.</div>';
+        contentHtml = this.renderCanvasSection() + this.renderFxStack('screen', this.doc.screenModules) + '<div class="ps-empty-layers">선택된 레이어나 스프라이트가 없습니다.</div>';
       }
 
       // Editing a value re-renders the panel: keep its scroll position while
       // the same sprite / module stays selected (long action lists).
       const selKey = (selectedSprite ? selectedSprite.id : '') + '|' + (selectedMod ? selectedMod.id : '') + '|' + (selectedLayer ? selectedLayer.id : '');
       const oldArea = this.el.querySelector('.ps-insp-scroll-area');
-      const keepScroll = oldArea && this._selKey === selKey ? oldArea.scrollTop : 0;
-      this._selKey = selKey;
+      const keepScroll = oldArea && this._selKey === selKey + tab ? oldArea.scrollTop : 0;
+      this._selKey = selKey + tab;
 
       this.el.innerHTML = `
-        <div class="ps-dock-header krita-docker-titlebar">
-          <button class="krita-action-btn krita-area-btn" data-docker-act="area-menu" title="창 종류 바꾸기 / 나누기">⊞</button>
-          <span class="ps-dock-title">속성 (Inspector)</span>
-          <div class="ps-dock-tools">
-            <button class="krita-action-btn" data-docker-act="toggle-collapse" title="접기/펼치기">▼</button>
-            <button class="krita-action-btn" data-docker-act="toggle-float" title="창 분리(Float) / 도킹(Dock)">⧉</button>
+        <div class="ps-dock-header jspen-head">
+          ${AreaLayout.headButton('inspector')}
+          <span class="jspen-fill"></span>
+          ${AreaLayout.menuButton()}
+        </div>
+        <div class="jspen-insp-body">
+          <div class="jspen-insp-tabs" role="tablist" aria-orientation="vertical" aria-label="속성 종류">
+            ${InspectorPanelUI.tabs().map(([id, icon, label]) => `<button type="button" role="tab" data-insp-tab="${id}" aria-selected="${tab === id}" ${id !== 'document' && !selectedSprite ? 'disabled' : ''} title="${label}" aria-label="${label}">${icon}</button>`).join('')}
+          </div>
+          <div class="ps-insp-scroll-area" role="tabpanel">
+            ${contentHtml}
           </div>
         </div>
-
-        <div class="ps-insp-scroll-area">
-          ${contentHtml}
-        </div>
       `;
+      this.el.querySelectorAll('[data-insp-tab]').forEach(b => b.addEventListener('click', () => this.openTab(b.dataset.inspTab)));
+      this.el.querySelectorAll('[data-insp-mod]').forEach(b => b.addEventListener('click', () => { this.doc.selectedModuleId = b.dataset.inspMod; this.cb.onUpdate(); }));
+      this.el.querySelector('[data-insp-add]')?.addEventListener('click', () => window.jspenApp?.layersUI.showModuleLibraryModal(selectedSprite, false));
+      this.bindFolds();
 
       if (keepScroll) { const area = this.el.querySelector('.ps-insp-scroll-area'); if (area) area.scrollTop = keepScroll; }
       this.bindScrubbing();
+      this.bindFxStacks(selectedLayer);
       this.bindCanvasSection();
       this.bindInputs(selectedSprite, selectedMod, selectedLayer);
+    }
+
+    static tabs() { return [['sprite', '▭', '스프라이트'], ['module', 'ƒ', '모듈'], ['document', '▤', '문서와 레이어']]; }
+
+    openTab(id) {
+      const doc = this.doc, sprite = doc.getSelectedSprite(false);
+      if (id === 'sprite') doc.selectedModuleId = null;
+      if (id === 'module' && sprite && !doc.selectedModuleId && (sprite.modules || []).length === 1) doc.selectedModuleId = sprite.modules[0].id;
+      this._tabFor = (sprite ? sprite.id : '') + '|' + (this.getSelectedModule(sprite) ? doc.selectedModuleId : '');
+      this.tab = id;
+      this.cb.onUpdate();
+    }
+
+    renderModuleList(sprite) {
+      const mods = sprite.modules || [];
+      return `<div class="ps-prop-section"><div class="ps-prop-header">${escapeHtml(sprite.name)}의 모듈</div>
+        ${mods.length ? mods.map(m => `<button type="button" class="jspen-mod-pick ${m.enabled === false ? 'is-off' : ''}" data-insp-mod="${escapeHtml(m.id)}"><span class="mod-badge">${escapeHtml(MODULE_REGISTRY[m.type]?.icon || 'MOD')}</span>${escapeHtml(m.name)}</button>`).join('')
+          : '<div class="ps-empty-layers">아직 모듈이 없습니다. 모듈을 붙이면 움직임과 동작이 생깁니다.</div>'}
+        <button type="button" class="btn btn-secondary btn-sm" data-insp-add>＋ 모듈 추가</button></div>`;
+    }
+
+    // Effects on a layer or on the whole screen: a list that opens in place.
+    renderFxStack(where, mods) {
+      const list = (mods || []).filter(m => ScreenFx.is(m.type)), skip = ['condition', 'fade'], open = this._fxOpen || (this._fxOpen = new Set());
+      const ctx = { allSprites: this.doc.layers.flatMap(l => l.sprites.map(s => ({ id: s.id, name: s.name }))), catalog: InspectorPanelUI.linkCatalog(this.doc) };
+      return `<div class="ps-prop-section jspen-fx-stack" data-fx-where="${where}"><div class="ps-prop-header">${where === 'layer' ? '레이어 전체 효과' : '화면 전체 효과'}</div>
+        ${list.map(m => { const def = MODULE_REGISTRY[m.type] || {}, p = m.params || {}, on = open.has(m.id); return `<div class="jspen-fx-row" data-fx="${escapeHtml(m.id)}"><div class="jspen-fx-head">
+          <button type="button" data-fx-act="open" aria-expanded="${on}">${on ? '▾' : '▸'} ${escapeHtml(def.name || m.type)}</button>
+          <input type="checkbox" class="jspen-checkbox" data-fx-act="on" ${m.enabled !== false ? 'checked' : ''} aria-label="켜기"><button type="button" data-fx-act="up" title="위로 (먼저 적용)" aria-label="위로">▲</button><button type="button" data-fx-act="del" title="삭제" aria-label="삭제">✕</button></div>
+          ${on ? Object.keys(def.defaultParams || {}).filter(k => !skip.includes(k) && InspectorPanelUI.fieldShown(def, p, k)).map(k => this.renderParamField(InspectorPanelUI.fieldOf(def, k, m), k, p[k] !== undefined ? p[k] : def.defaultParams[k], ctx)).join('') : ''}</div>`; }).join('')}
+        <button type="button" class="btn btn-secondary btn-sm" data-fx-act="add" aria-haspopup="menu">＋ 효과 추가</button></div>`;
+    }
+
+    bindFxStacks(layer) {
+      this.el.querySelectorAll('.jspen-fx-stack').forEach(box => {
+        const host = box.dataset.fxWhere === 'layer' ? layer : this.doc, key = box.dataset.fxWhere === 'layer' ? 'modules' : 'screenModules';
+        const mod = el => (host[key] || []).find(m => m.id === el.closest('.jspen-fx-row').dataset.fx), save = () => { this.doc.saveState(); this.cb.onUpdate(); };
+        box.addEventListener('click', e => {
+          const b = e.target.closest('button[data-fx-act]');
+          if (!b) return;
+          const act = b.dataset.fxAct;
+          if (act === 'add') {
+            const r = b.getBoundingClientRect();
+            PopupMenu.show(r.left, r.bottom + 2, Object.entries(MODULE_REGISTRY).filter(([k]) => ScreenFx.is(k)).map(([k, d]) => ({ label: d.name, title: d.description, attrs: { fx: k }, run: () => {
+              const m = { id: 'mod_' + Math.random().toString(36).slice(2, 11), type: k, name: d.name, enabled: true, params: JSON.parse(JSON.stringify(d.defaultParams)) };
+              (host[key] || (host[key] = [])).push(m);
+              this._fxOpen.add(m.id);
+              save();
+            } })), '효과 추가');
+            return;
+          }
+          const m = mod(b);
+          if (act === 'open') { if (this._fxOpen.has(m.id)) this._fxOpen.delete(m.id); else this._fxOpen.add(m.id); this.render(); }
+          else if (act === 'del') { host[key] = host[key].filter(x => x !== m); save(); window.jspenApp?.undoToast(`'${m.name}' 삭제됨`); }
+          else if (act === 'up') { const i = host[key].indexOf(m); if (i > 0) { host[key].splice(i, 1); host[key].splice(i - 1, 0, m); save(); } }
+        });
+        box.querySelectorAll('[data-fx-act="on"]').forEach(c => c.addEventListener('change', () => { mod(c).enabled = c.checked; save(); }));
+        box.querySelectorAll('[data-param-key]').forEach(input => {
+          const read = () => { const m = mod(input), v = input.type === 'checkbox' ? input.checked : input.type === 'number' ? parseFloat(input.value) : input.value; if (input.type === 'number' && !isFinite(v)) return false; (m.params || (m.params = {}))[input.dataset.paramKey] = v; return true; };
+          input.addEventListener('input', () => { if (read()) this.cb.onCanvasRender(); });
+          input.addEventListener('change', () => { if (read()) save(); });
+        });
+      });
+    }
+
+    // Sections fold by their title and stay that way (the user's setting).
+    static folds() {
+      if (!InspectorPanelUI._folds) {
+        let f = null;
+        try { f = JSON.parse(StudioSettings.get('jspen.folds') || 'null'); } catch (e) { /* damaged */ }
+        InspectorPanelUI._folds = f && typeof f === 'object' && !Array.isArray(f) ? f : {};
+      }
+      return InspectorPanelUI._folds;
+    }
+
+    bindFolds() {
+      const folds = InspectorPanelUI.folds();
+      this.el.querySelectorAll('.ps-insp-scroll-area > .ps-prop-section').forEach(sec => {
+        const h = sec.firstElementChild;
+        if (!h || !h.classList.contains('ps-prop-header') || h.querySelector('button, input, select') || sec.querySelector('#inpSpriteName, .ps-insp-name-input')) return;
+        const key = h.textContent.trim().replace(/\s+/g, ' ').replace(/ ?[(\d].*$/, '');
+        // Rarely needed: closed until opened once.
+        const shut = folds[key] !== undefined ? folds[key] : key === '화면 폭이 바뀌면';
+        h.classList.add('is-foldable');
+        h.setAttribute('role', 'button');
+        h.setAttribute('tabindex', '0');
+        const set = on => { sec.classList.toggle('is-folded', on); h.setAttribute('aria-expanded', String(!on)); };
+        set(!!shut);
+        const flip = () => {
+          const on = !sec.classList.contains('is-folded');
+          folds[key] = on;
+          set(on);
+          StudioSettings.set('jspen.folds', JSON.stringify(folds));
+        };
+        h.addEventListener('click', flip);
+        h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); flip(); } });
+      });
     }
 
     getSelectedModule(sprite) {
@@ -9566,6 +11889,78 @@ ${this.getRuntimeSource(withEngine)}
     }
 
     // 2. Sprite Inspector (Pure sprite intrinsic properties only - No modifier stack, no modules)
+    renderModel3D(sprite) {
+      const asset = Model3D.asset(this.doc, sprite), model = asset && asset.src ? Model3D.of(asset) : { error: '3D 모델 파일이 없습니다. 파일을 다시 넣어 주세요.' }, d = Sprite.modelDefaults(), mat = sprite.modelMat || 'model';
+      const num = (k, label, step, min, max) => `<div class="blender-scrub-group"><span class="blender-scrub-label">${label}</span><input type="number" class="blender-scrub-input" id="inp3_${k}" aria-label="${escapeHtml(Sprite.propLabels()[k])}" step="${step}" ${min !== undefined ? `min="${min}"` : ''} ${max !== undefined ? `max="${max}"` : ''} value="${escapeHtml(sprite[k] === undefined ? d[k] : Math.round(sprite[k] * 1000) / 1000)}"></div>`;
+      const anims = (model.anims || []).map(a => a.name), cur = sprite.modelAnim || anims[0] || 'none';
+      return `
+        <div class="ps-prop-section" id="model3dSection">
+          <div class="ps-prop-header">3D 모델</div>
+          <div class="ps-prop-row"><label class="ps-prop-label">파일:</label><span class="ps-val-tag ps-val-name" title="${escapeHtml(asset ? asset.name : '')}">${escapeHtml(asset ? asset.name : '없음')}</span><button type="button" class="btn btn-secondary btn-sm" id="btn3Replace">바꾸기…</button></div>
+          ${model.error ? `<div class="jspen-note-bad" role="alert">${escapeHtml(model.error)}</div>` : `<div class="jspen-note">삼각형 ${Math.round(model.triangles).toLocaleString()}개. 캔버스에서 Alt를 누르고 끌면 돌아갑니다.${model.notes.map(n => '<br>' + escapeHtml(n)).join('')}</div>`}
+          <div class="ps-prop-grid-2">${num('rotX', '회전 X', 1)}${num('rotY', '회전 Y', 1)}${num('rotZ', '회전 Z', 1)}${num('zoom', '확대', 0.05, 0.01, 50)}${num('fov', '시야각', 1, 1, 150)}</div>
+          <div class="ps-prop-header jspen-steps-header">빛</div>
+          <div class="ps-prop-grid-2">${num('lightX', '가로', 0.05, -1, 1)}${num('lightY', '세로', 0.05, -1, 1)}${num('lightPower', '세기', 0.05, 0, 10)}${num('ambient', '주변', 0.05, 0, 5)}</div>
+          <div class="ps-prop-header jspen-steps-header">재질</div>
+          <div class="ps-prop-row"><label class="ps-prop-label">표면:</label><select class="ps-select" id="inp3Mat">${[['model', '파일의 재질 그대로'], ['color', '한 가지 색'], ['texture', '문서의 텍스처']].map(([v, l]) => `<option value="${v}" ${mat === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          ${mat === 'color' ? `<div class="ps-prop-row"><label class="ps-prop-label">색:</label><input type="color" class="ps-color-picker" id="inp3Color" value="${escapeHtml(Sprite.isHexColor(sprite.fill) ? sprite.fill.slice(0, 7) : '#9ca3af')}"></div>` : ''}
+          ${mat === 'texture' ? `<div class="ps-prop-row"><label class="ps-prop-label">텍스처:</label><select class="ps-select" id="inp3Tex"><option value="">(고르세요)</option>${(this.doc.textures || []).map(t => `<option value="${escapeHtml(t.id)}" ${sprite.fillTexture === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select></div>` : ''}
+          <div class="ps-prop-grid-2" title="파일의 재질을 쓰면 파일에 값이 없을 때만 적용됩니다">${num('rough', '거칠기', 0.05, 0, 1)}${num('metal', '금속', 0.05, 0, 1)}</div>
+          ${anims.length ? `<div class="ps-prop-header jspen-steps-header">파일에 든 움직임</div>
+          <div class="ps-prop-row"><label class="ps-prop-label">움직임:</label><select class="ps-select" id="inp3Anim"><option value="none" ${cur === 'none' ? 'selected' : ''}>없음 (기본 자세)</option>${anims.map(a => `<option value="${escapeHtml(a)}" ${cur === a ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}</select></div>
+          <div class="ps-prop-row"><label class="ps-prop-label" for="inp3Play">저절로 반복:</label><input type="checkbox" class="jspen-checkbox" id="inp3Play" ${sprite.animPlay ? 'checked' : ''}></div>
+          <div class="ps-prop-grid-2">${num('animTime', '시간(초)', 0.05)}</div>` : ''}
+          <div class="ps-prop-row"><label class="ps-prop-label">대체 텍스트:</label><input type="text" class="ps-input" id="inp3Alt" placeholder="화면 낭독기·검색엔진용 설명" value="${escapeHtml(sprite.alt || '')}"></div>
+        </div>`;
+    }
+
+    bindModel3D(sprite) {
+      if (sprite.type !== 'model3d') return;
+      const q = id => this.el.querySelector('#' + id), done = all => { this.doc.saveState(); if (all) this.cb.onUpdate(); else this.cb.onCanvasRender(); };
+      for (const k of Object.keys(Sprite.modelDefaults())) {
+        q('inp3_' + k)?.addEventListener('input', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { sprite[k] = v; this.cb.onCanvasRender(); } });
+        q('inp3_' + k)?.addEventListener('change', () => done(false));
+      }
+      q('btn3Replace')?.addEventListener('click', () => window.jspenApp?.pickModel(sprite));
+      q('inp3Mat')?.addEventListener('change', e => { sprite.modelMat = e.target.value; if (e.target.value === 'texture' && !sprite.fillTexture && this.doc.textures[0]) sprite.fillTexture = this.doc.textures[0].id; done(true); });
+      q('inp3Color')?.addEventListener('input', e => { sprite.fill = e.target.value; this.cb.onCanvasRender(); });
+      q('inp3Color')?.addEventListener('change', () => done(false));
+      q('inp3Tex')?.addEventListener('change', e => { sprite.fillTexture = e.target.value; done(false); });
+      q('inp3Anim')?.addEventListener('change', e => { sprite.modelAnim = e.target.value; done(false); });
+      q('inp3Play')?.addEventListener('change', e => { sprite.animPlay = e.target.checked; done(false); });
+      q('inp3Alt')?.addEventListener('change', e => { sprite.alt = e.target.value; done(false); });
+    }
+
+    renderTextureFill(sprite) {
+      const list = this.doc.textures || [], num = (id, label, v, step) => `<div class="blender-scrub-group"><span class="blender-scrub-label">${label}</span><input type="number" class="blender-scrub-input" id="${id}" step="${step}" value="${escapeHtml(+Number(v).toFixed(3))}"></div>`;
+      return `
+          <div class="ps-prop-row"><label class="ps-prop-label">텍스처:</label>
+            <select class="ps-select" id="inpFillTexture">${list.some(t => t.id === sprite.fillTexture) ? '' : '<option value="">(고르세요)</option>'}${list.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === sprite.fillTexture ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}<option value="__new__">＋ 새 텍스처</option></select>
+            <button type="button" class="jspen-icon-btn" id="btnEditTexture" title="텍스처 노드 열기" aria-label="텍스처 노드 열기">⬡</button></div>
+          <div class="ps-prop-row"><label class="ps-prop-label">맞추기:</label><div class="jspen-seg" role="group" aria-label="텍스처 맞추기">${[['cover', '채우기'], ['stretch', '늘리기'], ['repeat', '반복']].map(([v, l]) => `<button type="button" data-tex-mode="${v}" aria-pressed="${(sprite.texMode || 'cover') === v}">${l}</button>`).join('')}</div></div>
+          <div class="ps-prop-grid-2">${num('inpTexX', '이동 X', sprite.texX || 0, 1)}${num('inpTexY', '이동 Y', sprite.texY || 0, 1)}${num('inpTexScale', '크기', sprite.texScale === undefined ? 1 : sprite.texScale, 0.05)}${num('inpTexRot', '회전', sprite.texRot || 0, 1)}</div>
+          <div class="ps-prop-row"><label class="ps-prop-label">물들이기:</label><input type="checkbox" class="jspen-checkbox" id="inpTexTintOn" ${sprite.texTint ? 'checked' : ''} aria-label="물들이기">${sprite.texTint ? `<input type="color" class="ps-color-picker" id="inpTexTint" value="${escapeHtml(sprite.texTint)}">` : ''}</div>`;
+    }
+
+    bindTextureFill(sprite) {
+      const q = id => this.el.querySelector(id), done = (redraw = true) => { this.doc.saveState(); if (redraw) this.cb.onUpdate(); else this.cb.onCanvasRender(); };
+      q('#inpFillTexture')?.addEventListener('change', e => {
+        const ed = window.jspenApp?.textureEditor;
+        if (e.target.value === '__new__') sprite.setTexture(ed.create('cloud').id);
+        else sprite.setTexture(e.target.value);
+        done();
+      });
+      q('#btnEditTexture')?.addEventListener('click', () => { const app = window.jspenApp; if (!app.areas.shows('textures')) app.areas.setWorkspace('textures'); app.textureEditor.open(sprite.fillTexture); });
+      this.el.querySelectorAll('[data-tex-mode]').forEach(b => b.addEventListener('click', () => { sprite.texMode = b.dataset.texMode; done(); }));
+      for (const [id, k] of [['#inpTexX', 'texX'], ['#inpTexY', 'texY'], ['#inpTexScale', 'texScale'], ['#inpTexRot', 'texRot']]) {
+        q(id)?.addEventListener('input', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { sprite[k] = v; this.cb.onCanvasRender(); } });
+        q(id)?.addEventListener('change', () => done(false));
+      }
+      q('#inpTexTintOn')?.addEventListener('change', e => { if (e.target.checked) sprite.texTint = '#7dd3fc'; else delete sprite.texTint; done(); });
+      q('#inpTexTint')?.addEventListener('input', e => { sprite.texTint = e.target.value; this.cb.onCanvasRender(); });
+      q('#inpTexTint')?.addEventListener('change', () => done(false));
+    }
+
     renderSpriteInspector(sprite) {
       if (!sprite) return '<div class="ps-empty-layers">선택된 스프라이트가 없습니다.</div>';
       const ownerLayer = this.doc.layers.find(l => l.sprites.some(s => s.id === sprite.id));
@@ -9647,17 +12042,20 @@ ${this.getRuntimeSource(withEngine)}
           })()}
         </div>
 
+        ${sprite.type === 'model3d' ? this.renderModel3D(sprite) : `
         <!-- Appearance Section -->
         <div class="ps-prop-section">
           <div class="ps-prop-header">모양 및 스타일 (Appearance)</div>
           <div class="ps-prop-row">
             <label class="ps-prop-label">채우기 방식:</label>
             <select class="ps-select" id="inpFillType">
-              <option value="color" ${sprite.fillType !== 'linear-gradient' && sprite.fillType !== 'none' ? 'selected' : ''}>단색 (Solid Color)</option>
+              <option value="color" ${!['linear-gradient', 'none', 'texture'].includes(sprite.fillType) ? 'selected' : ''}>단색 (Solid Color)</option>
               <option value="linear-gradient" ${sprite.fillType === 'linear-gradient' ? 'selected' : ''}>선형 그라데이션 (Linear)</option>
+              <option value="texture" ${sprite.fillType === 'texture' ? 'selected' : ''}>텍스처 (Texture)</option>
               <option value="none" ${sprite.fillType === 'none' ? 'selected' : ''}>없음 / 투명 (None)</option>
             </select>
           </div>
+          ${sprite.fillType === 'texture' ? this.renderTextureFill(sprite) : ''}
           ${sprite.fillType === 'linear-gradient' ? `
           <div class="ps-prop-row">
             <label class="ps-prop-label">그라데이션 각도:</label>
@@ -9722,7 +12120,7 @@ ${this.getRuntimeSource(withEngine)}
               <input type="number" class="blender-scrub-input" id="inpBevel" min="0" max="500" value="${escapeHtml(sprite.bevel || 0)}">
             </div>
           </div>
-        </div>
+        </div>`}
 
         ${sprite.type === 'text' ? `
         <!-- Text Specific Section -->
@@ -9961,46 +12359,6 @@ ${sprite.type === 'text' ? `
             </select>
           </div>
         `;
-      } else if (mod.type === 'substance_mask') {
-        typeSpecificHtml = `
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">마스크 종류:</label>
-            <select class="ps-select" data-param-key="maskType">
-              <option value="white" ${(params.maskType || 'white') === 'white' ? 'selected' : ''}>화이트 마스크 (전체 통과 - Reveal All)</option>
-              <option value="black" ${params.maskType === 'black' ? 'selected' : ''}>블랙 마스크 (전체 가림 - Conceal All)</option>
-              <option value="clip" ${params.maskType === 'clip' ? 'selected' : ''}>클리핑 마스크 (타겟 형태 투과 - Clip)</option>
-              <option value="invert" ${params.maskType === 'invert' ? 'selected' : ''}>반전 마스크 (Invert Mask)</option>
-            </select>
-          </div>
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">마스크 강도 (%):</label>
-            <div class="blender-scrub-group">
-              <input type="number" class="blender-scrub-input" data-param-key="intensity" min="0" max="100" value="${escapeHtml(params.intensity !== undefined ? params.intensity : 100)}">
-            </div>
-          </div>
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">마스크 반전 (Invert):</label>
-            <select class="ps-select" data-param-key="invert">
-              <option value="false" ${!params.invert ? 'selected' : ''}>정방향 (Normal)</option>
-              <option value="true" ${params.invert ? 'selected' : ''}>반전 (Inverted)</option>
-            </select>
-          </div>
-          <div class="ps-prop-row">
-            <label class="ps-prop-label">페더 / 흐림 (px):</label>
-            <div class="blender-scrub-group">
-              <input type="number" class="blender-scrub-input" data-param-key="feather" min="0" max="50" value="${escapeHtml(params.feather || 0)}">
-            </div>
-          </div>
-          <div class="ps-prop-row" id="rowSubMaskTarget" style="${(params.maskType === 'clip' || params.maskType === 'invert') ? '' : 'display:none;'}">
-            <label class="ps-prop-label">클리핑 대상:</label>
-            <select class="ps-select" data-param-key="targetSpriteId">
-              <option value="">(바로 아래 스프라이트에 클리핑)</option>
-              ${allSprites.map(s => `
-                <option value="${escapeHtml(s.id)}" ${params.targetSpriteId === s.id ? 'selected' : ''}>${escapeHtml(s.name)} [${escapeHtml(s.type)}]</option>
-              `).join('')}
-            </select>
-          </div>
-        `;
       } else if (mod.type === 'photoshop_filter') {
         typeSpecificHtml = `
           <div class="ps-prop-row">
@@ -10201,6 +12559,7 @@ ${sprite.type === 'text' ? `
         on_press: ['누르고 있을 때', '이 스프라이트를 누르고 있는 동안 작동합니다 (터치 포함).'],
         on_release: ['눌렀다 뗄 때', '이 스프라이트를 누른 뒤 손을 떼면 작동합니다.'],
         on_var: ['변수가 조건에 맞을 때', '변수 값이 정한 조건에 맞으면 작동합니다 (예: 점수가 10 이상).'],
+        on_clip_end: ['클립이 끝났을 때', '고른 클립이 끝까지 재생되면 작동합니다 (클립 재생 모듈이나 동작 블록의 클립 재생).'],
         timeline_active: ['타임라인 구간 안에서', '타임라인 재생 위치가 지정한 프레임 구간 안에 있을 때 작동합니다.']
       };
     }
@@ -10237,7 +12596,9 @@ ${sprite.type === 'text' ? `
     // field) sets a key with the current value; click ◆ (or Alt+I) removes it.
     static keyFields() {
       return { inpX: 'x', inpY: 'y', inpW: 'width', inpH: 'height', inpRot: 'rotation', inpOpacity: 'opacity',
-        inpFontSize: 'fontSize', inpCornerRadius: 'cornerRadius', inpStrokeWidth: 'strokeWidth', inpFill: 'fill', inpStroke: 'stroke' };
+        inpFontSize: 'fontSize', inpCornerRadius: 'cornerRadius', inpStrokeWidth: 'strokeWidth', inpFill: 'fill', inpStroke: 'stroke',
+        inpTexX: 'texX', inpTexY: 'texY', inpTexScale: 'texScale', inpTexRot: 'texRot', inp3Color: 'fill',
+        ...Object.fromEntries(Object.keys(Sprite.modelDefaults()).map(k => ['inp3_' + k, k])) };
     }
 
     bindKeyButtons(sprite) {
@@ -10250,7 +12611,7 @@ ${sprite.type === 'text' ? `
       if (!sprite || !(sprite.modules || []).includes(mod)) return; // layer modules: no timeline of their own
       // Only motions read their settings every frame; elsewhere a key would do nothing useful
       // (a start position, a slide number, a countdown length are read once).
-      if ((MODULE_REGISTRY[mod.type] || {}).category !== 'motion') return;
+      if (!['motion', 'effect'].includes((MODULE_REGISTRY[mod.type] || {}).category)) return;
       const once = ['seed', 'startAngle'];
       const pairs = [...this.el.querySelectorAll('[data-param-key]')]
         .filter(el => el.dataset.step === undefined && !el.closest('#modCondSection') && (el.type === 'number' || el.type === 'color') && !once.includes(el.dataset.paramKey))
@@ -10275,9 +12636,9 @@ ${sprite.type === 'text' ? `
         });
         // Auto Key: an edit on an animated property (or away from frame 0) is keyed.
         input.addEventListener('change', () => {
-          if (!doc.autoKey) return;
-          const animated = (sprite.keyframes[prop] || []).length > 0;
-          if (!animated && doc.currentFrame === 0) return;
+          if (!doc.autoKey && !doc._clipEdit) return;
+          const animated = (doc.keyStore(sprite)[prop] || []).length > 0;
+          if (!animated && doc.currentFrame === 0 && !doc._clipEdit) return;
           this.toggleKey(sprite, prop, 'set');
         });
       }
@@ -10300,16 +12661,16 @@ ${sprite.type === 'text' ? `
 
     toggleKey(sprite, prop, how) {
       const doc = this.doc, frame = doc.currentFrame;
-      const has = (sprite.keyframes[prop] || []).some(k => k.frame === frame);
+      const has = (doc.keyStore(sprite)[prop] || []).some(k => k.frame === frame);
       const cur = InspectorPanelUI.keyValue(sprite, prop);
       const value = Sprite.colorProps().includes(prop) || Sprite.isHexColor(cur) ? String(cur || '#000000') : Number(cur) || 0;
       const label = sprite.trackLabel(prop);
       if (how === 'remove' || (how === 'toggle' && has)) {
         if (!has) return;
-        sprite.removeKeyframe(prop, frame);
+        doc.removeKey(sprite, prop, frame);
         StudioToast.show(`${label}: ${frame}프레임 키 삭제`, 1200);
       } else {
-        sprite.addKeyframe(prop, frame, value);
+        doc.addKey(sprite, prop, frame, value);
         if (how !== 'set' || !has) StudioToast.show(`${label}: ${frame}프레임에 키 추가`, 1200);
       }
       doc.saveState();
@@ -10330,8 +12691,22 @@ ${sprite.type === 'text' ? `
     updateKeyButtons() {
       const sprite = this.doc.getSelectedSprite(false);
       const frame = this.doc.currentFrame;
+      // Fields a module moves: purple edge = added to, purple fill + lock = overwritten.
+      const engine = window.jspenApp && window.jspenApp.moduleEngine;
+      const drv = sprite && engine && engine.drivers ? engine.drivers(sprite) : {};
       this.el.querySelectorAll('.jspen-key-btn').forEach(btn => {
-        const prop = btn.dataset.keyProp, kfs = (sprite && sprite.keyframes[prop]) || [];
+        const d = drv[btn.dataset.keyProp];
+        const inp = this.el.querySelector(`[data-key-prop="${CSS.escape(btn.dataset.keyProp)}"]:not(.jspen-key-btn)`);
+        const f = inp && (inp.closest('.blender-scrub-group') || inp);
+        if (!f) return;
+        const state = d && d.state !== 'key' ? d.state : null;
+        f.classList.toggle('drv-add', state === 'add');
+        f.classList.toggle('drv-set', state === 'set');
+        if (state) f.title = (state === 'set' ? '모듈이 이 값을 정합니다 (직접 바꿀 수 없음): ' : '모듈이 이 값에 움직임을 더합니다: ') + d.by.map(b => b.label).join(', ');
+        else if (f.title && /^모듈이 이 값/.test(f.title)) f.title = '';
+      });
+      this.el.querySelectorAll('.jspen-key-btn').forEach(btn => {
+        const prop = btn.dataset.keyProp, kfs = (sprite && this.doc.keyStore(sprite)[prop]) || [];
         const on = kfs.some(k => k.frame === frame), animated = kfs.length > 0;
         btn.textContent = on ? '◆' : (animated ? '◈' : '◇');
         btn.classList.toggle('is-key', on);
@@ -10417,6 +12792,18 @@ ${sprite.type === 'text' ? `
                 ${ctx.allSprites.map(sp => `<option value="${escapeHtml(sp.id)}" ${value === sp.id ? 'selected' : ''}>${escapeHtml(sp.name)}</option>`).join('')}
               </select>`);
       }
+      if (type === 'clip') {
+        return row(`<select class="ps-select" ${at}>
+                <option value="">(${escapeHtml(f.empty || '고르세요')})</option>
+                ${(this.doc.clips || []).map(c => `<option value="${escapeHtml(c.id)}" ${value === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${c.slots.length}개 대상, ${c.length}프레임)</option>`).join('')}
+              </select>`, (this.doc.clips || []).length ? '' : '<div class="ps-help-text" style="font-size:10.5px;color:#71717a;margin:-2px 0 4px;">클립이 없습니다. 타임라인 머리의 목록에서 "+ 새 클립"으로 만드세요.</div>');
+      }
+      if (type === 'texture' || type === 'texparam') {
+        const list = this.doc.textures || [], defs = TextureGraph.defs();
+        const opts = type === 'texture' ? list.map(t => [t.id, t.name]) : list.flatMap(t => t.nodes.flatMap(n => defs[n.type].in.filter(i => i.type === 'val' && !t.links.some(l => l.to === n.id && l.toPort === i.name)).map(i => [`${t.id}/${n.id}/${i.name}`, `${t.name} · ${defs[n.type].label} · ${i.label}`])));
+        return row(`<select class="ps-select" ${at}><option value="">(${escapeHtml(f.empty || '고르세요')})</option>${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${value === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`,
+          list.length ? '' : '<div class="ps-help-text" style="font-size:10.5px;color:#8b8b94;margin:-2px 0 4px;">텍스처가 없습니다. "텍스처" 작업 공간에서 만드세요.</div>');
+      }
       if (type === 'layer') {
         return row(`<select class="ps-select" ${at}>
                 <option value="">(${escapeHtml(f.empty || '없음')})</option>
@@ -10487,17 +12874,21 @@ ${sprite.type === 'text' ? `
     // it (signals) or changes and reads it (variables).
     static linkCatalog(doc) {
       const signals = new Map(), vars = new Map();
+      // cur: the sprite and module being scanned (outRefs / inRefs, for the node graph).
+      let cur = null;
       const add = (map, name, side, who) => {
         name = String(name ?? '').trim();
         if (!name || name === '*') return;
-        if (!map.has(name)) map.set(name, { out: [], in: [] });
+        if (!map.has(name)) map.set(name, { out: [], in: [], outRefs: [], inRefs: [] });
         map.get(name)[side].push(who);
+        map.get(name)[side + 'Refs'].push(cur);
       };
       const S = (n, side, who) => add(signals, n, side, who), V = (n, side, who) => add(vars, n, side, who);
       // Senders that send a default name when theirs is left empty.
       const fallback = { collision_detector: { signalName: 'collision' }, viewport_visibility: { signalName: 'visible' }, timer_interval: { signalName: 'timer_tick' },
         signal_relay: { outputSignal: 'signal_relayed' }, form_submit: { successSignal: 'form_success', errorSignal: 'form_error' } };
       const scan = (m, owner, sp) => {
+        cur = { spriteId: sp ? sp.id : null, modId: m.id };
         const def = MODULE_REGISTRY[m.type] || {}, p = m.params || {}, d = def.defaultParams || {};
         const val = k => (p[k] !== undefined ? p[k] : d[k]);
         const who = owner + ' › ' + (m.name || def.name || m.type);
@@ -10515,6 +12906,7 @@ ${sprite.type === 'text' ? `
         }[m.type] || [];
         for (const n of fixed) S(n, 'out', who);
         if (m.type === 'keyboard_trigger') S('key_' + (val('targetKey') || 'ArrowRight'), 'out', who);
+        if (m.type === 'clip_player' && !p.endSignal) { const c = (doc.clips || []).find(x => x.id === p.clipId); if (c) S('clip_end_' + c.name, 'out', who); }
         if (m.type === 'global_variable' && val('action') !== 'read') S('var_' + (val('varName') || 'var'), 'out', who);
         if (m.type === 'click_gesture') S(p.signalName || ('gesture_' + (val('gestureType') || 'click')), 'out', who);
         if (m.type === 'step_sequencer') for (let i = 1; i <= Math.min(32, Number(val('stepCount')) || 0); i++) S((val('signalPrefix') || 'step_') + i, 'out', who);
@@ -10537,16 +12929,17 @@ ${sprite.type === 'text' ? `
       for (const l of doc.layers) {
         for (const m of l.modules || []) scan(m, l.name + ' (레이어)');
         for (const sp of l.sprites) {
+          cur = { spriteId: sp.id, modId: null };
           if (sp.type === 'screen_trigger') S(sp.signalName || ('trig_' + sp.id), 'out', sp.name);
           for (const m of sp.modules || []) scan(m, sp.name, sp);
         }
       }
       // A sender with a name pattern ("step_{step}") counts for every name it can send.
       const patterns = [...signals.entries()].filter(([n, e]) => /\{[^{}]+\}/.test(n) && e.out.length)
-        .map(([n, e]) => [InspectorPanelUI.namePattern(n), e.out]);
+        .map(([n, e]) => [InspectorPanelUI.namePattern(n), e.out, e.outRefs]);
       for (const [n, e] of signals) {
         if (e.out.length || /\{[^{}]+\}/.test(n)) continue;
-        for (const [re, outs] of patterns) if (re.test(n)) e.out.push(...outs);
+        for (const [re, outs, refs] of patterns) if (re.test(n)) { e.out.push(...outs); e.outRefs.push(...refs); }
       }
       return { signals, vars };
     }
@@ -10735,6 +13128,13 @@ ${sprite.type === 'text' ? `
         trigger: { group: '신호 · 변수', label: '다른 스프라이트 트리거', defaults: { spriteId: '' }, fields: { spriteId: { type: 'sprite', label: '대상', empty: '이 스프라이트' } } },
         set_filter: { group: '모양', label: '필터 정하기', defaults: { spriteId: '', filter: 'blur', value: 4 },
           fields: { spriteId: who, filter: { label: '필터', options: [['blur', '흐림'], ['brightness', '밝기'], ['contrast', '대비'], ['saturate', '채도'], ['grayscale', '흑백'], ['sepia', '세피아'], ['hueRotate', '색조 회전'], ['invert', '반전'], ['opacity', '투명도']] }, value: { label: '값' } } },
+        play_clip: { group: '움직이기', label: '클립 재생', defaults: { clipId: '', how: 'play', applyTo: 'original', targetSpriteId: '', speed: 1, wait: false },
+          fields: { clipId: { type: 'clip', label: '클립', empty: '고르세요' },
+            how: { label: '하기', options: [['play', '처음부터 재생'], ['reverse', '거꾸로 재생'], ['stop', '멈추기'], ['start', '처음으로'], ['end', '끝으로']] },
+            applyTo: { label: '적용 대상', options: [['original', '원래 대상'], ['self', '이 스프라이트'], ['sprite', '다른 스프라이트']] },
+            targetSpriteId: { type: 'sprite', label: '대상 스프라이트', empty: '고르세요', showIf: ['applyTo', 'sprite'] },
+            speed: { label: '속도', unit: '배', range: [0.05, 10, 0.05] },
+            wait: { label: '끝날 때까지 기다리기' } } },
         go_to: { group: '소리 · 이동', label: '섹션으로 스크롤', defaults: { spriteId: '', transition: 'smooth', duration: 0.6 },
           fields: { spriteId: { type: 'sprite', label: '보여줄 섹션', empty: '고르세요' }, transition: { label: '전환', options: [['smooth', '부드럽게 스크롤'], ['instant', '바로'], ['fade', '어두워졌다 밝아지며']] }, duration: time } }
       };
@@ -10853,6 +13253,7 @@ ${sprite.type === 'text' ? `
         case 'wait': return `${n(st.seconds)}초 기다리기`;
         case 'sound': return `효과음: ${(MODULE_REGISTRY.synth_sfx.paramOptions.sound.find(o => o[0] === st.sound) || [0, st.sound])[1]}`;
         case 'open_link': return `${st.url || '(주소 없음)'} 열기 · ${st.newTab === false ? '현재 창' : '새 탭'}`;
+        case 'play_clip': { const c = (window.jspenApp?.doc?.clips || []).find(x => x.id === st.clipId); return c ? `'${c.name}' ${({ play: '재생', reverse: '거꾸로 재생', stop: '멈추기', start: '처음으로', end: '끝으로' })[st.how || 'play']}${st.wait ? ' (끝날 때까지 기다림)' : ''}` : '재생할 클립을 고르세요'; }
         case 'go_to': return st.spriteId ? `${t}(으)로 ${({ instant: '바로 이동', fade: '페이드로 이동' })[st.transition] || '스크롤'}` : '보여줄 섹션을 고르세요';
         case 'trigger': return `${t}: 트리거`;
         case 'toggle_state': return `토글 상태: ${Number(st.value) ? '켜짐' : '꺼짐'}`;
@@ -11033,7 +13434,8 @@ ${sprite.type === 'text' ? `
         on_wheel: `휠${{ down: '↓', up: '↑', any: '↕' }[p.condWheelDir || 'down']}`, on_swipe: `밀기${{ up: '↑', down: '↓', left: '←', right: '→', any: '' }[p.condSwipeDir || 'up']}`,
         on_signal: `신호 ${ModuleEngine.conditionSignal(mod) === '*' ? '*' : ModuleEngine.conditionSignal(mod)}`, on_trigger: '트리거', on_toggle: '토글', timeline_active: '구간',
         on_view_enter: '보이면', on_view_exit: '나가면', on_hover_exit: '마우스 나감', on_press: '누름', on_release: '뗌',
-        on_var: `${p.condVar || '변수'} ${p.condCompare || '>='} ${p.condValueVar || (p.condValue ?? 0)}` }[c] || c;
+        on_var: `${p.condVar || '변수'} ${p.condCompare || '>='} ${p.condValueVar || (p.condValue ?? 0)}`,
+        on_clip_end: `클립 끝: ${((typeof window !== 'undefined' && window.jspenApp?.doc?.clips) || []).find(x => x.id === p.condClip)?.name || '?'}` }[c] || c;
       if (c === 'always') return base;
       const mode = ModuleEngine.resolveConditionMode(mod);
       return base + ({ while: '', latch: '→계속', toggle: '→켜기/끄기', duration: `→${Math.max(0.05, Number(p.conditionDuration) || 1)}초` }[mode] || '');
@@ -11110,6 +13512,8 @@ ${sprite.type === 'text' ? `
             <label class="ps-prop-label">보여야 하는 비율 (%):</label>
             <input type="number" class="ps-input" id="modCondViewRatio" min="1" max="100" step="5" value="${escapeHtml(p.condViewRatio || 15)}">
           </div>`;
+      } else if (cond === 'on_clip_end') {
+        extra = `<div class="ps-prop-row"><label class="ps-prop-label">클립:</label><select class="ps-select" id="modCondClip"><option value="">(고르세요)</option>${(this.doc.clips || []).map(c => `<option value="${escapeHtml(c.id)}" ${p.condClip === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></div>`;
       } else if (cond === 'on_var') {
         const catalog = InspectorPanelUI.linkCatalog(this.doc);
         extra = `
@@ -11187,6 +13591,7 @@ ${sprite.type === 'text' ? `
       q('#modCondStart')?.addEventListener('change', e => set({ condStartFrame: Math.max(0, parseInt(e.target.value, 10) || 0) }));
       q('#modCondViewRatio')?.addEventListener('change', e => set({ condViewRatio: Math.max(1, Math.min(100, parseFloat(e.target.value) || 15)) }));
       q('#modCondCompare')?.addEventListener('change', e => set({ condCompare: e.target.value }));
+      q('#modCondClip')?.addEventListener('change', e => set({ condClip: e.target.value }));
       q('#modCondValue')?.addEventListener('change', e => set({ condValue: parseFloat(e.target.value) || 0 }));
       for (const [id, key] of [['#modCondVar', 'condVar'], ['#modCondValueVar', 'condValueVar']]) {
         q(id)?.addEventListener('change', e => {
@@ -11412,6 +13817,7 @@ ${sprite.type === 'text' ? `
         });
 
         this.el.querySelectorAll('[data-param-key]').forEach(input => {
+          if (input.closest('.jspen-fx-stack')) return; // layer and screen effects (bindFxStacks)
           const key = input.dataset.paramKey;
           const def = MODULE_REGISTRY[mod.type] || {};
           // Fields of an action step write to that step.
@@ -11461,13 +13867,6 @@ ${sprite.type === 'text' ? `
               val = false;
             }
             owner()[key] = val;
-
-            if (key === 'maskType') {
-              const rowTarget = this.el.querySelector('#rowSubMaskTarget');
-              if (rowTarget) {
-                rowTarget.style.display = (val === 'clip' || val === 'invert') ? '' : 'none';
-              }
-            }
 
             if (input.type === 'number') InspectorPanelUI.updateFill(input);
             if (commit) this.doc.saveState();
@@ -11655,6 +14054,9 @@ ${sprite.type === 'text' ? `
         // Gradient Angle & Stop controls in Inspector
         this.el.querySelector('#inpFillType')?.addEventListener('change', e => {
           sprite.fillType = e.target.value;
+          if (sprite.fillType === 'texture' && !(this.doc.textures || []).some(t => t.id === sprite.fillTexture)) {
+            sprite.setTexture((this.doc.textures || []).length ? this.doc.textures[0].id : window.jspenApp.textureEditor.create('cloud').id);
+          } else if (sprite.fillType === 'texture') sprite.setTexture(sprite.fillTexture);
           if (sprite.fillType === 'linear-gradient' && !sprite.gradient) {
             sprite.gradient = {
               type: 'linear',
@@ -11667,6 +14069,8 @@ ${sprite.type === 'text' ? `
           if (this.cb.onUpdate) this.cb.onUpdate();
         });
 
+        this.bindTextureFill(sprite);
+        this.bindModel3D(sprite);
         this.el.querySelector('#inpGradientAngle')?.addEventListener('input', e => {
           const a = parseInt(e.target.value, 10) || 0;
           if (!sprite.gradient) sprite.gradient = { type: 'linear', angle: a, stops: [] };
@@ -11775,6 +14179,7 @@ ${sprite.type === 'text' ? `
       this.cb = callbacks;
       this.frameWidth = 10;
       this.rowHeight = 24;
+      TimelineUI.doc = doc;
       this.showAll = false;
       this.collapsed = false;
       this.draggingKeyframe = null;
@@ -11790,26 +14195,18 @@ ${sprite.type === 'text' ? `
       const loop = this.doc.isLooping;
 
       this.el.innerHTML = `
-        <div class="timeline-splitter" title="드래그하여 타임라인 높이 조절"></div>
-        <div class="timeline-header">
+        <div class="timeline-header jspen-head">
           <div class="tl-controls-left">
-            <span class="tl-badge tl-wide">TIMELINE</span>
+            ${AreaLayout.headButton('timeline')}
             <button class="tl-btn" id="tlJumpStart" title="첫 프레임으로 이동">|◀</button>
             <button class="tl-btn" id="tlStepPrev" title="이전 프레임 (◀)">◀</button>
             <button class="tl-btn tl-btn-play ${isPlay ? 'playing' : ''}" id="tlPlayPause" title="재생 / 일시정지 (Space)">
-              ${isPlay ? '❚❚ 정지' : '▶ 재생'}
+              ${isPlay ? '❚❚' : '▶'}
             </button>
             <button class="tl-btn" id="tlStepNext" title="다음 프레임 (▶)">▶</button>
             <button class="tl-btn" id="tlJumpEnd" title="마지막 프레임으로 이동">▶|</button>
-            <button class="tl-btn tl-btn-record ${autoKey ? 'active' : ''}" id="tlAutoKey" title="오토 키프레임">
-              ● Auto Key
-            </button>
-            
-            <!-- Live Preview Button Moved to Timeline! -->
-            <button class="btn btn-preview ${this.cb.isPreview ? 'active' : ''}" id="btnTlPreview" title="실시간 모듈 미리보기 (Ctrl+Space)">
-              ${this.cb.isPreview ? '⏹ 편집<span class="tl-wide"> 모드로 복귀</span>' : '▶ <span class="tl-wide">실시간 모듈 </span>미리보기'} <span class="shortcut tl-wide">Ctrl+Space</span>
-            </button>
-          </div>
+            <button class="tl-btn tl-btn-record ${autoKey ? 'active' : ''}" id="tlAutoKey" title="Auto Key: 값을 바꾸면 지금 프레임에 키를 찍습니다" aria-pressed="${!!autoKey}">●</button>
+                      </div>
 
           <div class="tl-controls-center">
             <div class="tl-frame-box">
@@ -11824,13 +14221,14 @@ ${sprite.type === 'text' ? `
             <button class="tl-btn ${loop ? 'active' : ''}" id="tlLoop" title="루프 반복 재생">⟳</button>
           </div>
 
-          <div class="tl-controls-right"></div>
+          <div class="tl-controls-right">${this.renderClipControls()}</div>
+          <span class="jspen-fill"></span>${AreaLayout.menuButton()}
         </div>
 
         <div class="tl-body">
           <div class="tl-tracks-col">
             <div class="tl-tracks-header">
-              <span>스프라이트 채널 (Tracks)</span>
+              <span>속성</span>
             </div>
             <div class="tl-tracks-tree" id="tlTrackTree"></div>
           </div>
@@ -11857,7 +14255,92 @@ ${sprite.type === 'text' ? `
       this.initEvents();
     }
 
+    // What the timeline edits: the document timeline or one clip.
+    renderClipControls() {
+      const clips = this.doc.clips || [], ed = this.doc.editingClip;
+      const opts = [['', '문서 타임라인'], ...clips.map(c => [c.id, '클립: ' + c.name]), ['__new__', '+ 새 클립'], ['__range__', '+ 문서 타임라인 구간을 클립으로…']];
+      const sel = `<select class="tl-select" id="tlClip" title="타임라인에서 편집할 것: 문서 타임라인 또는 클립">${opts.map(([v, l]) => `<option value="${escapeHtml(v)}" ${(ed ? ed.id : '') === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select>`;
+      if (!ed) {
+        return sel + `<select class="tl-select" id="tlDriver" title="문서 타임라인을 움직이는 것 (미리보기·내보내기)"><option value="time" ${this.doc.timelineDriver !== 'scroll' ? 'selected' : ''}>시간으로 재생</option><option value="scroll" ${this.doc.timelineDriver === 'scroll' ? 'selected' : ''}>스크롤로 재생</option></select>`;
+      }
+      return sel + `<span class="tl-clip-chip" style="background:${escapeHtml(ed.color)}">클립 편집 중</span>
+        <select class="tl-select" id="tlClipMode" title="값 방식"><option value="relative" ${ed.mode !== 'absolute' ? 'selected' : ''}>상대값 (제자리에서)</option><option value="absolute" ${ed.mode === 'absolute' ? 'selected' : ''}>절대값</option></select>
+        <button class="tl-btn" id="tlClipRename" title="클립 이름 바꾸기">✎</button>
+        <button class="tl-btn" id="tlClipDelete" title="클립 삭제">🗑</button>`;
+    }
+
+    // The clip list after the document changed (opened file, undo, new clip).
+    refreshClipControls() {
+      const box = this.el && this.el.querySelector('.tl-controls-right');
+      if (!box) return;
+      box.innerHTML = this.renderClipControls();
+      this.bindClipControls();
+      const total = this.el.querySelector('#tlTotalFrames');
+      if (total && document.activeElement !== total) total.value = this.doc.totalFrames;
+    }
+
+    bindClipControls() {
+      const app = window.jspenApp, doc = this.doc;
+      const after = () => { doc.saveState(); this.render(); if (app) app.refreshUI(); };
+      this.el.querySelector('#tlClip')?.addEventListener('change', async e => {
+        const v = e.target.value;
+        if (app && app.moduleEngine && app.moduleEngine.active) app.toggleModulePreview(false);
+        if (v !== '__new__' && v !== '__range__' && (doc.editingClip ? doc.editingClip.id : '') === v) return;
+        if (v === '__new__') {
+          const name = await StudioModal.prompt('새 클립 이름', '클립 ' + ((doc.clips || []).length + 1), '새 클립');
+          if (!name) { this.render(); return; }
+          const clip = doc.addClip(name, 'relative', 30);
+          doc.saveState();
+          doc.editClip(clip.id);
+          StudioToast.show(`'${clip.name}' 편집 중: 스프라이트를 움직이면 이 클립의 키가 됩니다.`, 3500);
+        } else if (v === '__range__') {
+          const ids = [...(doc.selectedSpriteIds && doc.selectedSpriteIds.size ? doc.selectedSpriteIds : [doc.selectedSpriteId])].filter(Boolean);
+          if (!ids.length) { StudioToast.show('먼저 옮길 스프라이트를 고르세요.'); this.render(); return; }
+          const range = await StudioModal.prompt('옮길 구간 (시작-끝 프레임)', `0-${doc.totalFrames}`, '구간을 클립으로');
+          const m = range && /^\s*(\d+)\s*[-~]\s*(\d+)\s*$/.exec(range);
+          if (!m) { this.render(); return; }
+          const name = await StudioModal.prompt('클립 이름', '클립 ' + ((doc.clips || []).length + 1), '구간을 클립으로');
+          if (!name) { this.render(); return; }
+          const clip = doc.clipFromRange(ids, +m[1], +m[2], name, 'relative');
+          doc.saveState();
+          StudioToast.show(clip.slots.length ? `'${clip.name}'에 ${clip.slots.length}개 스프라이트의 키를 옮겼습니다. 클립 재생 모듈로 재생하세요.` : '그 구간에 키가 없습니다.', 3500);
+        } else {
+          doc.editClip(v || null);
+        }
+        this.render();
+        if (app) app.refreshUI();
+      });
+      this.el.querySelector('#tlDriver')?.addEventListener('change', e => { doc.timelineDriver = e.target.value === 'scroll' ? 'scroll' : 'time'; after(); });
+      this.el.querySelector('#tlClipMode')?.addEventListener('change', e => {
+        const clip = doc.editingClip;
+        if (!clip) return;
+        clip.mode = e.target.value === 'absolute' ? 'absolute' : 'relative';
+        doc.setFrame(doc.currentFrame);
+        after();
+      });
+      this.el.querySelector('#tlClipRename')?.addEventListener('click', async () => {
+        const clip = doc.editingClip;
+        const name = clip && await StudioModal.prompt('클립 이름', clip.name, '이름 바꾸기');
+        if (name) { clip.name = name; after(); }
+      });
+      this.el.querySelector('#tlClipDelete')?.addEventListener('click', async () => {
+        const clip = doc.editingClip;
+        if (!clip) return;
+        let uses = 0;
+        for (const l of doc.layers) for (const sp of l.sprites) for (const m of sp.modules || []) {
+          if (m.type === 'clip_player' && m.params?.clipId === clip.id) uses++;
+          if (m.params?.condClip === clip.id || m.params?.sourceClipId === clip.id || m.params?.outClipId === clip.id) uses++;
+          for (const st of m.params?.steps || []) if (st.type === 'play_clip' && st.clipId === clip.id) uses++;
+        }
+        if (!await StudioModal.confirm(`'${clip.name}' 클립을 삭제할까요?${uses ? ` 이 클립을 쓰는 모듈·블록이 ${uses}개 있습니다.` : ''}`, '클립 삭제')) return;
+        doc.editClip(null);
+        doc.clips = doc.clips.filter(c => c !== clip);
+        after();
+      });
+    }
+
     bindButtons() {
+      this.bindClipControls();
       this.el.querySelector('#tlJumpStart')?.addEventListener('click', () => { this.doc.setFrame(0); this.onSeek(); });
       this.el.querySelector('#tlStepPrev')?.addEventListener('click', () => { this.doc.stepFrame(-1); this.onSeek(); });
       this.el.querySelector('#tlPlayPause')?.addEventListener('click', () => { this.doc.togglePlay(); this.render(); });
@@ -11868,12 +14351,6 @@ ${sprite.type === 'text' ? `
         this.doc.autoKey = !this.doc.autoKey;
         this.render();
       });
-
-      this.el.querySelector('#btnTlPreview')?.addEventListener('click', () => {
-        this.cb.onTogglePreview();
-      });
-
-      
 
       this.el.querySelector('#tlToggleCollapse')?.addEventListener('click', () => {
         this.collapsed = !this.collapsed;
@@ -11899,8 +14376,9 @@ ${sprite.type === 'text' ? `
         this.onSeek();
       });
       this.el.querySelector('#tlTotalFrames')?.addEventListener('change', e => {
-        const val = Math.max(10, Math.min(9999, parseInt(e.target.value, 10) || 120));
+        const val = Math.max(this.doc.editingClip ? 1 : 10, Math.min(9999, parseInt(e.target.value, 10) || 120));
         this.doc.totalFrames = val;
+        if (this.doc.editingClip) { this.doc.editingClip.length = val; this.doc.saveState(); }
         if (this.doc.currentFrame > val) this.doc.setFrame(val);
         this.render();
         if (window.jspenApp) window.jspenApp.refreshUI();
@@ -11917,9 +14395,12 @@ ${sprite.type === 'text' ? `
     // The basic channels, then every other property that has keys.
     static trackProps(sprite) {
       const base = ['x', 'y', 'rotation', 'scaleX', 'scaleY', 'opacity'];
-      const keyed = p => sprite && sprite.keyframes && (sprite.keyframes[p] || []).length;
+      // Keys of the document timeline, or of the clip being edited.
+      const doc = TimelineUI.doc;
+      const store = sprite ? ((doc && doc.keyStore ? doc.keyStore(sprite) : sprite.keyframes) || {}) : {};
+      const keyed = p => (store[p] || []).length;
       const more = sprite ? Sprite.animatableProps().filter(p => !base.includes(p) && keyed(p)) : [];
-      const mods = sprite ? Object.keys(sprite.keyframes || {}).filter(p => Sprite.modTrack(p) && keyed(p)) : [];
+      const mods = sprite ? Object.keys(store).filter(p => Sprite.modTrack(p) && keyed(p)) : [];
       return base.concat(more, mods);
     }
 
@@ -12024,8 +14505,8 @@ ${sprite.type === 'text' ? `
         ctx.strokeRect(0, py, w, this.rowHeight);
 
         const summaryFrames = new Set();
-        for (const p in sprite.keyframes) {
-          for (const k of sprite.keyframes[p]) summaryFrames.add(k.frame);
+        for (const p in this.doc.keyStore(sprite)) {
+          for (const k of this.doc.keyStore(sprite)[p]) summaryFrames.add(k.frame);
         }
         for (const f of summaryFrames) {
           const cx = f * this.frameWidth + 12;
@@ -12043,7 +14524,7 @@ ${sprite.type === 'text' ? `
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
           ctx.strokeRect(0, sy, w, this.rowHeight);
 
-          const kfs = sprite.keyframes[p] || [];
+          const kfs = this.doc.keyStore(sprite)[p] || [];
           for (const k of kfs) {
             const cx = k.frame * this.frameWidth + 12;
             const isCur = k.frame === this.doc.currentFrame;
@@ -12125,7 +14606,21 @@ ${sprite.type === 'text' ? `
         this.onSeek();
       };
 
+      this.el.querySelector('#tlGridArea')?.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const sprite = this.doc.getSelectedSprite(), r = e.currentTarget.getBoundingClientRect(), g = e.currentTarget;
+        const prop = sprite && TimelineUI.trackProps(sprite)[Math.floor((e.clientY - r.top + g.scrollTop) / this.rowHeight) - 1];
+        const kf = prop && (this.doc.keyStore(sprite)[prop] || []).find(k => Math.abs(k.frame * this.frameWidth + 12 - (e.clientX - r.left + g.scrollLeft)) <= 8);
+        if (!kf) return;
+        const done = () => { this.doc.saveState(); this.doc.setFrame(this.doc.currentFrame); window.jspenApp?.refreshUI(); };
+        PopupMenu.show(e.clientX, e.clientY, [{ head: `${sprite.trackLabel(prop)} · ${kf.frame}프레임` },
+          ...[['ease', '부드럽게'], ['linear', '일정하게'], ['in', '천천히 출발'], ['out', '천천히 멈춤'], ['step', '바로 바뀜']].map(([v, l]) => ({ label: l, checked: (kf.ease || 'ease') === v, run: () => { kf.ease = v; done(); } })),
+          { sep: true }, { label: '키 삭제', run: () => { this.doc.removeKey(sprite, prop, kf.frame); done(); } }], '키프레임');
+      });
+
       const startScrub = (e) => {
+        if (e.button === 2) return;
         e.preventDefault();
         // Check if clicked directly on a keyframe diamond to drag it!
         const grid = this.el.querySelector('#tlGridArea');
@@ -12139,7 +14634,7 @@ ${sprite.type === 'text' ? `
 
           if (clickedRow >= 1 && clickedRow <= PROPS.length) {
             const p = PROPS[clickedRow - 1];
-            const kfs = sprite.keyframes[p] || [];
+            const kfs = this.doc.keyStore(sprite)[p] || [];
             const targetKf = kfs.find(k => Math.abs(k.frame * this.frameWidth + 12 - mx) <= 8);
             if (targetKf) {
               // Start dragging keyframe
@@ -12213,16 +14708,12 @@ ${sprite.type === 'text' ? `
 
     render() {
       const isToolbox = this.cb.isToolboxVisible ? this.cb.isToolboxVisible() : true;
-      const isOptBar = this.cb.isOptionBarVisible ? this.cb.isOptionBarVisible() : true;
-      const isInspector = this.cb.isDockerVisible ? this.cb.isDockerVisible('inspector') : true;
-      const isLayers = this.cb.isDockerVisible ? this.cb.isDockerVisible('layers') : true;
-      const isTimeline = this.cb.isDockerVisible ? this.cb.isDockerVisible('timeline') : true;
+      const areas = window.jspenApp && window.jspenApp.areas;
 
       this.el.innerHTML = `
         <div class="ps-menubar-left">
           <div class="ps-app-logo">
             <span class="ps-logo-icon" style="font-size:11px;font-weight:900;background:#0284c7;color:#fff;padding:2px 5px;border-radius:3px;">JS</span>
-            <span class="ps-logo-text">JSPen Studio</span>
           </div>
 
           <div class="ps-menu-items">
@@ -12234,12 +14725,11 @@ ${sprite.type === 'text' ? `
                 <button class="ps-dropdown-item" id="mSaveAs">다른 이름으로 저장... <span class="shortcut">Ctrl+Shift+S</span></button>
                 <div class="ps-dropdown-sep"></div>
                 <button class="ps-dropdown-item" id="mImportImage">이미지 가져오기... <span class="shortcut">Ctrl+Shift+I</span></button>
+                <button class="ps-dropdown-item" id="mImportModel">3D 모델 가져오기... (GLB, glTF, OBJ)</button>
                 <button class="ps-dropdown-item" id="mAddFont">글꼴 파일 추가...</button>
                 <div class="ps-dropdown-sep"></div>
                 <button class="ps-dropdown-item" id="mSettings">환경 설정... <span class="shortcut">Ctrl+,</span></button>
                 <div class="ps-dropdown-sep"></div>
-                <button class="ps-dropdown-item" id="mWebPreview">새 창에서 웹 미리보기 <span class="shortcut">Alt+W</span></button>
-                <button class="ps-dropdown-item" id="mWebExport">웹사이트 (HTML) 내보내기...</button>
                 <button class="ps-dropdown-item" id="mExp">자바스크립트 내보내기... <span class="shortcut">Ctrl+E</span></button>
                 <div class="ps-dropdown-sep"></div>
                 <button class="ps-dropdown-item" id="btnOpenTemplateGallery">템플릿 갤러리 열기...</button>
@@ -12303,48 +14793,35 @@ ${sprite.type === 'text' ? `
                 <button class="ps-dropdown-item" data-preset-w="768" data-preset-h="1024">태블릿 iPad (768 × 1024)</button>
                 <button class="ps-dropdown-item" data-preset-w="390" data-preset-h="844">모바일 스마트폰 (390 × 844)</button>
                 <button class="ps-dropdown-item" data-preset-w="1440" data-preset-h="3600">세로 롱페이지 웹 (1440 × 3600)</button>
+                <button class="ps-dropdown-item" data-preset-w="390" data-preset-h="2500">모바일 롱페이지 (390 × 2500)</button>
+                <button class="ps-dropdown-item" id="mCustomCanvasSize">직접 입력...</button>
+              </div>
+            </div>
+            <div class="ps-menu-item"><span>창(V)</span>
+              <div class="ps-dropdown-menu">
+                ${Object.entries(AreaLayout.editors()).map(([id, e]) => `<button class="ps-dropdown-item" data-win-ed="${id}">${areas && areas.shows(id) ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}${escapeHtml(e.title)}</button>`).join('')}
+                <button class="ps-dropdown-item" id="wToolbox">${isToolbox ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}도구 막대</button>
+                <div class="ps-dropdown-sep"></div>
+                <button class="ps-dropdown-item" id="wResetLayout">모든 작업 공간을 기본 배치로</button>
               </div>
             </div>
             <div class="ps-menu-item"><span>도움말(H)</span>
               <div class="ps-dropdown-menu">
                 <button class="ps-dropdown-item" id="mTutorial">튜토리얼 시작하기</button>
+                <button class="ps-dropdown-item" id="mPalette">명령 찾기 <span class="shortcut">Ctrl+K</span></button>
                 <button class="ps-dropdown-item" id="mShortcutsHelp">단축키 보기 <span class="shortcut">Ctrl+,</span></button>
-              </div>
-            </div>
-            <div class="ps-menu-item"><span>창(V)</span>
-              <div class="ps-dropdown-menu">
-                <button class="ps-dropdown-item" id="wToolbox">${isToolbox ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}도구 상자 (Toolbox)</button>
-                <button class="ps-dropdown-item" id="wOptionBar">${isOptBar ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}옵션 바 (Option Bar)</button>
-                <button class="ps-dropdown-item" id="wInspector">${isInspector ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}속성 패널 (Inspector)</button>
-                <button class="ps-dropdown-item" id="wLayers">${isLayers ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}레이어 패널 (Layers)</button>
-                <button class="ps-dropdown-item" id="wTimeline">${isTimeline ? '✓ ' : '&nbsp;&nbsp;&nbsp;'}타임라인 (Timeline)</button>
-                <div class="ps-dropdown-sep"></div>
-                <button class="ps-dropdown-item" id="wResetLayout">기본 작업영역 재설정 (Reset Layout)</button>
-                <div class="ps-dropdown-sep"></div>
-                <div style="padding:4px 14px;font-size:10px;font-weight:700;color:#71717a;">데스크톱 웹 규격 (Desktop)</div>
-                <button class="ps-dropdown-item" data-preset-w="1920" data-preset-h="1080">Full HD 표준 (1920 × 1080)</button>
-                <button class="ps-dropdown-item" data-preset-w="1440" data-preset-h="900">맥북 / 노트북 (1440 × 900)</button>
-                <button class="ps-dropdown-item" data-preset-w="1280" data-preset-h="800">소형 랩탑 (1280 × 800)</button>
-                <div class="ps-dropdown-sep"></div>
-                <div style="padding:4px 14px;font-size:10px;font-weight:700;color:#71717a;">모바일 & 태블릿 (Mobile & Tablet)</div>
-                <button class="ps-dropdown-item" data-preset-w="390" data-preset-h="844">iPhone 14/15/16 (390 × 844)</button>
-                <button class="ps-dropdown-item" data-preset-w="412" data-preset-h="915">Galaxy S / Android (412 × 915)</button>
-                <button class="ps-dropdown-item" data-preset-w="768" data-preset-h="1024">iPad / 태블릿 (768 × 1024)</button>
-                <div class="ps-dropdown-sep"></div>
-                <div style="padding:4px 14px;font-size:10px;font-weight:700;color:#71717a;">세로 스크롤 롱페이지 웹 (Vertical Long-page)</div>
-                <button class="ps-dropdown-item" data-preset-w="1920" data-preset-h="3200">데스크톱 랜딩페이지 (1920 × 3200)</button>
-                <button class="ps-dropdown-item" data-preset-w="1440" data-preset-h="4800">포트폴리오 / 쇼핑몰 (1440 × 4800)</button>
-                <button class="ps-dropdown-item" data-preset-w="390" data-preset-h="2500">모바일 세로 웹사이트 (390 × 2500)</button>
-                <div class="ps-dropdown-sep"></div>
-                <button class="ps-dropdown-item" id="mCustomCanvasSize">사용자 정의 크기 직접 입력...</button>
               </div>
             </div>
           </div>
         </div>
 
+        <div class="jspen-workspaces" id="workspaceTabs" role="tablist" aria-label="작업 공간">
+          ${AreaLayout.workspaces().map(w => `<button type="button" role="tab" data-workspace="${w.id}" aria-selected="${!!areas && areas.workspace === w.id}">${escapeHtml(w.title)}</button>`).join('')}
+        </div>
+
         <!-- Draggable Native Window Title Bar Region -->
         <div class="ps-menubar-drag-region" id="titleDragRegion">
-          ${escapeHtml(this.doc.name)} - JSPen Studio
+          <span class="jspen-doc-name">${escapeHtml(this.doc.name)}</span><span id="saveState" class="jspen-save-state" role="status"></span>
         </div>
 
         <!-- Native Window Controls -->
@@ -12355,6 +14832,9 @@ ${sprite.type === 'text' ? `
             <button class="jspen-view-link ${this.doc.linkViews !== false ? 'active' : ''}" id="btnLinkViews" aria-pressed="${this.doc.linkViews !== false}"
               title="${this.doc.linkViews !== false ? '켜짐: 한 화면에서 옮기거나 크기를 바꾸면 다른 화면에도 화면 폭 비율대로 반영합니다. 표시 여부는 화면마다 따로입니다.' : '꺼짐: 화면마다 완전히 따로 편집합니다.'}">🔗</button>
           </div>
+          <button type="button" class="jspen-icon-btn" id="btnPalette" title="명령 찾기 (Ctrl+K)" aria-label="명령 찾기">⌕</button>
+          <button type="button" class="jspen-preview-btn" id="btnPreview" title="실시간 모듈 미리보기 (Ctrl+Space)" aria-pressed="false">▶ 미리보기</button>
+          <button type="button" class="jspen-export-btn" id="btnExport" aria-haspopup="menu" title="내보내기">내보내기 ▾</button>
           <div class="ps-window-controls"${NativeBridge.isDesktop ? '' : ' style="display:none;"'}>
             <button class="ps-win-btn win-min" id="winMin" title="최소화">─</button>
             <button class="ps-win-btn win-max" id="winMax" title="최대화 / 이전 크기">□</button>
@@ -12364,6 +14844,7 @@ ${sprite.type === 'text' ? `
       `;
 
       this.bindEvents();
+      if (window.jspenApp) window.jspenApp.updateTopBar();
     }
 
     bindEvents() {
@@ -12446,17 +14927,12 @@ ${sprite.type === 'text' ? `
             });
           }
           else if (act === 'mask') {
-            if (target instanceof Sprite || target.sprites === undefined) {
-              target.isMask = true;
-              target.maskMode = 'clip_mask';
+            if (target instanceof Sprite && !target.modules.some(m => m.type === 'fx_mask')) {
+              target.modules.push({ id: 'mod_' + Math.random().toString(36).slice(2, 11), type: 'fx_mask', name: MODULE_REGISTRY.fx_mask.name, enabled: true, params: JSON.parse(JSON.stringify(MODULE_REGISTRY.fx_mask.defaultParams)) });
             }
           }
           else if (act === 'unmask') {
-            if (target instanceof Sprite || target.sprites === undefined) {
-              target.isMask = false;
-              target.maskMode = 'none';
-              target.maskTargetId = null;
-            }
+            if (target instanceof Sprite) target.modules = target.modules.filter(m => m.type !== 'fx_mask');
           }
           else if (act === 'shadow') target.filters.dropShadow = true;
           else if (act === 'reset') {
@@ -12482,14 +14958,8 @@ ${sprite.type === 'text' ? `
         NativeBridge.send('window_max');
       });
       
-      this.el.querySelector('#mWebPreview')?.addEventListener('click', () => {
-        this.cb.onWebPreview();
-      });
       this.el.querySelector('#mWPreview')?.addEventListener('click', () => {
         this.cb.onWebPreview();
-      });
-      this.el.querySelector('#mWebExport')?.addEventListener('click', () => {
-        this.cb.onWebExport();
       });
       this.el.querySelector('#mWExport')?.addEventListener('click', () => {
         this.cb.onWebExport();
@@ -12551,7 +15021,7 @@ ${sprite.type === 'text' ? `
       });
       this.el.querySelector('#mSave')?.addEventListener('click', () => window.jspenApp?.saveProject());
       this.el.querySelector('#mSaveAs')?.addEventListener('click', () => window.jspenApp?.saveProject(true));
-      this.el.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => window.jspenApp?.setView(btn.dataset.view)));
+      this.el.querySelectorAll('.jspen-view-switch [data-view]').forEach(btn => btn.addEventListener('click', () => window.jspenApp?.setView(btn.dataset.view)));
       this.el.querySelector('#btnLinkViews')?.addEventListener('click', () => {
         this.doc.linkViews = this.doc.linkViews === false;
         StudioToast.show(this.doc.linkViews ? '화면 연결 켜짐: 바꾼 만큼 다른 화면에도 비율대로 반영합니다.' : '화면 연결 꺼짐: 화면마다 따로 편집합니다.');
@@ -12559,6 +15029,7 @@ ${sprite.type === 'text' ? `
       });
       this.el.querySelectorAll('[data-form-kind]').forEach(btn => btn.addEventListener('click', () => window.jspenApp?.insertFormElement(btn.dataset.formKind)));
       this.el.querySelector('#mImportImage')?.addEventListener('click', () => window.jspenApp?.pickImage());
+      this.el.querySelector('#mImportModel')?.addEventListener('click', () => window.jspenApp?.pickModel());
       this.el.querySelector('#mAddFont')?.addEventListener('click', () => window.jspenApp?.addFontFile());
       this.el.querySelector('#mOpen')?.addEventListener('click', () => window.jspenApp?.openProject());
 
@@ -12574,7 +15045,7 @@ ${sprite.type === 'text' ? `
       });
       this.el.querySelector('#mPaste')?.addEventListener('click', () => window.jspenApp?.pasteClipboard());
       this.el.querySelector('#mDelete')?.addEventListener('click', () => {
-        if (this.doc.deleteSelected()) this.cb.onUpdate();
+        window.jspenApp?.deleteSelection();
       });
       this.el.querySelector('#mSelectAll')?.addEventListener('click', () => {
         this.doc.selectAll();
@@ -12586,21 +15057,19 @@ ${sprite.type === 'text' ? `
         if (this.cb.onToggleToolbox) this.cb.onToggleToolbox();
         this.render();
       });
-      this.el.querySelector('#wOptionBar')?.addEventListener('click', () => {
-        if (this.cb.onToggleOptionBar) this.cb.onToggleOptionBar();
-        this.render();
-      });
-      this.el.querySelector('#wInspector')?.addEventListener('click', () => {
-        if (this.cb.onToggleDocker) this.cb.onToggleDocker('inspector');
-        this.render();
-      });
-      this.el.querySelector('#wLayers')?.addEventListener('click', () => {
-        if (this.cb.onToggleDocker) this.cb.onToggleDocker('layers');
-        this.render();
-      });
-      this.el.querySelector('#wTimeline')?.addEventListener('click', () => {
-        if (this.cb.onToggleDocker) this.cb.onToggleDocker('timeline');
-        this.render();
+      this.el.querySelectorAll('[data-win-ed]').forEach(b => b.addEventListener('click', () => window.jspenApp?.areas.toggle(b.dataset.winEd)));
+      this.el.querySelectorAll('[data-workspace]').forEach(b => b.addEventListener('click', () => window.jspenApp?.areas.setWorkspace(b.dataset.workspace)));
+      this.el.querySelector('#mPalette')?.addEventListener('click', () => window.jspenApp?.palette.open());
+      this.el.querySelector('#btnPalette')?.addEventListener('click', () => window.jspenApp?.palette.open());
+      this.el.querySelector('#btnPreview')?.addEventListener('click', () => window.jspenApp?.toggleModulePreview());
+      this.el.querySelector('#btnExport')?.addEventListener('click', e => {
+        const r = e.currentTarget.getBoundingClientRect();
+        PopupMenu.show(r.right - 230, r.bottom + 3, [
+          { label: '새 창에서 웹 미리보기', icon: '⧉', key: 'Alt+W', attrs: { act: 'web-preview' }, run: () => this.cb.onWebPreview() }, { sep: true },
+          { label: '웹사이트 (HTML)', icon: '⤓', attrs: { act: 'web' }, run: () => this.cb.onWebExport() },
+          { label: '자바스크립트 (캔버스)', icon: '⤓', key: 'Ctrl+E', attrs: { act: 'js' }, run: () => this.cb.onExport() },
+          { label: 'HTML/CSS 코드 복사', icon: '⎘', attrs: { act: 'copy' }, run: () => this.cb.onWebCopy() }
+        ], '내보내기');
       });
       this.el.querySelector('#wResetLayout')?.addEventListener('click', () => {
         if (this.cb.onResetLayout) this.cb.onResetLayout();
@@ -12669,159 +15138,176 @@ ${sprite.type === 'text' ? `
     }
 
     // relayout: forget the nodes' positions and lay them out again (자동 정렬).
+    // ---- The graph is a view of the document ----
+    // Nodes and wires are rebuilt from the document every time; drawing or
+    // cutting a wire edits the document (connect / disconnect) and rebuilds.
+    // Only node positions (doc.nodeLayout) and the view (doc.nodeView) are
+    // the graph's own data.
+    static spriteProps() { return [['x', 'X 위치'], ['y', 'Y 위치'], ['rotation', '회전'], ['scale', '크기'], ['opacity', '투명도'], ['fill', '채우기 색']]; }
+    static spriteEvents() { return [['on_click', '클릭'], ['on_hover', '마우스 올림'], ['on_hover_exit', '마우스 나감'], ['on_press', '누름'], ['on_release', '뗌'], ['on_view_enter', '화면 진입']]; }
+
+    // Sprites in view: all of them, or the selected one (its link group)
+    // and every sprite wired to it.
+    shownSprites(cat) {
+      const all = this.doc.layers.flatMap(l => l.sprites);
+      if (this.doc.nodeView === 'all') return all;
+      const sel = this.doc.getSelectedSprite() || all[0];
+      if (!sel) return [];
+      const ids = new Set(sel.linkGroup ? all.filter(s => s.linkGroup === sel.linkGroup).map(s => s.id) : [sel.id]);
+      const near = new Set(ids);
+      const owner = new Map();
+      for (const s of all) for (const m of s.modules || []) owner.set(m.id, s.id);
+      const pair = (a, b) => { if (!a || !b) return; if (ids.has(a)) near.add(b); if (ids.has(b)) near.add(a); };
+      for (const s of all) {
+        for (const m of s.modules || []) {
+          const p = m.params || {};
+          if (m.type === 'value_link') {
+            if (p.target === 'sprite') pair(s.id, p.targetSpriteId);
+            if (p.source === 'sprite_prop' && p.sourceSpriteId) pair(s.id, p.sourceSpriteId);
+          }
+          for (const b of Object.values(m.binds || {})) pair(s.id, owner.get(b && b.modId));
+        }
+      }
+      for (const map of [cat.signals, cat.vars]) {
+        for (const e of map.values()) {
+          const outs = (e.outRefs || []).map(r => r && r.spriteId), ins = (e.inRefs || []).map(r => r && r.spriteId);
+          for (const a of outs) for (const b of ins) pair(a, b);
+        }
+      }
+      return all.filter(s => near.has(s.id));
+    }
+
     syncFromDoc({ relayout = false } = {}) {
-      const existingPositions = new Map();
-      if (!relayout) {
-        for (const n of this.nodes) {
-          existingPositions.set(n.id, { x: n.x, y: n.y });
-        }
-      }
+      if (relayout || !this.doc.nodeLayout) this.doc.nodeLayout = {};
+      const layout = this.doc.nodeLayout;
+      const at = (id, x, y) => layout[id] ? { x: layout[id].x, y: layout[id].y } : { x, y };
+      const cat = InspectorPanelUI.linkCatalog(this.doc);
+      const shown = this.shownSprites(cat);
+      this.updateToolbarSpriteSelector(this.doc.getSelectedSprite() || shown[0]);
+      const nodes = [], wires = [];
+      const wire = (kind, fromNode, fromPort, toNode, toPort) =>
+        wires.push({ id: [kind, fromNode, fromPort, toNode, toPort].join('|'), kind, fromNode, fromPort, toNode, toPort });
 
-      this.nodes = [];
-      const newWires = [];
+      nodes.push({ id: 'output_master', category: 'output', type: 'output_master', title: '최종 출력 (OUTPUT)', badge: 'MASTER', x: 0, y: 0,
+        inputs: [{ name: 'In', type: 'flow', label: '← 연결된 모듈 작동', hint: '여기까지 선으로 이어진 모듈만 작동합니다. 선을 끊으면 그 모듈이 꺼지고, 꺼진 상태는 파일에 저장됩니다.' }],
+        outputs: [], params: {} });
 
-      // Output Master Node (Header: OUTPUT)
-      const masterPos = existingPositions.get('output_master') || { x: 860, y: 120 };
-      this.nodes.push({
-        id: 'output_master',
-        category: 'output',
-        type: 'output_master',
-        title: '최종 출력 (OUTPUT)',
-        badge: 'MASTER',
-        x: masterPos.x, y: masterPos.y,
-        inputs: [{ name: 'In', type: 'flow', label: '← 연결된 모듈 작동',
-          hint: '여기까지 선으로 이어진 모듈만 미리보기와 내보낸 결과에서 작동합니다.' }],
-        outputs: [],
-        params: {}
-      });
+      // Which modules send or read signals and variables.
+      const sends = new Map(), writes = new Map(), reads = new Map();
+      const note = (map, ref, name) => { if (ref && ref.modId) { if (!map.has(ref.modId)) map.set(ref.modId, []); map.get(ref.modId).push(name); } };
+      for (const [n, e] of cat.signals) for (const r of e.outRefs || []) note(sends, r, n);
+      for (const [n, e] of cat.vars) { for (const r of e.outRefs || []) note(writes, r, n); for (const r of e.inRefs || []) note(reads, r, n); }
 
-      const selSprite = this.doc.getSelectedSprite();
-      let targetSprites = [];
-
-      if (selSprite) {
-        if (selSprite.linkGroup) {
-          for (const ly of this.doc.layers) {
-            for (const sp of ly.sprites) {
-              if (sp.linkGroup === selSprite.linkGroup && !targetSprites.some(ts => ts.id === sp.id)) {
-                targetSprites.push(sp);
-              }
-            }
-          }
-        } else {
-          targetSprites = [selSprite];
-        }
-      } else {
-        for (const ly of this.doc.layers) {
-          if (ly.sprites.length > 0) {
-            targetSprites = [ly.sprites[0]];
-            break;
-          }
-        }
-      }
-
-      this.updateToolbarSpriteSelector(targetSprites[0]);
-
+      const props = NodeEditorUI.spriteProps(), events = NodeEditorUI.spriteEvents();
+      const engine = window.jspenApp && window.jspenApp.moduleEngine;
       let curY = 60;
-      for (const sprite of targetSprites) {
-        const spNodeId = 'sp_' + sprite.id;
-        const spPos = existingPositions.get(spNodeId) || { x: 80, y: curY };
-        this.nodes.push({
-          id: spNodeId,
-          category: 'output',
-          type: 'output_sprite',
-          spriteId: sprite.id,
-          title: sprite.name + (sprite.linkGroup ? ` ([링크그룹${sprite.linkGroup})` : ''),
-          badge: sprite.type === 'screen_trigger' ? 'TRIG' : 'SPRITE',
-          x: spPos.x, y: spPos.y,
-          inputs: [],
-          outputs: [{ name: 'Flow', type: 'flow', label: '모듈 시작 →', hint: '이 스프라이트의 첫 모듈로 이어집니다.' }],
-          params: {}
-        });
+      for (const sprite of shown) {
+        const spId = 'sp_' + sprite.id, p0 = at(spId, 80, curY);
+        // Same marks as the inspector: what moves each property.
+        const drv = engine && engine.drivers ? engine.drivers(sprite) : {};
+        const mark = k => { const d = drv[k === 'scale' ? 'scaleX' : k]; return d && d.state !== 'key' ? d.state : (d ? 'key' : ''); };
+        nodes.push({ id: spId, category: 'output', type: 'output_sprite', spriteId: sprite.id,
+          title: sprite.name + (sprite.linkGroup ? ` ([링크그룹${sprite.linkGroup})` : ''), badge: sprite.type === 'screen_trigger' ? 'TRIG' : 'SPRITE',
+          x: p0.x, y: p0.y,
+          inputs: props.map(([k, l]) => ({ name: 'prop_' + k, type: 'prop', label: '← ' + l, drv: mark(k),
+            hint: `여기에 값을 이으면 이 스프라이트의 ${l}을(를) 그 값으로 움직입니다 (값 연결 모듈이 생깁니다).` +
+              ({ set: ' 지금은 모듈이 이 값을 정합니다.', add: ' 지금은 모듈이 이 값에 움직임을 더합니다.', key: ' 키프레임이 있습니다.' }[mark(k)] || '') })),
+          outputs: [{ name: 'Flow', type: 'flow', label: '모듈 시작 →', hint: '이 스프라이트의 첫 모듈로 이어집니다.' },
+            ...props.map(([k, l]) => ({ name: 'val_' + k, type: 'prop', label: l + ' →', hint: `이 스프라이트의 지금 ${l}. 다른 스프라이트의 속성에 이으면 그 속성이 따라 움직입니다.` })),
+            ...events.map(([k, l]) => ({ name: 'evt_' + k, type: 'event', label: l + ' →', hint: `이 스프라이트를 ${l}하면. 모듈의 '언제'에 이으면 그때 작동합니다.` }))],
+          params: {} });
 
-        let modX = 360;
-        let prevModNodeId = spNodeId;
-        for (const mod of (sprite.modules || [])) {
-          const mNodeId = 'node_' + mod.id;
-          const mPos = existingPositions.get(mNodeId) || { x: modX, y: curY };
+        let modX = 360, prev = spId;
+        for (const mod of sprite.modules || []) {
+          const nId = 'node_' + mod.id, pos = at(nId, modX, curY);
           const def = MODULE_REGISTRY[mod.type] || {};
-          const cat = def.category || 'motion';
-
-          // Inputs: the chain from the previous module, then one socket per
-          // number setting shown on the node (a wire there sets that value).
-          const modInputs = [{ name: 'In', type: 'flow', label: '← 이전', hint: '앞 모듈에서 이어집니다. 최종 출력(OUTPUT)까지 이어져야 작동합니다.' }];
-          for (const k of NodeEditorUI.nodeNumberKeys(mod)) modInputs.push({ name: 'param_' + k, type: 'float', paramKey: k });
-
-          const modOutputs = [{ name: 'Out', type: 'flow', label: '다음 →', hint: '다음에 작동할 모듈이나 최종 출력(OUTPUT)으로 이어집니다.' }];
-          // A number other nodes can use: the result of a calculation, or a module's value.
-          if (NodeEditorUI.nodeValue({ type: mod.type, params: mod.params || {} }) !== null) {
-            modOutputs.push({ name: 'Result', type: 'float', label: '값', hint: '이 노드의 숫자입니다. 다른 노드의 설정 소켓(왼쪽 회색 점)에 이으면 그 설정이 이 값으로 바뀝니다.' });
-          }
-
-          this.nodes.push({
-            id: mNodeId,
-            category: cat,
-            type: mod.type,
-            modId: mod.id,
-            spriteId: sprite.id,
-            title: mod.name,
-            badge: def.icon || 'MOD',
-            x: mPos.x, y: mPos.y,
-            inputs: modInputs,
-            outputs: modOutputs,
-            params: mod.params || {}
-          });
-
-          newWires.push({
-            id: 'w_' + Math.random().toString(36).substr(2, 7),
-            fromNode: prevModNodeId, fromPort: 'Flow',
-            toNode: mNodeId, toPort: 'In'
-          });
-          prevModNodeId = mNodeId;
+          const p = mod.params || {};
+          const ins = [{ name: 'In', type: 'flow', label: '← 이전', hint: '앞 모듈에서 이어집니다. 최종 출력(OUTPUT)까지 이어져야 작동합니다.' }];
+          if (p.condition !== undefined || def.defaultParams?.condition !== undefined)
+            ins.push({ name: 'When', type: 'event', label: '← 언제', hint: '스프라이트의 클릭·호버 같은 이벤트나 다른 모듈의 신호를 이으면 그때 작동합니다.' });
+          if (mod.type === 'value_link') ins.push({ name: 'Src', type: 'prop', label: '← 입력 속성', hint: '스프라이트의 속성을 이으면 그 값을 입력으로 씁니다.' });
+          if (reads.has(mod.id) || mod.type === 'action_rules') ins.push({ name: 'VarIn', type: 'var', label: '← 변수 읽기', hint: '변수를 쓰는 모듈을 이으면 그 변수를 읽습니다.' });
+          for (const k of NodeEditorUI.nodeNumberKeys(mod)) ins.push({ name: 'param_' + k, type: 'float', paramKey: k });
+          const outs = [{ name: 'Out', type: 'flow', label: '다음 →', hint: '다음에 작동할 모듈이나 최종 출력(OUTPUT)으로 이어집니다.' }];
+          if (NodeEditorUI.nodeValue({ type: mod.type, params: p }) !== null || ['value_link', 'value_transform', 'clip_player'].includes(mod.type))
+            outs.push({ name: 'Result', type: 'float', label: '값', hint: '이 노드의 숫자입니다. 다른 노드의 설정 소켓(왼쪽 회색 점)에 이으면 그 설정이 이 값을 따라갑니다.' });
+          if (mod.type === 'value_link') outs.push({ name: 'Tgt', type: 'prop', label: '대상 속성 →', hint: '스프라이트의 속성 입력에 이으면 그 속성을 움직입니다.' });
+          if (sends.has(mod.id)) outs.push({ name: 'Sig', type: 'event', label: '신호 →', hint: `보내는 신호: ${sends.get(mod.id).join(', ')}` });
+          if (writes.has(mod.id)) outs.push({ name: 'VarOut', type: 'var', label: '변수 →', hint: `쓰는 변수: ${writes.get(mod.id).join(', ')}` });
+          nodes.push({ id: nId, category: def.category || 'motion', type: mod.type, modId: mod.id, spriteId: sprite.id,
+            title: mod.name, badge: def.icon || 'MOD', x: pos.x, y: pos.y, inputs: ins, outputs: outs, params: p });
+          if (mod.enabled !== false) { wire('flow', prev, prev === spId ? 'Flow' : 'Out', nId, 'In'); prev = nId; }
           modX += 270;
         }
-
-        if (prevModNodeId !== spNodeId) {
-          newWires.push({
-            id: 'w_' + Math.random().toString(36).substr(2, 7),
-            fromNode: prevModNodeId, fromPort: 'Out',
-            toNode: 'output_master', toPort: 'In'
-          });
-        }
-
-        curY += 240;
+        if (prev !== spId) wire('flow', prev, 'Out', 'output_master', 'In');
+        curY += 300;
       }
 
-      // OUTPUT sits to the right of the longest module chain. A position the
-      // user chose is kept unless it now covers a module node.
-      const master = this.nodes[0];
-      const others = this.nodes.slice(1);
-      const rightmost = others.length ? Math.max(...others.map(n => n.x)) : 80;
-      const covers = others.some(n => Math.abs(n.x - master.x) < 250 && Math.abs(n.y - master.y) < 170);
-      if (!existingPositions.has('output_master') || covers) {
-        master.x = rightmost + 300;
-        master.y = 60;
-      }
-
-      // Preserve existing valid wires
-      if (this.wires.length === 0) {
-        this.wires = newWires;
-      } else {
-        // Wires to nodes or sockets that no longer exist are dropped.
-        const byId = new Map(this.nodes.map(n => [n.id, n]));
-        const hasPort = (id, port, out) => { const n = byId.get(id); return !!n && (out ? n.outputs : n.inputs).some(p => p.name === port); };
-        this.wires = this.wires.filter(w => hasPort(w.fromNode, w.fromPort, true) && hasPort(w.toNode, w.toPort, false));
-        for (const nw of newWires) {
-          if (!this.wires.some(w => w.toNode === nw.toNode && w.toPort === nw.toPort)) {
-            this.wires.push(nw);
+      // Wires that stand for the modules' own settings.
+      const has = id => nodes.some(n => n.id === id);
+      const propOf = k => (props.some(([x]) => x === k) ? k : null);
+      for (const sprite of shown) {
+        for (const mod of sprite.modules || []) {
+          const nId = 'node_' + mod.id, p = mod.params || {};
+          for (const [k, b] of Object.entries(mod.binds || {})) if (b && has('node_' + b.modId)) wire('param', 'node_' + b.modId, 'Result', nId, 'param_' + k);
+          if (mod.type === 'value_link') {
+            const tgt = p.target === 'sprite' ? p.targetSpriteId : (!p.target || p.target === 'self') ? sprite.id : null;
+            if (tgt && has('sp_' + tgt) && propOf(p.outputProperty)) wire('value', nId, 'Tgt', 'sp_' + tgt, 'prop_' + p.outputProperty);
+            const src = p.source === 'sprite_prop' ? (p.sourceSpriteId || sprite.id) : null;
+            if (src && has('sp_' + src) && propOf(p.sourceProp || 'x')) wire('value', 'sp_' + src, 'val_' + (p.sourceProp || 'x'), nId, 'Src');
+          }
+          if (events.some(([c]) => c === p.condition)) wire('event', 'sp_' + sprite.id, 'evt_' + p.condition, nId, 'When');
+          if (p.condition === 'on_signal') {
+            const e = cat.signals.get(ModuleEngine.conditionSignal(mod));
+            for (const r of (e && e.outRefs) || []) if (r && r.modId && r.modId !== mod.id && has('node_' + r.modId)) wire('signal', 'node_' + r.modId, 'Sig', nId, 'When');
+          }
+          for (const v of reads.get(mod.id) || []) {
+            const e = cat.vars.get(v);
+            for (const r of (e && e.outRefs) || []) if (r && r.modId && r.modId !== mod.id && has('node_' + r.modId)) wire('var', 'node_' + r.modId, 'VarOut', nId, 'VarIn');
           }
         }
       }
+      // Sprite nodes show their wired ports and the common ones (X, Y, click);
+      // the + on the node shows every property and event.
+      const used = new Set(wires.flatMap(w => [w.fromNode + '|' + w.fromPort, w.toNode + '|' + w.toPort]));
+      const common = ['Flow', 'prop_x', 'prop_y', 'val_x', 'val_y', 'evt_on_click'];
+      this.expandedSprites = this.expandedSprites || new Set();
+      for (const n of nodes) {
+        if (n.type !== 'output_sprite') continue;
+        n.expanded = this.expandedSprites.has(n.spriteId);
+        if (n.expanded) continue;
+        const keep = p => common.includes(p.name) || used.has(n.id + '|' + p.name);
+        n.inputs = n.inputs.filter(keep);
+        n.outputs = n.outputs.filter(keep);
+      }
+      this.nodes = nodes;
+      this.wires = [...new Map(wires.map(w => [w.id, w])).values()];
+
+      // OUTPUT sits to the right of the longest module chain unless placed.
+      const master = nodes[0], others = nodes.slice(1);
+      if (layout.output_master) Object.assign(master, layout.output_master);
+      else { master.x = (others.length ? Math.max(...others.map(n => n.x)) : 80) + 300; master.y = 60; }
     }
 
     updateToolbarSpriteSelector(curSel) {
       const tb = this.container.querySelector('.node-editor-toolbar .ne-title-group');
       if (!tb) return;
-
+      if (!tb.querySelector('.jspen-area-btn')) tb.insertAdjacentHTML('afterbegin', AreaLayout.headButton('nodes'));
+      let viewEl = tb.querySelector('#neViewMode');
+      if (!viewEl) {
+        viewEl = document.createElement('select');
+        viewEl.id = 'neViewMode';
+        viewEl.className = 'form-control form-control-sm';
+        viewEl.title = '노드 그래프에 보일 스프라이트';
+        viewEl.style.cssText = 'background:#18181b;color:#f4f4f5;border:1px solid #3f3f46;height:24px;font-size:11px;border-radius:2px;margin-left:8px;';
+        viewEl.innerHTML = '<option value="selected">선택한 것과 이어진 것</option><option value="all">전체</option>';
+        tb.appendChild(viewEl);
+        viewEl.addEventListener('change', () => {
+          this.doc.nodeView = viewEl.value === 'all' ? 'all' : 'selected';
+          this.syncFromDoc(); this.render(); this.fitView();
+        });
+      }
+      viewEl.value = this.doc.nodeView === 'all' ? 'all' : 'selected';
       let selEl = tb.querySelector('#neSpriteFilter');
       if (!selEl) {
         selEl = document.createElement('select');
@@ -12829,18 +15315,10 @@ ${sprite.type === 'text' ? `
         selEl.className = 'form-control form-control-sm';
         selEl.style.cssText = 'background:#18181b;color:#f4f4f5;border:1px solid #3f3f46;height:24px;font-size:11px;border-radius:2px;max-width:170px;margin-left:8px;';
         tb.appendChild(selEl);
-
         selEl.addEventListener('change', () => {
-          const chosenId = selEl.value;
-          if (chosenId) {
-            this.doc.selectedSpriteId = chosenId;
-            this.syncFromDoc();
-            this.render();
-            this.cb.onUpdate();
-          }
+          if (selEl.value) this.selectSprite(selEl.value);
         });
       }
-
       let options = '';
       for (const ly of this.doc.layers) {
         for (const sp of ly.sprites) {
@@ -12852,58 +15330,228 @@ ${sprite.type === 'text' ? `
       selEl.innerHTML = options || '<option value="">스프라이트 없음</option>';
     }
 
+    // Selecting in the graph selects on the canvas (and the other way round:
+    // the app rebuilds the graph when the selection changes).
+    selectSprite(id) {
+      const l = this.doc.layers.find(x => x.sprites.some(s => s.id === id));
+      if (!l) return;
+      this.doc.selectedLayerId = l.id;
+      this.doc.selectedSpriteId = id;
+      if (this.cb.onSelect) this.cb.onSelect();
+      else { this.syncFromDoc(); this.render(); this.cb.onUpdate(); }
+    }
+
+    // Modules that run (connected to OUTPUT = enabled).
     getActiveModuleIds() {
-      const activeMods = new Set();
-      const visited = new Set(['output_master']);
-      const queue = ['output_master'];
-
-      while (queue.length > 0) {
-        const curId = queue.shift();
-        for (const w of this.wires) {
-          if (w.toNode === curId) {
-            const fromId = w.fromNode;
-            const node = this.nodes.find(n => n.id === fromId);
-            if (node && node.modId) activeMods.add(node.modId);
-            if (!visited.has(fromId)) {
-              visited.add(fromId);
-              queue.push(fromId);
-            }
-          }
-        }
-      }
-      return activeMods;
+      const on = new Set();
+      for (const l of this.doc.layers) for (const s of l.sprites) for (const m of s.modules || []) if (m.enabled !== false) on.add(m.id);
+      return on;
     }
 
-    // Module nodes present in the graph but not connected to OUTPUT.
-    getDisabledModuleIds() {
-      const active = this.getActiveModuleIds();
-      const disabled = new Set();
-      for (const n of this.nodes) {
-        if (n.modId && !active.has(n.modId)) disabled.add(n.modId);
-      }
-      return disabled;
-    }
+    // Kept for callers: disconnected modules are now saved as disabled
+    // (mod.enabled = false), so nothing extra is disabled here.
+    getDisabledModuleIds() { return new Set(); }
 
+    // Setting sockets show the value of the node wired into them.
     evaluateParamWires() {
-      // Propagate connected parameter sockets
-      for (const w of this.wires) {
-        if (w.toPort && w.toPort.startsWith('param_')) {
-          const paramKey = w.toPort.replace('param_', '');
-          const fromN = this.nodes.find(n => n.id === w.fromNode);
-          const toN = this.nodes.find(n => n.id === w.toNode);
-          if (fromN && toN) {
-            const val = NodeEditorUI.nodeValue(fromN);
-            if (val === null) continue;
-            if (!toN.params) toN.params = {};
-            toN.params[paramKey] = val;
-            if (toN.modId) {
-              const sp = this.doc.findSpriteById(toN.spriteId);
-              const mod = sp?.modules?.find(m => m.id === toN.modId);
-              if (mod) mod.params[paramKey] = val;
-            }
-          }
+      for (const n of this.nodes) {
+        if (!n.modId) continue;
+        const mod = this.modOf(n.modId);
+        for (const [k, b] of Object.entries((mod && mod.binds) || {})) {
+          const src = b && this.modOf(b.modId);
+          const v = src ? ModuleEngine.staticValue(src) : null;
+          if (v === null) continue;
+          mod.params[k] = v;
         }
       }
+    }
+
+    modOf(modId) {
+      for (const l of this.doc.layers) for (const s of l.sprites) { const m = (s.modules || []).find(x => x.id === modId); if (m) return m; }
+      return null;
+    }
+    spriteOfMod(modId) {
+      for (const l of this.doc.layers) for (const s of l.sprites) if ((s.modules || []).some(x => x.id === modId)) return s;
+      return null;
+    }
+
+    // Draw a wire: change the document so the rebuilt graph has it.
+    // Returns false (and says why) when the two ports cannot be joined.
+    connect(fromNode, fromPort, toNode, toPort) {
+      const ok = this.applyConnect(fromNode, fromPort, toNode, toPort);
+      if (ok) this.commit();
+      return ok;
+    }
+
+    applyConnect(fromNode, fromPort, toNode, toPort) {
+      // A node outside the current view (e.g. picked from a list): look in the whole document.
+      if (!this.nodes.some(n => n.id === fromNode) || !this.nodes.some(n => n.id === toNode)) {
+        const view = this.doc.nodeView;
+        this.doc.nodeView = 'all';
+        this.syncFromDoc();
+        this.doc.nodeView = view;
+      }
+      const from = this.nodes.find(n => n.id === fromNode), to = this.nodes.find(n => n.id === toNode);
+      if (!from || !to || from === to) return false;
+      const fromMod = from.modId && this.modOf(from.modId), toMod = to.modId && this.modOf(to.modId);
+      const fromSp = this.doc.findSpriteById(from.spriteId), toSp = to.spriteId && this.doc.findSpriteById(to.spriteId);
+      const say = msg => { StudioToast.show(msg); return false; };
+      const prop = (port, pre) => port.startsWith(pre) ? port.slice(pre.length) : null;
+      // Flow: the order of a sprite's modules, and what reaches OUTPUT.
+      if (toPort === 'In') {
+        if (fromPort !== 'Out' && fromPort !== 'Flow') return say('흐름(흰 점)끼리만 이을 수 있습니다.');
+        if (to.type === 'output_master') {
+          if (!fromMod) return false;
+          fromMod.enabled = true;
+          return true;
+        }
+        if (!toMod || !toSp) return false;
+        if (fromSp !== toSp) return say('모듈 순서는 같은 스프라이트 안에서만 바꿀 수 있습니다. 다른 스프라이트와는 신호나 값으로 이으세요.');
+        const list = toSp.modules;
+        list.splice(list.indexOf(toMod), 1);
+        list.splice(fromMod ? list.indexOf(fromMod) + 1 : 0, 0, toMod);
+        toMod.enabled = true;
+        if (fromMod) fromMod.enabled = true;
+        return true;
+      }
+      // A setting follows another node's value.
+      if (toPort.startsWith('param_')) {
+        if (fromPort !== 'Result' || !fromMod || !toMod) return say('설정 소켓에는 노드의 "값"을 이으세요.');
+        toMod.binds = Object.assign({}, toMod.binds, { [toPort.slice(6)]: { modId: fromMod.id } });
+        return true;
+      }
+      // Values: a value link moves a sprite property.
+      const tgtProp = prop(toPort, 'prop_');
+      if (tgtProp) {
+        if (fromPort === 'Tgt' && fromMod) {
+          Object.assign(fromMod.params, { target: toSp === fromSp ? 'self' : 'sprite', targetSpriteId: toSp === fromSp ? '' : toSp.id, outputProperty: tgtProp });
+          return true;
+        }
+        const srcProp = prop(fromPort, 'val_');
+        if (!srcProp || !fromSp) return say('속성 입력에는 스프라이트의 속성이나 값 연결의 "대상 속성"을 이으세요.');
+        if (fromSp === toSp && srcProp === tgtProp) return false;
+        const def = MODULE_REGISTRY.value_link;
+        fromSp.modules.push({ id: 'mod_' + Math.random().toString(36).slice(2, 11), type: 'value_link', name: `${fromSp.name} ${srcProp} → ${toSp.name} ${tgtProp}`, enabled: true,
+          params: Object.assign(JSON.parse(JSON.stringify(def.defaultParams)), { source: 'sprite_prop', sourceSpriteId: fromSp.id, sourceProp: srcProp,
+            target: toSp === fromSp ? 'self' : 'sprite', targetSpriteId: toSp === fromSp ? '' : toSp.id, outputProperty: tgtProp, outputMode: 'set', steps: [] }) });
+        return true;
+      }
+      if (toPort === 'Src') {
+        const srcProp = prop(fromPort, 'val_');
+        if (!srcProp || !toMod) return say('입력 속성에는 스프라이트의 속성을 이으세요.');
+        Object.assign(toMod.params, { source: 'sprite_prop', sourceSpriteId: fromSp.id, sourceProp: srcProp });
+        return true;
+      }
+      // Events and signals: when a module runs.
+      if (toPort === 'When') {
+        if (!toMod) return false;
+        const cond = prop(fromPort, 'evt_');
+        if (cond) {
+          if (fromSp === toSp) { toMod.params.condition = cond; return true; }
+          const label = (NodeEditorUI.spriteEvents().find(([c]) => c === cond) || [])[1] || cond;
+          const name = `${fromSp.name}_${label}`.replace(/\s+/g, '_');
+          if (!fromSp.modules.some(m => m.wireHelper && m.params?.condition === cond && (m.params.steps || []).some(s => s.type === 'emit' && s.signal === name))) {
+            const def = MODULE_REGISTRY.action_rules;
+            fromSp.modules.push({ id: 'mod_' + Math.random().toString(36).slice(2, 11), type: 'action_rules', name: `${label}하면 '${name}' 보내기`, enabled: true, wireHelper: true,
+              params: Object.assign(JSON.parse(JSON.stringify(def.defaultParams)), { condition: cond, steps: [{ type: 'emit', signal: name }] }) });
+          }
+          Object.assign(toMod.params, { condition: 'on_signal', condSignal: name });
+          return true;
+        }
+        if (fromPort === 'Sig' && fromMod) {
+          const cat = InspectorPanelUI.linkCatalog(this.doc);
+          const name = [...cat.signals.entries()].find(([n, e]) => !/\{[^{}]+\}/.test(n) && (e.outRefs || []).some(r => r && r.modId === fromMod.id))?.[0];
+          if (!name) return false;
+          Object.assign(toMod.params, { condition: 'on_signal', condSignal: name });
+          return true;
+        }
+        return say("'언제'에는 스프라이트의 이벤트나 모듈의 신호를 이으세요.");
+      }
+      if (toPort === 'VarIn') {
+        if (fromPort !== 'VarOut' || !fromMod || !toMod) return say('변수 읽기에는 변수를 쓰는 모듈을 이으세요.');
+        const cat = InspectorPanelUI.linkCatalog(this.doc);
+        const name = [...cat.vars.entries()].find(([, e]) => (e.outRefs || []).some(r => r && r.modId === fromMod.id))?.[0];
+        return !!name && NodeEditorUI.setReadVar(toMod, name);
+      }
+      return false;
+    }
+
+    // Point a module's variable reading at `name`.
+    static setReadVar(mod, name) {
+      const p = mod.params || (mod.params = {});
+      if (p.condition === 'on_var') { p.condVar = name; return true; }
+      if (p.source === 'variable') { p.varName = name; return true; }
+      if (mod.type === 'action_rules') {
+        const st = (p.steps || []).find(s => s.type === 'if_var' || s.type === 'show_var');
+        if (st) { st.varName = name; return true; }
+        p.steps = [...(p.steps || []), { type: 'show_var', varName: name }];
+        return true;
+      }
+      const def = MODULE_REGISTRY[mod.type] || {};
+      const k = Object.entries(def.paramTypes || {}).find(([key, t]) => t === 'var' && key !== 'outVar' && mod.type !== 'global_variable')?.[0];
+      if (!k) return false;
+      p[k] = name;
+      return true;
+    }
+
+    // Cut a wire: undo what drawing it put in the document.
+    disconnect(w) {
+      if (this.applyDisconnect(w)) this.commit();
+    }
+
+    applyDisconnect(w) {
+      const toNode = this.nodes.find(n => n.id === w.toNode);
+      const toMod = toNode && toNode.modId && this.modOf(toNode.modId);
+      const fromNode = this.nodes.find(n => n.id === w.fromNode);
+      const fromMod = fromNode && fromNode.modId && this.modOf(fromNode.modId);
+      switch (w.kind) {
+        case 'flow': {
+          // Everything above the cut no longer reaches OUTPUT.
+          const sp = this.doc.findSpriteById((toNode && toNode.spriteId) || (fromNode && fromNode.spriteId));
+          if (!sp) return false;
+          const on = (sp.modules || []).filter(m => m.enabled !== false);
+          const cut = fromMod ? on.indexOf(fromMod) : -1;
+          for (let i = 0; i <= cut; i++) on[i].enabled = false;
+          return cut >= 0;
+        }
+        case 'param':
+          if (!toMod || !toMod.binds) return false;
+          delete toMod.binds[w.toPort.slice(6)];
+          if (!Object.keys(toMod.binds).length) delete toMod.binds;
+          return true;
+        case 'value':
+          if (w.fromPort === 'Tgt' && fromMod) { fromMod.params.outputProperty = 'none'; return true; }
+          if (w.toPort === 'Src' && toMod) { Object.assign(toMod.params, { source: 'constant', sourceSpriteId: '' }); return true; }
+          return false;
+        case 'event':
+          if (!toMod) return false;
+          toMod.params.condition = 'always';
+          return true;
+        case 'signal': {
+          if (!toMod) return false;
+          const name = ModuleEngine.conditionSignal(toMod);
+          toMod.params.condition = 'always';
+          // A sender made by drawing a wire goes when nothing listens to it any more.
+          const cat = InspectorPanelUI.linkCatalog(this.doc);
+          if (fromMod && fromMod.wireHelper && !(cat.signals.get(name)?.in || []).length) {
+            const sp = this.spriteOfMod(fromMod.id);
+            if (sp) sp.modules = sp.modules.filter(m => m !== fromMod);
+          }
+          return true;
+        }
+        case 'var':
+          if (!toMod) return false;
+          return NodeEditorUI.setReadVar(toMod, '');
+      }
+      return false;
+    }
+
+    // After a graph edit: one undo step, then everything redraws from the document.
+    commit() {
+      this.doc.saveState();
+      this.syncFromDoc();
+      this.render();
+      this.cb.onUpdate();
     }
 
     render() {
@@ -12927,7 +15575,7 @@ ${sprite.type === 'text' ? `
         const mainOutputs = n.outputs || [];
 
         return `
-          <div class="graph-node ${escapeHtml(catClass)} ${n.type === 'output_master' ? 'node-output' : ''} ${n.id === this.doc.selectedNodeId ? 'selected' : ''}" id="${escapeHtml(n.id)}" style="left:${escapeHtml(n.x)}px; top:${escapeHtml(n.y)}px;">
+          <div class="graph-node ${escapeHtml(catClass)} ${n.type === 'output_master' ? 'node-output' : ''} ${n.id === this.doc.selectedNodeId || (n.type === 'output_sprite' && n.spriteId === this.doc.selectedSpriteId) ? 'selected' : ''}" id="${escapeHtml(n.id)}" style="left:${escapeHtml(n.x)}px; top:${escapeHtml(n.y)}px;">
             <div class="graph-node-header">
               <span class="graph-node-title">
                 <span class="graph-node-badge">${escapeHtml(n.badge)}</span>
@@ -12936,6 +15584,7 @@ ${sprite.type === 'text' ? `
               <div style="display:flex;align-items:center;gap:6px;">
                 <span style="font-size:9px;font-weight:700;color:${isActive ? '#e4e4e7' : '#52525b'};">${isActive ? '● ON' : '○ OFF'}</span>
                 ${n.type !== 'output_master' && n.type !== 'output_sprite' ? `<button class="graph-node-close" data-act="del-node" data-node-id="${escapeHtml(n.id)}">✕</button>` : ''}
+                ${n.type === 'output_sprite' ? `<button class="graph-node-close" data-act="toggle-ports" data-sprite-id="${escapeHtml(n.spriteId)}" title="${n.expanded ? '연결된 것과 자주 쓰는 것만 보기' : '모든 속성·이벤트 보기'}">${n.expanded ? '−' : '+'}</button>` : ''}
               </div>
             </div>
             
@@ -12943,7 +15592,7 @@ ${sprite.type === 'text' ? `
               <div class="graph-ports-col graph-inputs">
                 ${mainInputs.map(p => `
                   <div class="graph-port-row" title="${escapeHtml(p.hint || p.name)}">
-                    <div class="graph-port graph-port-input port-${escapeHtml(p.type || 'flow')}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}"></div>
+                    <div class="graph-port graph-port-input port-${escapeHtml(p.type || 'flow')}${p.drv ? ' port-drv-' + escapeHtml(p.drv) : ''}" data-node="${escapeHtml(n.id)}" data-port="${escapeHtml(p.name)}" data-type="${escapeHtml(p.type || 'flow')}"></div>
                     <span class="graph-port-label">${escapeHtml(p.label || p.name)}</span>
                   </div>
                 `).join('')}
@@ -13102,7 +15751,7 @@ ${sprite.type === 'text' ? `
         const d = this.calculateWirePath(p1.x, p1.y, p2.x, p2.y);
         const isAct = toN.id === 'output_master' || (toN.modId && activeMods.has(toN.modId)) || w.toPort?.startsWith('param_');
 
-        paths += `<path id="wire_${escapeHtml(w.id)}" d="${escapeHtml(d)}" class="graph-wire ${isAct ? 'wire-active' : ''}" data-wire-id="${escapeHtml(w.id)}" data-from="${escapeHtml(w.fromNode)}" data-to="${escapeHtml(w.toNode)}" title="클릭하여 연결 끊기" />`;
+        paths += `<path id="wire_${escapeHtml(w.id)}" d="${escapeHtml(d)}" class="graph-wire wire-${escapeHtml(w.kind || 'flow')} ${isAct ? 'wire-active' : ''}" data-wire-id="${escapeHtml(w.id)}" data-from="${escapeHtml(w.fromNode)}" data-to="${escapeHtml(w.toNode)}" title="클릭하여 연결 끊기" />`;
       }
 
       svg.innerHTML = paths;
@@ -13154,17 +15803,16 @@ ${sprite.type === 'text' ? `
     deleteNode(nId) {
       if (nId === 'output_master' || nId.startsWith('sp_')) return;
       const node = this.nodes.find(n => n.id === nId);
-      if (node && node.modId) {
-        for (const l of this.doc.layers) {
-          for (const s of l.sprites) {
-            s.modules = (s.modules || []).filter(m => m.id !== node.modId);
-          }
+      if (!node || !node.modId) return;
+      for (const l of this.doc.layers) {
+        for (const s of l.sprites) {
+          s.modules = (s.modules || []).filter(m => m.id !== node.modId);
+          // Settings that followed the deleted node keep their last value.
+          for (const m of s.modules) if (m.binds) for (const [k, b] of Object.entries(m.binds)) if (b && b.modId === node.modId) delete m.binds[k];
         }
       }
-      this.nodes = this.nodes.filter(n => n.id !== nId);
-      this.wires = this.wires.filter(w => w.fromNode !== nId && w.toNode !== nId);
-      this.render();
-      this.cb.onUpdate();
+      if (this.doc.selectedNodeId === nId) this.doc.selectedNodeId = null;
+      this.commit();
     }
 
     bindEventsOnce() {
@@ -13201,10 +15849,8 @@ ${sprite.type === 'text' ? `
       svg.addEventListener('click', e => {
         const wireEl = e.target.closest('.graph-wire[data-wire-id]');
         if (wireEl) {
-          const wId = wireEl.dataset.wireId;
-          this.wires = this.wires.filter(w => w.id !== wId);
-          this.renderWires();
-          this.cb.onUpdate();
+          const w = this.wires.find(x => x.id === wireEl.dataset.wireId);
+          if (w) this.disconnect(w);
         }
       });
 
@@ -13234,6 +15880,16 @@ ${sprite.type === 'text' ? `
       });
 
       nodesLayer.addEventListener('click', e => {
+        const portsBtn = e.target.closest('[data-act="toggle-ports"]');
+        if (portsBtn) {
+          e.stopPropagation();
+          const id = portsBtn.dataset.spriteId;
+          this.expandedSprites = this.expandedSprites || new Set();
+          if (this.expandedSprites.has(id)) this.expandedSprites.delete(id); else this.expandedSprites.add(id);
+          this.syncFromDoc();
+          this.render();
+          return;
+        }
         const delBtn = e.target.closest('[data-act="del-node"]');
         if (delBtn) {
           e.stopPropagation();
@@ -13254,13 +15910,14 @@ ${sprite.type === 'text' ? `
           let startNodeId = nId;
           let startPortName = pName;
           let startX = 0, startY = 0;
+          let unplugged = null;
 
           // Socket Detach: If dragging an input port that already has a connection, unplug it!
           if (isInput) {
             const existingWire = this.wires.find(w => w.toNode === nId && w.toPort === pName);
             if (existingWire) {
+              unplugged = existingWire;
               this.wires = this.wires.filter(w => w.id !== existingWire.id);
-              const fromN = this.nodes.find(n => n.id === existingWire.fromNode);
               startNodeId = existingWire.fromNode;
               startPortName = existingWire.fromPort;
               const pStart = this.getPortCoord(existingWire.fromNode, existingWire.fromPort, true);
@@ -13288,17 +15945,14 @@ ${sprite.type === 'text' ? `
             window.removeEventListener('mouseup', onPortUp);
 
             const targetPort = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.graph-port-input');
-            if (targetPort && targetPort.dataset.node !== startNodeId) {
-              this.wires.push({
-                id: 'w_' + Math.random().toString(36).substr(2, 7),
-                fromNode: startNodeId,
-                fromPort: startPortName,
-                toNode: targetPort.dataset.node,
-                toPort: targetPort.dataset.port
-              });
-              this.renderWires();
-              this.cb.onUpdate();
-            }
+            const same = unplugged && targetPort && targetPort.dataset.node === unplugged.toNode && targetPort.dataset.port === unplugged.toPort;
+            if (same) { this.renderWires(); return; }
+            // Unplugging moves the wire: the old connection goes, the new one comes.
+            const cut = unplugged ? this.applyDisconnect(unplugged) : false;
+            const made = targetPort && targetPort.dataset.node !== startNodeId &&
+              this.applyConnect(startNodeId, startPortName, targetPort.dataset.node, targetPort.dataset.port);
+            if (cut || made) this.commit();
+            else this.renderWires();
           };
 
           window.addEventListener('mousemove', onPortMove);
@@ -13314,6 +15968,7 @@ ${sprite.type === 'text' ? `
           if (!node) return;
           this.doc.selectedNodeId = node.id;
           if (node.modId) this.doc.selectedModuleId = node.modId;
+          const pickSprite = node.spriteId && node.spriteId !== this.doc.selectedSpriteId;
           
           nodesLayer.querySelectorAll('.graph-node').forEach(el => el.classList.toggle('selected', el.id === node.id));
           this.cb.onUpdate();
@@ -13332,6 +15987,14 @@ ${sprite.type === 'text' ? `
           const onNodeUp = () => {
             window.removeEventListener('mousemove', onNodeMove);
             window.removeEventListener('mouseup', onNodeUp);
+            const moved = node.x !== origX || node.y !== origY;
+            if (moved) (this.doc.nodeLayout || (this.doc.nodeLayout = {}))[node.id] = { x: Math.round(node.x), y: Math.round(node.y) };
+            // Picking a node of another sprite selects that sprite (canvas too).
+            if (pickSprite) {
+              const l = this.doc.layers.find(x => x.sprites.some(sp => sp.id === node.spriteId));
+              if (l) { this.doc.selectedLayerId = l.id; this.doc.selectedSpriteId = node.spriteId; }
+              if (this.cb.onSelect) this.cb.onSelect();
+            }
           };
 
           window.addEventListener('mousemove', onNodeMove);
@@ -13392,6 +16055,15 @@ ${sprite.type === 'text' ? `
 
       area.addEventListener('contextmenu', e => {
         e.preventDefault();
+        const el = !e.ctrlKey && e.target.closest('.graph-node'), node = el && this.nodes.find(n => n.id === el.id);
+        if (node) {
+          const mod = node.modId && this.modOf(node.modId);
+          if (mod) PopupMenu.show(e.clientX, e.clientY, [
+            { label: mod.enabled === false ? '켜기' : '끄기', run: () => { mod.enabled = mod.enabled === false; this.commit(); } },
+            { label: '속성에서 보기', run: () => { this.doc.selectedSpriteId = node.spriteId; this.doc.selectedModuleId = node.modId; window.jspenApp?.areas.show('inspector'); this.cb.onSelect?.(); } },
+            { sep: true }, { label: '삭제', key: 'Delete', run: () => this.deleteNode(node.id) }], '노드');
+          return;
+        }
         if (!e.ctrlKey) {
           const r = area.getBoundingClientRect();
           this.showSearchMenu(e.clientX - r.left, e.clientY - r.top);
@@ -13442,7 +16114,8 @@ ${sprite.type === 'text' ? `
 
     severWiresIntersecting(p1, p2) {
       let severedCount = 0;
-      this.wires = this.wires.filter(w => {
+      const hits = [];
+      this.wires.forEach(w => {
         const fromN = this.nodes.find(n => n.id === w.fromNode);
         const toN = this.nodes.find(n => n.id === w.toNode);
         if (!fromN || !toN) return true;
@@ -13461,17 +16134,12 @@ ${sprite.type === 'text' ? `
         if (maxX < kMinX || minX > kMaxX || maxY < kMinY || minY > kMaxY) return true;
 
         const hit = this.lineIntersect(p1.x, p1.y, p2.x, p2.y, x1, y1, x2, y2);
-        if (hit) {
-          severedCount++;
-          return false;
-        }
+        if (hit) hits.push(w);
         return true;
       });
-
-      if (severedCount > 0) {
-        this.renderWires();
-        this.cb.onUpdate();
-      }
+      // Flow cuts first from the bottom of the chain, so each cut sees the chain as drawn.
+      for (const w of hits.reverse()) if (this.applyDisconnect(w)) severedCount++;
+      if (severedCount > 0) this.commit();
     }
 
     lineIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
@@ -13587,7 +16255,7 @@ ${sprite.type === 'text' ? `
       input.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
           menu.classList.add('hidden');
-        } else if (e.key === 'Enter') {
+        } else if (e.key === 'Enter' && !e.isComposing) {
           const first = body.querySelector('.nsm-item');
           if (first) {
             first.click();
@@ -13603,51 +16271,17 @@ ${sprite.type === 'text' ? `
     }
 
     createNodeFromPreset(p) {
-      const nId = 'node_' + Math.random().toString(36).substr(2, 7);
-      const spawnX = Math.round((-this.pan.x + 380) / this.zoom);
-      const spawnY = Math.round((-this.pan.y + 180) / this.zoom);
-
       const sp = this.doc.getSelectedSprite() || this.doc.layers[0]?.sprites[0];
-      let newModId = null;
-      if (sp && p.cat !== 'output') {
-        if (!sp.modules) sp.modules = [];
-        const newMod = {
-          id: 'mod_' + Math.random().toString(36).substr(2, 9),
-          type: p.type,
-          name: p.name,
-          enabled: true,
-          params: {}
-        };
-        sp.modules.push(newMod);
-        newModId = newMod.id;
-      }
-
-      this.nodes.push({
-        id: nId,
-        category: p.cat,
-        type: p.type,
-        modId: newModId,
-        spriteId: sp?.id,
-        title: p.name,
-        badge: p.icon,
-        x: spawnX, y: spawnY,
-        inputs: p.in || [],
-        outputs: p.out || [],
-        params: {}
-      });
-
-      if (this.nodes.some(n => n.id === 'output_master')) {
-        this.wires.push({
-          id: 'w_' + Math.random().toString(36).substr(2, 7),
-          fromNode: nId,
-          fromPort: (p.out && p.out[0]) ? p.out[0].name : 'Flow',
-          toNode: 'output_master',
-          toPort: 'In'
-        });
-      }
-
-      this.render();
-      this.cb.onUpdate();
+      if (!sp || p.cat === 'output' || !MODULE_REGISTRY[p.type]) return;
+      if (!sp.modules) sp.modules = [];
+      const def = MODULE_REGISTRY[p.type];
+      const mod = { id: 'mod_' + Math.random().toString(36).substr(2, 9), type: p.type, name: def.name || p.name, enabled: true,
+        params: JSON.parse(JSON.stringify(def.defaultParams || {})) };
+      sp.modules.push(mod);
+      (this.doc.nodeLayout || (this.doc.nodeLayout = {}))['node_' + mod.id] =
+        { x: Math.round((-this.pan.x + 380) / this.zoom), y: Math.round((-this.pan.y + 180) / this.zoom) };
+      this.doc.selectedModuleId = mod.id;
+      this.commit();
     }
   }
 
@@ -14016,878 +16650,1040 @@ ${sprite.type === 'text' ? `
     hide() { this.el.classList.add('hidden'); }
   }
 
+  // A popup menu at a point (area menus, right-click menus). Arrow keys,
+  // Home/End, Enter; Escape or Tab closes and focus goes back to where it was.
+  // items: { label, key, title, checked, disabled, run, attrs } | { sep } | { head }
+  class PopupMenu {
+    static show(x, y, items, label = '메뉴') {
+      PopupMenu.close();
+      const back = document.activeElement;
+      const el = document.createElement('div');
+      el.className = 'jspen-menu';
+      el.setAttribute('role', 'menu');
+      el.setAttribute('aria-label', label);
+      el.innerHTML = items.map((it, i) => {
+        if (it.sep) return '<div class="jspen-menu-sep" role="separator"></div>';
+        if (it.head) return `<div class="jspen-menu-head">${escapeHtml(it.head)}</div>`;
+        const attrs = Object.entries(it.attrs || {}).map(([k, v]) => ` data-${escapeHtml(k)}="${escapeHtml(v)}"`).join('');
+        const check = it.checked !== undefined;
+        return `<button type="button" role="${check ? 'menuitemradio' : 'menuitem'}"${check ? ` aria-checked="${!!it.checked}"` : ''} tabindex="-1" data-i="${i}"${attrs}${it.disabled ? ' disabled' : ''}${it.title ? ` title="${escapeHtml(it.title)}"` : ''}>` +
+          `<span class="jspen-menu-mark">${it.checked ? '✓' : (it.icon ? escapeHtml(it.icon) : '')}</span><span class="jspen-menu-label">${escapeHtml(it.label)}</span>${it.key ? `<span class="shortcut">${escapeHtml(it.key)}</span>` : ''}</button>`;
+      }).join('');
+      document.body.appendChild(el);
+      const r = el.getBoundingClientRect();
+      el.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 4)) + 'px';
+      el.style.top = Math.max(4, Math.min(y, window.innerHeight - r.height - 4)) + 'px';
+      const btns = [...el.querySelectorAll('button:not([disabled])')];
+      const close = (refocus) => {
+        if (PopupMenu._open !== api) return;
+        PopupMenu._open = null;
+        el.remove();
+        window.removeEventListener('pointerdown', outside, true);
+        window.removeEventListener('blur', onBlur);
+        if (!refocus || !back || back === document.body) return;
+        // The outliner may have been drawn again meanwhile: its new list takes the keys.
+        const to = back.isConnected ? back : back.classList.contains('ps-layer-list') ? document.querySelector('.ps-layer-list') : null;
+        if (to) to.focus({ preventScroll: true });
+      };
+      const outside = e => { if (!el.contains(e.target)) close(false); };
+      const onBlur = () => close(false);
+      const api = { el, close };
+      PopupMenu._open = api;
+      el.addEventListener('click', e => {
+        const b = e.target.closest('button[data-i]');
+        if (!b) return;
+        close(true);
+        items[+b.dataset.i].run?.();
+      });
+      el.addEventListener('keydown', e => {
+        e.stopPropagation();
+        const at = btns.indexOf(document.activeElement);
+        const go = i => { e.preventDefault(); btns[(i + btns.length) % btns.length]?.focus(); };
+        if (e.key === 'ArrowDown') go(at + 1);
+        else if (e.key === 'ArrowUp') go(at - 1);
+        else if (e.key === 'Home') go(0);
+        else if (e.key === 'End') go(btns.length - 1);
+        else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(true); }
+      });
+      window.addEventListener('pointerdown', outside, true);
+      window.addEventListener('blur', onBlur);
+      (btns.find(b => b.getAttribute('aria-checked') === 'true') || btns[0])?.focus();
+      return api;
+    }
+
+    static close() { if (PopupMenu._open) PopupMenu._open.close(false); }
+  }
+
   // ==========================================================================
-  // 18. Main Application Controller
+  // Areas (Blender-style): the window is a tree of areas split into rows and
+  // columns; every area shows one editor and can be split, joined, folded,
+  // maximized, or turned into another editor. A workspace is a named tree.
+  // Trees are the user's setting (StudioSettings), never part of a document.
+  // An editor is one element that moves between areas; the ones not on screen
+  // wait in #editorStore.
   // ==========================================================================
-  // ==========================================================================
-  // 18. Krita Docker Manager (4-Way 50% Split Docking: Left/Right/Top/Bottom, Live Drag, Window Menu Sync)
-  // ==========================================================================
-  class KritaDockerManager {
+  class AreaLayout {
+    static editors() {
+      return {
+        viewport: { title: '뷰포트', icon: '▭', el: 'viewportEditor' },
+        layers: { title: '아웃라이너', icon: '☰', el: 'layersContainer' },
+        inspector: { title: '속성', icon: '⚙', el: 'inspectorContainer' },
+        timeline: { title: '타임라인', icon: '◷', el: 'bottomTimeline' },
+        nodes: { title: '노드', icon: '⛓', el: 'nodeEditorContainer' },
+        textures: { title: '텍스처', icon: '▩', el: 'textureEditor' },
+        web: { title: '웹 미리보기', icon: '◍', el: 'webEditor' }
+      };
+    }
+
+    static workspaces() {
+      const leaf = (ed, w) => ({ t: 'leaf', ed, w });
+      const row = (w, ...kids) => ({ t: 'row', w, kids }), col = (w, ...kids) => ({ t: 'col', w, kids });
+      return [
+        { id: 'layout', title: '레이아웃', tree: row(1, leaf('viewport', 0.81), col(0.19, leaf('layers', 0.38), leaf('inspector', 0.62))) },
+        { id: 'anim', title: '애니메이션', tree: row(1, col(0.81, leaf('viewport', 0.62), leaf('timeline', 0.38)), leaf('inspector', 0.19)) },
+        { id: 'nodes', title: '노드', tree: col(1, row(0.78, leaf('viewport', 0.42), leaf('nodes', 0.58)), leaf('timeline', 0.22)) },
+        { id: 'textures', title: '텍스처', tree: row(1, leaf('viewport', 0.36), leaf('textures', 0.45), leaf('inspector', 0.19)) },
+        { id: 'web', title: '웹', tree: col(1, row(0.66, leaf('viewport', 0.5), leaf('web', 0.5)), leaf('inspector', 0.34)) }
+      ];
+    }
+
+    static storageKey() { return 'jspen.layout.v1'; }
+
+    // The start of every editor's header: which editor this area shows.
+    static headButton(id) {
+      const e = AreaLayout.editors()[id];
+      return `<button type="button" class="jspen-area-btn" data-area-act="editor" aria-haspopup="menu" title="${escapeHtml(e.title)} — 다른 편집기로 바꾸기">` +
+        `<span class="jspen-area-icon">${e.icon}</span><span class="jspen-area-name">${escapeHtml(e.title)}</span><span class="jspen-area-caret">▾</span></button>`;
+    }
+
+    static menuButton() {
+      return '<button type="button" class="jspen-area-more" data-area-act="menu" aria-haspopup="menu" title="영역 나누기 · 합치기 · 접기 · 최대화" aria-label="영역 메뉴">⋮</button>';
+    }
+
     constructor(app) {
       this.app = app;
-      this.dockers = {
-        inspector: {
-          id: 'inspector',
-          title: '속성 (Inspector)',
-          el: document.getElementById('inspectorContainer'),
-          state: 'docked', // 'docked' or 'floating'
-          dockArea: 'right', // 'right' or 'bottom'
-          dockSlot: 'top', // 'top' or 'bottom'
-          splitDir: null, // null, 'row', 'col'
-          splitPos: 0,
-          floatingRect: { x: window.innerWidth - 320, y: 70, w: 290, h: 420 },
-          collapsed: false,
-          hidden: false
-        },
-        layers: {
-          id: 'layers',
-          title: '레이어 (Layers)',
-          el: document.getElementById('layersContainer'),
-          state: 'docked',
-          dockArea: 'right',
-          dockSlot: 'bottom',
-          splitDir: null,
-          splitPos: 0,
-          floatingRect: { x: window.innerWidth - 320, y: 500, w: 290, h: 360 },
-          collapsed: false,
-          hidden: false
-        },
-        timeline: {
-          id: 'timeline',
-          title: '타임라인 (Timeline)',
-          el: document.getElementById('bottomTimeline'),
-          state: 'docked',
-          dockArea: 'bottom',
-          dockSlot: 'bottom',
-          splitDir: null,
-          splitPos: 0,
-          floatingRect: { x: 50, y: window.innerHeight - 240, w: 760, h: 220 },
-          collapsed: false,
-          hidden: false
-        }
+      this.root = document.getElementById('areaRoot');
+      this.store = document.getElementById('editorStore');
+      this.floatLayer = document.getElementById('floatLayer');
+      this.els = {};
+      for (const [id, e] of Object.entries(AreaLayout.editors())) this.els[id] = document.getElementById(e.el);
+      this.focus = 'viewport';
+      this.max = null; // editor shown alone
+      this.load();
+      this.bind();
+      this.render();
+    }
+
+    // ---- the saved trees ----
+    // A tree from storage: known editors only, each once.
+    static clean(node, seen = new Set()) {
+      if (!node || typeof node !== 'object') return null;
+      const w = Number.isFinite(node.w) && node.w > 0.02 ? Math.min(20, node.w) : 0.5;
+      if (node.t === 'leaf') {
+        if (!Object.prototype.hasOwnProperty.call(AreaLayout.editors(), node.ed) || seen.has(node.ed)) return null;
+        seen.add(node.ed);
+        return { t: 'leaf', ed: node.ed, w, fold: node.fold === true };
+      }
+      if ((node.t !== 'row' && node.t !== 'col') || !Array.isArray(node.kids)) return null;
+      const kids = node.kids.slice(0, 12).map(k => AreaLayout.clean(k, seen)).filter(Boolean);
+      if (!kids.length) return null;
+      return kids.length === 1 ? Object.assign(kids[0], { w }) : { t: node.t, w, kids };
+    }
+
+    load() {
+      this.trees = {};
+      this.floats = {};
+      this.workspace = 'layout';
+      let saved = null;
+      try { saved = JSON.parse(StudioSettings.get(AreaLayout.storageKey()) || 'null'); } catch (e) { /* damaged */ }
+      for (const ws of AreaLayout.workspaces()) {
+        const tree = AreaLayout.clean(saved && saved.trees && saved.trees[ws.id]);
+        // Without a viewport there is no canvas to come back to: use the default.
+        this.trees[ws.id] = tree && AreaLayout.find(tree, 'viewport') ? tree : JSON.parse(JSON.stringify(ws.tree));
+      }
+      if (saved && this.trees[saved.workspace]) this.workspace = saved.workspace;
+    }
+
+    save() {
+      StudioSettings.set(AreaLayout.storageKey(), JSON.stringify({ workspace: this.workspace, trees: this.trees }));
+    }
+
+    // ---- looking things up ----
+    get tree() { return this.trees[this.workspace]; }
+    set tree(t) { this.trees[this.workspace] = t; }
+
+    static find(node, ed, parent = null) {
+      if (node.t === 'leaf') return node.ed === ed ? { leaf: node, parent } : null;
+      for (const k of node.kids) { const r = AreaLayout.find(k, ed, node); if (r) return r; }
+      return null;
+    }
+    static leaves(node) { return node.t === 'leaf' ? [node] : node.kids.flatMap(AreaLayout.leaves); }
+
+    has(id) { return !!AreaLayout.find(this.tree, id); }
+    // On screen now (folded areas do not count).
+    shows(id) {
+      if (this.floats[id]) return true;
+      if (this.max) return this.max === id;
+      const f = AreaLayout.find(this.tree, id);
+      return !!f && !f.leaf.fold;
+    }
+
+    // ---- changing the tree ----
+    setWorkspace(id) {
+      if (!this.trees[id]) return;
+      this.workspace = id;
+      this.max = null;
+      this.save();
+      this.render();
+    }
+
+    // Put another editor in this area; an editor already on screen trades places.
+    setEditor(from, to) {
+      if (from === to) return;
+      delete this.floats[to];
+      const a = AreaLayout.find(this.tree, from), b = AreaLayout.find(this.tree, to);
+      if (!a) return;
+      a.leaf.ed = to;
+      a.leaf.fold = false;
+      if (b) b.leaf.ed = from;
+      if (this.max === from) this.max = to;
+      this.focus = to;
+      this.save();
+      this.render();
+    }
+
+    // dir 'row': side by side, 'col': one above the other.
+    split(ed, dir, id = null) {
+      const f = AreaLayout.find(this.tree, ed);
+      if (!f) return;
+      const want = id || Object.keys(AreaLayout.editors()).find(k => !this.has(k) && !this.floats[k]);
+      if (!want || want === ed) { StudioToast.show('모든 편집기가 이미 화면에 있습니다.'); return; }
+      if (this.has(want)) this.remove(want);
+      delete this.floats[want];
+      const { leaf, parent } = AreaLayout.find(this.tree, ed);
+      const add = { t: 'leaf', ed: want, w: leaf.w / 2 };
+      if (parent && parent.t === dir) {
+        leaf.w /= 2;
+        parent.kids.splice(parent.kids.indexOf(leaf) + 1, 0, add);
+      } else {
+        const box = { t: dir, w: leaf.w, kids: [leaf, Object.assign(add, { w: 0.5 })] };
+        leaf.w = 0.5;
+        this.replace(leaf, box);
+      }
+      this.max = null;
+      this.save();
+      this.render();
+    }
+
+    replace(node, by) {
+      const walk = n => {
+        if (n.t === 'leaf') return false;
+        const i = n.kids.indexOf(node);
+        if (i >= 0) { n.kids[i] = by; return true; }
+        return n.kids.some(walk);
       };
-
-      this.activeDropTarget = null;
-      this.init();
+      if (this.tree === node) this.tree = by; else walk(this.tree);
     }
 
-    init() {
-      this.renderDockers();
-      this.bindTitlebars();
-      this.bindSplitters();
-      this.attachFloatingResizeHandles();
+    // Take an editor out of the tree; its neighbours get the room.
+    remove(ed) {
+      const f = AreaLayout.find(this.tree, ed);
+      if (!f || !f.parent) return false;
+      const p = f.parent, i = p.kids.indexOf(f.leaf);
+      const heir = p.kids[i - 1] || p.kids[i + 1];
+      heir.w += f.leaf.w;
+      p.kids.splice(i, 1);
+      if (p.kids.length === 1) this.replace(p, Object.assign(p.kids[0], { w: p.w }));
+      return true;
     }
 
-    isVisible(id) {
-      return this.dockers[id] ? !this.dockers[id].hidden : true;
+    close(ed) {
+      delete this.floats[ed];
+      if (this.has(ed) && !this.remove(ed)) { StudioToast.show('마지막 영역은 닫을 수 없습니다.'); return; }
+      if (this.max === ed) this.max = null;
+      if (this.focus === ed) this.focus = 'viewport';
+      this.save();
+      this.render();
     }
 
-    toggleVisibility(dockerId) {
-      const d = this.dockers[dockerId];
-      if (!d) return;
-      d.hidden = !d.hidden;
-      this.renderDockers();
-      this.app.handleResize();
-      if (this.app.menuBar) this.app.menuBar.render();
+    // Bring an editor on screen where it usually lives.
+    show(ed) {
+      if (this.floats[ed]) return;
+      this.max = null;
+      const f = AreaLayout.find(this.tree, ed);
+      if (f) { f.leaf.fold = false; this.save(); this.render(); return; }
+      const wrap = (t, share) => {
+        const old = this.tree;
+        old.w = 1 - share;
+        this.tree = { t, w: 1, kids: [old, { t: 'leaf', ed, w: share }] };
+      };
+      const pair = { layers: 'inspector', inspector: 'layers' }[ed];
+      if (pair && this.has(pair)) { this.split(pair, 'col', ed); return; }
+      if (pair) wrap('row', 0.19);
+      else if (ed === 'timeline') wrap('col', 0.28);
+      else { this.split(this.has('viewport') ? 'viewport' : AreaLayout.leaves(this.tree)[0].ed, 'row', ed); return; }
+      this.save();
+      this.render();
     }
 
-    toggleFloat(dockerId) {
-      const d = this.dockers[dockerId];
-      if (!d) return;
-      if (d.state === 'docked') {
-        d.state = 'floating';
-        d.splitDir = null;
-        d.splitPos = 0;
-        d.floatingRect.x = Math.max(80, window.innerWidth - 340);
-        d.floatingRect.y = dockerId === 'inspector' ? 70 : (dockerId === 'layers' ? 480 : 200);
-      } else {
-        d.state = 'docked';
-        d.splitDir = null;
-        d.splitPos = 0;
-        if (dockerId === 'inspector') { d.dockArea = 'right'; d.dockSlot = 'top'; }
-        else if (dockerId === 'layers') { d.dockArea = 'right'; d.dockSlot = 'bottom'; }
-        else if (dockerId === 'timeline') { d.dockArea = 'bottom'; d.dockSlot = 'bottom'; }
+    toggle(ed) { if (this.shows(ed)) this.close(ed); else this.show(ed); }
+
+    toggleMax(ed) {
+      this.max = this.max === ed ? null : ed;
+      if (this.max) this.focus = ed;
+      this.render();
+    }
+
+    toggleFold(ed) {
+      const f = AreaLayout.find(this.tree, ed);
+      if (!f || !f.parent) return;
+      // Something must stay open beside it.
+      if (!f.leaf.fold && AreaLayout.leaves(this.tree).filter(l => !l.fold).length < 2) return;
+      f.leaf.fold = !f.leaf.fold;
+      this.save();
+      this.render();
+    }
+
+    toggleFloat(ed) {
+      if (this.floats[ed]) { delete this.floats[ed]; this.show(ed); return; }
+      if (this.has(ed) && !this.remove(ed)) return;
+      const n = Object.keys(this.floats).length;
+      this.floats[ed] = { x: Math.max(20, window.innerWidth - 420 - n * 30), y: 70 + n * 30, w: ed === 'timeline' ? 720 : 340, h: ed === 'timeline' ? 240 : 460 };
+      this.save();
+      this.render();
+    }
+
+    reset(all = false) {
+      for (const ws of AreaLayout.workspaces()) if (all || ws.id === this.workspace) this.trees[ws.id] = JSON.parse(JSON.stringify(ws.tree));
+      this.floats = {};
+      this.max = null;
+      this.save();
+      this.render();
+    }
+
+    // ---- drawing ----
+    render() {
+      const scrolls = [...document.querySelectorAll('.ps-layer-list, .ps-insp-scroll-area')].map(e => [e, e.scrollTop]);
+      for (const el of Object.values(this.els)) if (el) this.store.appendChild(el);
+      this.root.textContent = '';
+      this.floatLayer.textContent = '';
+      const only = this.max && AreaLayout.find(this.tree, this.max);
+      this.root.appendChild(this.build(only ? Object.assign({}, only.leaf, { fold: false }) : this.tree, null));
+      for (const [ed, r] of Object.entries(this.floats)) {
+        const box = document.createElement('div');
+        box.className = 'jspen-area is-floating';
+        box.dataset.editor = ed;
+        Object.assign(box.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+        box.appendChild(this.els[ed]);
+        this.floatLayer.appendChild(box);
+        new ResizeObserver(() => { if (box.isConnected) { r.w = box.offsetWidth; r.h = box.offsetHeight; if (ed === 'viewport') this.app.handleResize(); } }).observe(box);
       }
-      this.renderDockers();
+      for (const [e, top] of scrolls) if (top) e.scrollTop = top;
+      if (!this.shows(this.focus)) this.focus = this.shows('viewport') ? 'viewport' : (AreaLayout.leaves(this.tree)[0] || {}).ed;
+      this.markFocus();
+      this.app.onLayoutChange();
     }
 
-    toggleCollapse(dockerId) {
-      const d = this.dockers[dockerId];
-      if (!d) return;
-      d.collapsed = !d.collapsed;
-      this.renderDockers();
-    }
-
-    renderDockers() {
-      const rightCol = document.getElementById('kritaDockRight');
-      const bottomRow = document.getElementById('kritaDockBottom');
-      const floatLayer = document.getElementById('kritaFloatingLayer');
-      const splitRight = document.getElementById('kritaSplitterRight');
-      const splitInner = document.getElementById('kritaSplitterRightInner');
-      const splitBottom = document.getElementById('kritaSplitterBottom');
-
-      // Unwrap any existing split rows or cols so elements can be cleanly reorganized
-      document.querySelectorAll('.krita-dock-split-row, .krita-dock-split-col').forEach(wrapper => {
-        const p = wrapper.parentElement;
-        if (p) {
-          while (wrapper.firstChild) {
-            p.insertBefore(wrapper.firstChild, wrapper);
-          }
-          wrapper.remove();
-        }
-      });
-
-      const visibleDockers = Object.values(this.dockers).filter(d => !d.hidden);
-      const hiddenDockers = Object.values(this.dockers).filter(d => d.hidden);
-
-      // Hide toggled-off dockers
-      hiddenDockers.forEach(d => {
-        if (d.el) {
-          d.el.classList.add('hidden');
-          d.el.style.display = 'none';
-        }
-      });
-
-      // 1. Right Dock Column
-      const rightDockers = visibleDockers.filter(d => d.state === 'docked' && d.dockArea === 'right');
-      if (rightDockers.length > 0) {
-        if (rightCol) rightCol.classList.remove('hidden');
-        if (splitRight) splitRight.classList.remove('hidden');
-
-        const slots = { top: [], bottom: [] };
-        rightDockers.forEach(d => {
-          const s = d.dockSlot === 'top' ? 'top' : 'bottom';
-          slots[s].push(d);
-        });
-
-        // Show inner horizontal splitter only when both slots are occupied
-        if (splitInner) {
-          splitInner.classList.toggle('hidden', slots.top.length === 0 || slots.bottom.length === 0);
-        }
-
-        ['top', 'bottom'].forEach(slotName => {
-          const slotGroup = slots[slotName];
-          if (slotGroup.length === 0) return;
-
-          if (slotGroup.length === 1) {
-            const d = slotGroup[0];
-            d.splitDir = null;
-            d.splitPos = 0;
-            if (slotName === 'top' && splitInner && splitInner.parentElement === rightCol) {
-              rightCol.insertBefore(d.el, splitInner);
-            } else {
-              rightCol.appendChild(d.el);
-            }
-            d.el.classList.remove('is-floating', 'hidden');
-            d.el.classList.add('docked-flex');
-            d.el.style.position = '';
-            d.el.style.left = '';
-            d.el.style.top = '';
-            d.el.style.width = '100%';
-            d.el.style.display = 'flex';
-            if (d.collapsed) {
-              d.el.style.height = '32px';
-              d.el.style.flex = 'none';
-            } else if (d.id === 'inspector' && this.inspectorHeight) {
-              d.el.style.height = `${this.inspectorHeight}px`;
-              d.el.style.flex = 'none';
-            } else {
-              d.el.style.height = '';
-              d.el.style.flex = '1';
-            }
-          } else {
-            // Check if horizontal (row) or vertical (col) split!
-            const isCol = slotGroup.some(d => d.splitDir === 'col');
-            const splitWrapper = document.createElement('div');
-            splitWrapper.className = isCol ? 'krita-dock-split-col' : 'krita-dock-split-row';
-            splitWrapper.dataset.slot = slotName;
-
-            slotGroup.sort((a, b) => (a.splitPos || 0) - (b.splitPos || 0));
-
-            slotGroup.forEach(d => {
-              splitWrapper.appendChild(d.el);
-              d.el.classList.remove('is-floating', 'hidden');
-              d.el.classList.add('docked-flex');
-              d.el.style.position = '';
-              d.el.style.left = '';
-              d.el.style.top = '';
-              d.el.style.display = 'flex';
-
-              if (isCol) {
-                // Vertical 50% split: 50% height each
-                d.el.style.width = '100%';
-                d.el.style.height = d.collapsed ? '32px' : '50%';
-                d.el.style.flex = '1 1 50%';
-                d.el.style.minHeight = '0';
-              } else {
-                // Horizontal 50% split: 50% width each
-                d.el.style.width = '50%';
-                d.el.style.height = d.collapsed ? '32px' : '100%';
-                d.el.style.flex = '1 1 50%';
-                d.el.style.minWidth = '0';
-              }
-            });
-
-            if (slotName === 'top' && splitInner && splitInner.parentElement === rightCol) {
-              rightCol.insertBefore(splitWrapper, splitInner);
-            } else {
-              rightCol.appendChild(splitWrapper);
-            }
-          }
-        });
-      } else {
-        if (rightCol) rightCol.classList.add('hidden');
-        if (splitRight) splitRight.classList.add('hidden');
+    build(node, dir) {
+      if (node.t === 'leaf') {
+        const e = AreaLayout.editors()[node.ed];
+        const box = document.createElement('section');
+        box.className = 'jspen-area';
+        box.dataset.editor = node.ed;
+        box.setAttribute('aria-label', e.title);
+        box.style.flex = `${node.w} 1 0`;
+        if (node.fold) {
+          box.classList.add('is-folded', dir === 'row' ? 'is-strip' : 'is-bar');
+          box.style.flex = '0 0 26px';
+          box.innerHTML = `<button type="button" class="jspen-area-unfold" data-area-act="fold" aria-expanded="false" title="${escapeHtml(e.title)} 펼치기" aria-label="${escapeHtml(e.title)} 펼치기"><span class="jspen-area-icon">${e.icon}</span><span class="jspen-area-name">${escapeHtml(e.title)}</span></button>`;
+        } else box.appendChild(this.els[node.ed]);
+        return box;
       }
-
-      // 2. Bottom Dock Row
-      const bottomDockers = visibleDockers.filter(d => d.state === 'docked' && d.dockArea === 'bottom');
-      if (bottomDockers.length > 0) {
-        if (bottomRow) bottomRow.classList.remove('hidden');
-        if (splitBottom) splitBottom.classList.remove('hidden');
-
-        if (bottomDockers.length === 1) {
-          const d = bottomDockers[0];
-          d.splitDir = null;
-          d.splitPos = 0;
-          bottomRow.appendChild(d.el);
-          d.el.classList.remove('is-floating', 'hidden');
-          d.el.classList.add('docked-flex');
-          d.el.style.position = '';
-          d.el.style.left = '';
-          d.el.style.top = '';
-          d.el.style.width = '100%';
-          d.el.style.display = 'flex';
-          if (d.collapsed) {
-            d.el.style.height = '35px';
-            d.el.style.flex = 'none';
-          } else {
-            d.el.style.height = '';
-            d.el.style.flex = '1';
-          }
-        } else {
-          // Check if horizontal (row) or vertical (col) split in bottom dock!
-          const isCol = bottomDockers.some(d => d.splitDir === 'col');
-          const splitWrapper = document.createElement('div');
-          splitWrapper.className = isCol ? 'krita-dock-split-col' : 'krita-dock-split-row';
-
-          bottomDockers.sort((a, b) => (a.splitPos || 0) - (b.splitPos || 0));
-
-          bottomDockers.forEach(d => {
-            splitWrapper.appendChild(d.el);
-            d.el.classList.remove('is-floating', 'hidden');
-            d.el.classList.add('docked-flex');
-            d.el.style.position = '';
-            d.el.style.left = '';
-            d.el.style.top = '';
-            d.el.style.display = 'flex';
-
-            if (isCol) {
-              d.el.style.width = '100%';
-              d.el.style.height = d.collapsed ? '35px' : '50%';
-              d.el.style.flex = '1 1 50%';
-              d.el.style.minHeight = '0';
-            } else {
-              d.el.style.width = '50%';
-              d.el.style.height = d.collapsed ? '35px' : '100%';
-              d.el.style.flex = '1 1 50%';
-              d.el.style.minWidth = '0';
-            }
-          });
-          bottomRow.appendChild(splitWrapper);
-        }
-      } else {
-        if (bottomRow) bottomRow.classList.add('hidden');
-        if (splitBottom) splitBottom.classList.add('hidden');
-      }
-
-      // 3. Floating Layer
-      const floatingDockers = visibleDockers.filter(d => d.state === 'floating');
-      floatingDockers.forEach(d => {
-        if (d.el && floatLayer) {
-          floatLayer.appendChild(d.el);
-          d.el.classList.add('is-floating');
-          d.el.classList.remove('docked-flex', 'hidden');
-          d.el.style.display = 'flex';
-          d.el.style.position = 'absolute';
-          d.el.style.left = `${d.floatingRect.x}px`;
-          d.el.style.top = `${d.floatingRect.y}px`;
-          d.el.style.width = `${d.floatingRect.w}px`;
-          d.el.style.height = d.collapsed ? '32px' : `${d.floatingRect.h}px`;
-        }
+      const box = document.createElement('div');
+      box.className = 'jspen-split is-' + node.t;
+      box.style.flex = `${node.w} 1 0`;
+      node.kids.forEach((k, i) => {
+        if (i) box.appendChild(this.splitter(node, i));
+        box.appendChild(this.build(k, node.t));
       });
-
-      this.attachFloatingResizeHandles();
-      this.app.handleResize();
+      return box;
     }
 
-    bindTitlebars() {
-      const ws = document.getElementById('psWorkspace');
-      const preview = document.getElementById('kritaDropPreview');
-      if (!ws) return;
-
-      Object.values(this.dockers).forEach(docker => {
-        const el = docker.el;
-        if (!el) return;
-
-        this.ensureTitlebar(docker);
-
-        // Persistent event delegation on container element so innerHTML replacements don't sever dragging
-        el.addEventListener('mousedown', e => {
-          const header = e.target.closest('.krita-docker-titlebar, .timeline-header, .ps-dock-header, .ps-panel-header');
-          if (!header || !el.contains(header)) return;
-
-          // Check for collapse / float action buttons
-          const actBtn = e.target.closest('[data-docker-act]');
-          if (actBtn) {
-            e.stopPropagation();
-            const act = actBtn.dataset.dockerAct;
-            if (act === 'area-menu') {
-              this.openAreaMenu(docker, actBtn);
-            } else if (act === 'toggle-collapse') {
-              this.toggleCollapse(docker.id);
-            } else if (act === 'toggle-float') {
-              this.toggleFloat(docker.id);
-            }
-            return;
-          }
-
-          if (e.target.closest('button, input, select, .ps-win-btn, .win-resize-handle')) return;
-          e.preventDefault();
-
-          if (e.detail === 2) {
-            this.toggleFloat(docker.id);
-            return;
-          }
-
-          const startX = e.clientX;
-          const startY = e.clientY;
-          const initRect = el.getBoundingClientRect();
-          let grabOffsetX = Math.min(e.clientX - initRect.left, 160);
-          let grabOffsetY = Math.min(e.clientY - initRect.top, 24);
-          let isDragging = false;
-
-          const onMove = ev => {
-            const dx = ev.clientX - startX;
-            const dy = ev.clientY - startY;
-
-            if (!isDragging && Math.hypot(dx, dy) > 4) {
-              isDragging = true;
-              el.classList.add('is-dragging-ghost');
-              el.style.position = 'fixed';
-              el.style.zIndex = '999999';
-              el.style.pointerEvents = 'none';
-              el.style.width = `${Math.min(initRect.width, 320)}px`;
-              el.style.height = `${Math.min(initRect.height, 280)}px`;
-              if (preview) preview.classList.remove('hidden');
-            }
-
-            if (isDragging) {
-              // Window follows mouse directly!
-              el.style.left = `${ev.clientX - grabOffsetX}px`;
-              el.style.top = `${ev.clientY - grabOffsetY}px`;
-
-              const wsRect = ws.getBoundingClientRect();
-
-              // Hit test other docked dockers for 4-way 50% split docking (상하좌우 50% 분할)
-              let dropTarget = null;
-              for (const other of Object.values(this.dockers)) {
-                if (other.id !== docker.id && other.state === 'docked' && !other.hidden && other.el) {
-                  const oRect = other.el.getBoundingClientRect();
-                  if (ev.clientX >= oRect.left && ev.clientX <= oRect.right &&
-                      ev.clientY >= oRect.top && ev.clientY <= oRect.bottom) {
-
-                    const relX = (ev.clientX - oRect.left) / oRect.width;
-                    const relY = (ev.clientY - oRect.top) / oRect.height;
-
-                    // 4-Quadrant partition using diagonals
-                    let side = 'top';
-                    if (relY < relX) {
-                      side = (relY < 1 - relX) ? 'top' : 'right';
-                    } else {
-                      side = (relY < 1 - relX) ? 'left' : 'bottom';
-                    }
-
-                    dropTarget = {
-                      type: 'split',
-                      area: other.dockArea,
-                      slot: other.dockSlot,
-                      side: side,
-                      targetId: other.id
-                    };
-
-                    if (preview) {
-                      preview.style.display = 'flex';
-                      if (side === 'top') {
-                        preview.style.left = `${oRect.left - wsRect.left}px`;
-                        preview.style.top = `${oRect.top - wsRect.top}px`;
-                        preview.style.width = `${oRect.width}px`;
-                        preview.style.height = `${Math.floor(oRect.height * 0.5)}px`;
-                        preview.textContent = '상단 50% 분할 도킹 (Split Top)';
-                      } else if (side === 'bottom') {
-                        preview.style.left = `${oRect.left - wsRect.left}px`;
-                        preview.style.top = `${oRect.top - wsRect.top + Math.floor(oRect.height * 0.5)}px`;
-                        preview.style.width = `${oRect.width}px`;
-                        preview.style.height = `${Math.floor(oRect.height * 0.5)}px`;
-                        preview.textContent = '하단 50% 분할 도킹 (Split Bottom)';
-                      } else if (side === 'left') {
-                        preview.style.left = `${oRect.left - wsRect.left}px`;
-                        preview.style.top = `${oRect.top - wsRect.top}px`;
-                        preview.style.width = `${Math.floor(oRect.width * 0.5)}px`;
-                        preview.style.height = `${oRect.height}px`;
-                        preview.textContent = '좌측 50% 분할 도킹 (Split Left)';
-                      } else { // right
-                        preview.style.left = `${oRect.left - wsRect.left + Math.floor(oRect.width * 0.5)}px`;
-                        preview.style.top = `${oRect.top - wsRect.top}px`;
-                        preview.style.width = `${Math.floor(oRect.width * 0.5)}px`;
-                        preview.style.height = `${oRect.height}px`;
-                        preview.textContent = '우측 50% 분할 도킹 (Split Right)';
-                      }
-                    }
-                    break;
-                  }
-                }
-              }
-
-              // Hit test dock areas if not hovering over another docker
-              if (!dropTarget) {
-                const W = wsRect.width;
-                const H = wsRect.height;
-                const mx = ev.clientX - wsRect.left;
-                const my = ev.clientY - wsRect.top;
-
-                if (mx > W - 280 && mx <= W) {
-                  const isTop = my < H * 0.5;
-                  dropTarget = { type: 'dock', area: 'right', slot: isTop ? 'top' : 'bottom' };
-                  if (preview) {
-                    preview.style.display = 'flex';
-                    preview.style.left = `${W - 290}px`;
-                    preview.style.top = `${isTop ? 4 : Math.floor(H * 0.5)}px`;
-                    preview.style.width = '286px';
-                    preview.style.height = `${Math.floor(H * 0.48)}px`;
-                    preview.textContent = isTop ? '우측 상단 도킹 (Dock Top)' : '우측 하단 도킹 (Dock Bottom)';
-                  }
-                } else if (my > H - 190 && my <= H && mx > 40 && mx < W - 280) {
-                  dropTarget = { type: 'dock', area: 'bottom', slot: 'bottom' };
-                  if (preview) {
-                    preview.style.display = 'flex';
-                    preview.style.left = '40px';
-                    preview.style.top = `${H - 190}px`;
-                    preview.style.width = `${W - 330}px`;
-                    preview.style.height = '186px';
-                    preview.textContent = '하단 도킹 (Dock Bottom)';
-                  }
-                } else {
-                  dropTarget = {
-                    type: 'float',
-                    x: Math.max(40, ev.clientX - grabOffsetX),
-                    y: Math.max(40, ev.clientY - grabOffsetY)
-                  };
-                  if (preview) preview.style.display = 'none';
-                }
-              }
-
-              this.activeDropTarget = dropTarget;
-            }
-          };
-
-          const onUp = ev => {
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
-
-            if (preview) {
-              preview.classList.add('hidden');
-              preview.style.display = 'none';
-            }
-
-            if (isDragging) {
-              el.classList.remove('is-dragging-ghost');
-              el.style.position = '';
-              el.style.pointerEvents = '';
-              el.style.zIndex = '';
-              el.style.width = '';
-              el.style.height = '';
-
-              const target = this.activeDropTarget || { type: 'float', x: ev.clientX - grabOffsetX, y: ev.clientY - grabOffsetY };
-
-              if (target.type === 'split') {
-                this.dockBeside(docker, this.dockers[target.targetId], target.side);
-              } else if (target.type === 'dock') {
-                docker.state = 'docked';
-                docker.dockArea = target.area;
-                docker.dockSlot = target.slot;
-                docker.splitDir = null;
-                docker.splitPos = 0;
-              } else {
-                docker.state = 'floating';
-                docker.splitDir = null;
-                docker.splitPos = 0;
-                docker.floatingRect.x = target.x;
-                docker.floatingRect.y = target.y;
-              }
-
-              this.renderDockers();
-            }
-          };
-
-          window.addEventListener('mousemove', onMove);
-          window.addEventListener('mouseup', onUp);
-        });
+    // The bar between two areas: drag to resize; arrow keys work too.
+    splitter(node, i) {
+      const bar = document.createElement('div');
+      bar.className = 'jspen-area-bar';
+      bar.setAttribute('role', 'separator');
+      bar.setAttribute('aria-orientation', node.t === 'row' ? 'vertical' : 'horizontal');
+      const row = node.t === 'row', a = node.kids[i - 1], b = node.kids[i];
+      const apply = share => {
+        const sum = a.w + b.w;
+        a.w = sum * share; b.w = sum - a.w;
+        bar.previousElementSibling.style.flex = `${a.w} 1 0`;
+        bar.nextElementSibling.style.flex = `${b.w} 1 0`;
+        this.app.onAreaResize();
+      };
+      bar.addEventListener('pointerdown', e => {
+        if (a.fold || b.fold) return;
+        e.preventDefault();
+        bar.setPointerCapture(e.pointerId);
+        bar.classList.add('is-dragging');
+        const p = bar.previousElementSibling.getBoundingClientRect(), n = bar.nextElementSibling.getBoundingClientRect();
+        const start = row ? p.left : p.top, total = row ? p.width + n.width : p.height + n.height;
+        const min = Math.min(0.45, (row ? 170 : 60) / total);
+        const move = ev => apply(Math.max(min, Math.min(1 - min, ((row ? ev.clientX : ev.clientY) - start) / total)));
+        const up = () => { bar.removeEventListener('pointermove', move); bar.classList.remove('is-dragging'); this.save(); };
+        bar.addEventListener('pointermove', move);
+        bar.addEventListener('pointerup', up, { once: true });
+        bar.addEventListener('pointercancel', up, { once: true });
       });
+      return bar;
     }
 
-    // Put `docker` on one side ('top' | 'bottom' | 'left' | 'right') of `other`.
-    dockBeside(docker, other, side) {
-      docker.state = 'docked';
-      docker.dockArea = other.dockArea;
+    markFocus() {
+      document.querySelectorAll('.jspen-area').forEach(a => a.classList.toggle('is-focused', a.dataset.editor === this.focus));
+    }
 
-      if (other.dockArea === 'right') {
-        if (side === 'top' || side === 'bottom') {
-          // Check if other was the only docker in right dock
-          const rightDockers = Object.values(this.dockers).filter(d => d.id !== docker.id && d.state === 'docked' && d.dockArea === 'right' && !d.hidden);
-          if (rightDockers.length === 1) {
-            // Stack vertically in right dock column using top/bottom slots
-            if (side === 'top') {
-              docker.dockSlot = 'top';
-              docker.splitDir = null;
-              docker.splitPos = 0;
-              other.dockSlot = 'bottom';
-              other.splitDir = null;
-              other.splitPos = 0;
-            } else {
-              other.dockSlot = 'top';
-              other.splitDir = null;
-              other.splitPos = 0;
-              docker.dockSlot = 'bottom';
-              docker.splitDir = null;
-              docker.splitPos = 0;
-            }
-          } else {
-            // Multiple dockers: split this specific slot vertically!
-            docker.dockSlot = other.dockSlot;
-            docker.splitDir = 'col';
-            other.splitDir = 'col';
-            if (side === 'top') {
-              docker.splitPos = 0;
-              other.splitPos = 1;
-            } else {
-              other.splitPos = 0;
-              docker.splitPos = 1;
-            }
-          }
-        } else { // left or right horizontal split
-          docker.dockSlot = other.dockSlot;
-          docker.splitDir = 'row';
-          other.splitDir = 'row';
-          if (side === 'left') {
-            docker.splitPos = 0;
-            other.splitPos = 1;
-          } else {
-            other.splitPos = 0;
-            docker.splitPos = 1;
-          }
-        }
-      } else { // bottom dock
-        docker.dockArea = 'bottom';
-        docker.dockSlot = 'bottom';
-        other.dockArea = 'bottom';
-        other.dockSlot = 'bottom';
-        if (side === 'top' || side === 'bottom') {
-          docker.splitDir = 'col';
-          other.splitDir = 'col';
-          if (side === 'top') {
-            docker.splitPos = 0;
-            other.splitPos = 1;
-          } else {
-            other.splitPos = 0;
-            docker.splitPos = 1;
-          }
-        } else { // left or right
-          docker.splitDir = 'row';
-          other.splitDir = 'row';
-          if (side === 'left') {
-            docker.splitPos = 0;
-            other.splitPos = 1;
-          } else {
-            other.splitPos = 0;
-            docker.splitPos = 1;
-          }
-        }
+    setFocus(ed) {
+      if (this.focus === ed) return;
+      this.focus = ed;
+      this.markFocus();
+    }
+
+    // F6: the next area on screen; its list, tree or canvas gets the keys.
+    focusNext(back = false) {
+      const on = (this.max ? [this.max] : AreaLayout.leaves(this.tree).filter(l => !l.fold).map(l => l.ed)).concat(Object.keys(this.floats));
+      if (!on.length) return;
+      const ed = on[(on.indexOf(this.focus) + (back ? -1 : 1) + on.length) % on.length];
+      this.setFocus(ed);
+      if (ed === 'layers') this.app.layersUI.focusTree();
+      else {
+        const el = this.els[ed];
+        const first = ed === 'viewport' ? null : el.querySelector('input:not([type="hidden"]):not([disabled]), select, [role="tab"], button');
+        if (first) first.focus(); else if (document.activeElement) document.activeElement.blur();
       }
-      docker.hidden = false;
     }
 
-    // Blender-like area header: which panel this area shows, and splitting it.
-    placeOf(d) {
-      return { state: d.state, dockArea: d.dockArea, dockSlot: d.dockSlot, splitDir: d.splitDir, splitPos: d.splitPos,
-        floatingRect: { ...d.floatingRect }, collapsed: d.collapsed, hidden: d.hidden };
-    }
-
-    // The area showing `id` shows `otherId` instead; `otherId`'s area (or its
-    // hidden state) goes to `id`.
-    swapDockers(id, otherId) {
-      const a = this.dockers[id], b = this.dockers[otherId];
-      if (!a || !b || a === b) return;
-      const pa = this.placeOf(a), pb = this.placeOf(b);
-      Object.assign(a, pb);
-      Object.assign(b, pa);
-      if (this.inspectorHeight) this.inspectorHeight = null;
-      this.renderDockers();
-      if (this.app.menuBar) this.app.menuBar.render();
-    }
-
-    splitWith(id, otherId, side) {
-      const a = this.dockers[id], b = this.dockers[otherId];
-      if (!a || !b || a === b) return;
-      if (a.state !== 'docked') { b.state = 'floating'; b.hidden = false; b.floatingRect = { ...a.floatingRect, x: a.floatingRect.x + 30, y: a.floatingRect.y + 30 }; }
-      else this.dockBeside(b, a, side);
-      this.renderDockers();
-      if (this.app.menuBar) this.app.menuBar.render();
-    }
-
-    shortTitle(d) { return d.title.replace(/\s*\(.*\)$/, ''); }
-
-    openAreaMenu(docker, btn) {
-      document.querySelector('.krita-area-menu')?.remove();
-      const others = Object.values(this.dockers).filter(d => d.id !== docker.id);
-      const menu = document.createElement('div');
-      menu.className = 'krita-area-menu';
-      const item = (act, id, side, label) => `<button type="button" data-area-act="${act}" data-id="${id}" data-side="${side || ''}">${escapeHtml(label)}</button>`;
-      menu.innerHTML = '<div class="krita-area-menu-title">이 자리에 보기</div>' +
-        others.map(d => item('swap', d.id, '', `${this.shortTitle(d)}(으)로 바꾸기`)).join('') +
-        '<div class="krita-area-menu-title">나누어 함께 보기</div>' +
-        others.flatMap(d => [item('split', d.id, 'right', `오른쪽에 ${this.shortTitle(d)}`), item('split', d.id, 'bottom', `아래에 ${this.shortTitle(d)}`)]).join('') +
-        '<div class="krita-area-menu-title">이 창</div>' +
-        item('float', docker.id, '', docker.state === 'docked' ? '떼어서 띄우기' : '다시 붙이기') +
-        item('hide', docker.id, '', '닫기 (창 메뉴에서 다시 열기)');
-      document.body.appendChild(menu);
+    // ---- menus and dragging ----
+    openEditorMenu(ed, btn) {
       const r = btn.getBoundingClientRect();
-      menu.style.left = Math.max(4, Math.min(r.left, window.innerWidth - menu.offsetWidth - 4)) + 'px';
-      menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 4) + 'px';
-      const close = ev => { if (!menu.contains(ev.target)) { menu.remove(); window.removeEventListener('pointerdown', close, true); } };
-      setTimeout(() => window.addEventListener('pointerdown', close, true), 0);
-      menu.addEventListener('click', ev => {
-        const b = ev.target.closest('[data-area-act]');
-        if (!b) return;
-        menu.remove();
-        window.removeEventListener('pointerdown', close, true);
-        const { areaAct, id, side } = b.dataset;
-        if (areaAct === 'swap') this.swapDockers(docker.id, id);
-        else if (areaAct === 'split') this.splitWith(docker.id, id, side);
-        else if (areaAct === 'float') this.toggleFloat(docker.id);
-        else if (areaAct === 'hide') this.toggleVisibility(docker.id);
+      PopupMenu.show(r.left, r.bottom + 2, Object.entries(AreaLayout.editors()).map(([id, e]) => ({
+        label: e.title, icon: e.icon, checked: id === ed ? true : undefined, attrs: { ed: id }, run: () => (this.floats[ed] ? null : this.setEditor(ed, id))
+      })), '편집기 종류');
+    }
+
+    openAreaMenu(ed, x, y) {
+      const floating = !!this.floats[ed], alone = !floating && AreaLayout.leaves(this.tree).length < 2;
+      PopupMenu.show(x, y, [
+        { label: '옆으로 나누기', icon: '◫', attrs: { act: 'split-row' }, disabled: floating, run: () => this.split(ed, 'row') },
+        { label: '위아래로 나누기', icon: '⊟', attrs: { act: 'split-col' }, disabled: floating, run: () => this.split(ed, 'col') },
+        { label: this.max === ed ? '원래 크기로' : '최대화', icon: '⛶', key: 'Ctrl+Alt+Space', attrs: { act: 'max' }, disabled: floating, run: () => this.toggleMax(ed) },
+        { label: '접기', icon: '⇥', attrs: { act: 'fold' }, disabled: floating || alone || !!this.max, run: () => this.toggleFold(ed) },
+        { label: floating ? '제자리에 붙이기' : '떼어 띄우기', icon: '⧉', attrs: { act: 'float' }, disabled: alone || ed === 'viewport', run: () => this.toggleFloat(ed) },
+        { label: '닫기 (옆 영역과 합치기)', icon: '✕', attrs: { act: 'close' }, disabled: alone, run: () => this.close(ed) },
+        { sep: true },
+        { label: '이 작업 공간을 기본 배치로', attrs: { act: 'reset' }, run: () => this.reset() }
+      ], '영역 메뉴');
+    }
+
+    bind() {
+      const areaOf = t => t && t.closest && t.closest('.jspen-area');
+      document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-area-act]');
+        const area = b && areaOf(b);
+        if (!area) return;
+        const ed = area.dataset.editor, act = b.dataset.areaAct;
+        if (act === 'editor') this.openEditorMenu(ed, b);
+        else if (act === 'menu') { const r = b.getBoundingClientRect(); this.openAreaMenu(ed, r.left, r.bottom + 2); }
+        else if (act === 'fold') this.toggleFold(ed);
       });
-    }
-
-    ensureTitlebar(docker) {
-      const el = docker.el;
-      if (!el) return;
-
-      const titlebar = el.querySelector('.ps-dock-header, .timeline-header, .ps-panel-header');
-      if (!titlebar) return;
-
-      titlebar.classList.add('krita-docker-titlebar');
-
-      // Panels that draw their own header buttons keep them through re-renders.
-      if (titlebar.querySelector('[data-docker-act]')) return;
-      let actions = titlebar.querySelector('.krita-docker-actions');
-      if (!actions) {
-        actions = document.createElement('div');
-        actions.className = 'krita-docker-actions';
-        titlebar.appendChild(actions);
-
-        titlebar.insertAdjacentHTML('afterbegin', '<button class="krita-action-btn krita-area-btn" data-docker-act="area-menu" title="창 종류 바꾸기 / 나누기">⊞</button>');
-        actions.innerHTML = `
-          <button class="krita-action-btn" data-docker-act="toggle-collapse" title="접기/펼치기">▼</button>
-          <button class="krita-action-btn" data-docker-act="toggle-float" title="창 분리(Float) / 도킹(Dock)">⧉</button>
-        `;
-
-        actions.querySelector('[data-docker-act="toggle-collapse"]')?.addEventListener('click', e => {
-          e.stopPropagation();
-          this.toggleCollapse(docker.id);
-        });
-
-        actions.querySelector('[data-docker-act="toggle-float"]')?.addEventListener('click', e => {
-          e.stopPropagation();
-          this.toggleFloat(docker.id);
-        });
-      }
-    }
-
-    bindSplitters() {
-      const splitRight = document.getElementById('kritaSplitterRight');
-      const rightCol = document.getElementById('kritaDockRight');
-      if (splitRight && rightCol) {
-        splitRight.addEventListener('mousedown', e => {
-          e.preventDefault();
-          const startX = e.clientX;
-          const startW = rightCol.offsetWidth;
-          splitRight.classList.add('dragging');
-
-          const onMove = ev => {
-            const newW = Math.max(160, Math.min(window.innerWidth - 150, startW - (ev.clientX - startX)));
-            rightCol.style.width = `${newW}px`;
-            this.app.handleResize();
-          };
-          const onUp = () => {
-            splitRight.classList.remove('dragging');
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
-            this.app.handleResize();
-          };
-          window.addEventListener('mousemove', onMove);
-          window.addEventListener('mouseup', onUp);
-        });
-      }
-
-      const splitBottom = document.getElementById('kritaSplitterBottom');
-      const bottomRow = document.getElementById('kritaDockBottom');
-      if (splitBottom && bottomRow) {
-        splitBottom.addEventListener('mousedown', e => {
-          e.preventDefault();
-          const startY = e.clientY;
-          const startH = bottomRow.offsetHeight;
-          splitBottom.classList.add('dragging');
-
-          const onMove = ev => {
-            const newH = Math.max(40, Math.min(window.innerHeight - 150, startH - (ev.clientY - startY)));
-            bottomRow.style.height = `${newH}px`;
-            this.app.handleResize();
-          };
-          const onUp = () => {
-            splitBottom.classList.remove('dragging');
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
-            this.app.handleResize();
-          };
-          window.addEventListener('mousemove', onMove);
-          window.addEventListener('mouseup', onUp);
-        });
-      }
-
-      // Inner Splitter between Inspector and Layers in Right Dock Column
-      const splitInner = document.getElementById('kritaSplitterRightInner');
-      const inspEl = document.getElementById('inspectorContainer');
-      const layersEl = document.getElementById('layersContainer');
-      if (splitInner && rightCol && inspEl && layersEl) {
-        splitInner.addEventListener('mousedown', e => {
-          e.preventDefault();
-          const startY = e.clientY;
-          const startInspH = inspEl.offsetHeight;
-          const rightColH = rightCol.offsetHeight;
-          splitInner.classList.add('dragging');
-
-          const onMove = ev => {
-            const dy = ev.clientY - startY;
-            const newInspH = Math.max(60, Math.min(rightColH - 60, startInspH + dy));
-            this.inspectorHeight = newInspH;
-            inspEl.style.height = `${newInspH}px`;
-            inspEl.style.flex = 'none';
-            layersEl.style.flex = '1 1 0';
-            this.app.handleResize();
-          };
-
-          const onUp = () => {
-            splitInner.classList.remove('dragging');
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
-            this.app.handleResize();
-          };
-
-          window.addEventListener('mousemove', onMove);
-          window.addEventListener('mouseup', onUp);
-        });
-
-        splitInner.addEventListener('dblclick', () => {
-          this.inspectorHeight = null;
-          inspEl.style.height = '';
-          inspEl.style.flex = '1 1 0';
-          layersEl.style.height = '';
-          layersEl.style.flex = '1 1 0';
-          this.app.handleResize();
-        });
-      }
-    }
-
-    attachFloatingResizeHandles() {
-      const handles = ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'];
-      Object.values(this.dockers).forEach(docker => {
-        const el = docker.el;
-        if (!el) return;
-
-        el.querySelectorAll('.win-resize-handle').forEach(h => h.remove());
-
-        if (docker.state === 'floating' && !docker.collapsed) {
-          handles.forEach(dir => {
-            const h = document.createElement('div');
-            h.className = `win-resize-handle handle-${dir}`;
-            el.appendChild(h);
-
-            h.addEventListener('mousedown', e => {
-              e.preventDefault();
-              e.stopPropagation();
-
-              const startX = e.clientX;
-              const startY = e.clientY;
-              const startL = el.offsetLeft;
-              const startT = el.offsetTop;
-              const startW = el.offsetWidth;
-              const startH = el.offsetHeight;
-
-              const onMove = ev => {
-                const dx = ev.clientX - startX;
-                const dy = ev.clientY - startY;
-
-                let newW = startW;
-                let newH = startH;
-                let newL = startL;
-                let newT = startT;
-
-                if (dir.includes('e')) newW = Math.max(200, startW + dx);
-                if (dir.includes('w')) {
-                  newW = Math.max(200, startW - dx);
-                  newL = startL + (startW - newW);
-                }
-                if (dir.includes('s')) newH = Math.max(100, startH + dy);
-                if (dir.includes('n')) {
-                  newH = Math.max(100, startH - dy);
-                  newT = startT + (startH - newH);
-                }
-
-                el.style.left = `${newL}px`;
-                el.style.top = `${newT}px`;
-                el.style.width = `${newW}px`;
-                el.style.height = `${newH}px`;
-
-                docker.floatingRect.x = newL;
-                docker.floatingRect.y = newT;
-                docker.floatingRect.w = newW;
-                docker.floatingRect.h = newH;
-              };
-
-              const onUp = () => {
-                window.removeEventListener('mousemove', onMove);
-                window.removeEventListener('mouseup', onUp);
-                this.app.handleResize();
-              };
-
-              window.addEventListener('mousemove', onMove);
-              window.addEventListener('mouseup', onUp);
-            });
-          });
-        }
+      document.addEventListener('contextmenu', e => {
+        const area = areaOf(e.target);
+        if (!area || !e.target.closest('.jspen-head') || e.target.closest('input, select')) return;
+        e.preventDefault();
+        this.openAreaMenu(area.dataset.editor, e.clientX, e.clientY);
       });
+      document.addEventListener('pointerdown', e => {
+        const area = areaOf(e.target);
+        if (!area) return;
+        this.setFocus(area.dataset.editor);
+        // Floating areas move by their header.
+        const r = this.floats[area.dataset.editor];
+        if (!r || !e.target.closest('.jspen-head') || e.target.closest('button, input, select, a')) return;
+        e.preventDefault();
+        const dx = e.clientX - r.x, dy = e.clientY - r.y;
+        const move = ev => {
+          r.x = Math.max(0, Math.min(window.innerWidth - 80, ev.clientX - dx));
+          r.y = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - dy));
+          area.style.left = r.x + 'px'; area.style.top = r.y + 'px';
+        };
+        const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+      }, true);
     }
   }
 
   // ==========================================================================
-  // 19. Main Application Controller (Decoupled Loop, Anti-Lag, Web Studio)
+  // Command palette (Ctrl+K): menu commands, tools, workspaces, modules to
+  // add, and everything in the document by name, in one search box.
   // ==========================================================================
-  
+  class CommandPalette {
+    constructor(app) { this.app = app; this.el = null; }
+
+    get isOpen() { return !!this.el; }
+
+    commands() {
+      const app = this.app, out = [];
+      const add = (group, label, run, o = {}) => out.push({ group, label, run, key: o.key || '', hint: o.hint || '', words: (group + ' ' + label + ' ' + (o.words || '')).toLowerCase() });
+      for (const menu of document.querySelectorAll('#topMenuBar .ps-menu-item')) {
+        const name = menu.querySelector('span').textContent.replace(/\(.\)$/, '');
+        for (const b of menu.querySelectorAll('.ps-dropdown-item')) {
+          const c = b.cloneNode(true), key = c.querySelector('.shortcut');
+          if (key) key.remove();
+          add('명령', c.textContent.replace(/[✓\s ]+/g, ' ').trim(), () => b.click(), { key: key ? key.textContent.trim() : '', hint: name, words: name });
+        }
+      }
+      add('명령', '실시간 미리보기 켜기 / 끄기', () => app.toggleModulePreview(), { key: 'Ctrl+Space', words: 'preview 재생' });
+      for (const ws of AreaLayout.workspaces()) add('작업 공간', ws.title, () => app.areas.setWorkspace(ws.id), { words: 'workspace 화면' });
+      for (const [id, e] of Object.entries(AreaLayout.editors())) add('편집기 열기', e.title, () => app.areas.show(id), { words: 'editor panel 패널 창' });
+      for (const b of document.querySelectorAll('#leftToolbox [data-t]')) {
+        const m = /^(.*?)\s*\(([^)]*)\)/.exec(b.title) || [null, b.title, ''];
+        add('도구', m[1], () => { app.tools.setTool(b.dataset.t); app.refreshUI(); }, { key: m[2].split(/[ ,]/)[0], words: b.dataset.t });
+      }
+      const doc = app.doc, sel = doc.getSelectedSprite(false);
+      if (sel) for (const [k, d] of Object.entries(MODULE_REGISTRY)) add('모듈 추가', d.name, () => app.layersUI.addModuleTo(sel, k), { hint: sel.name, words: k.replace(/_/g, ' ') + ' ' + (d.icon || '') });
+      for (const l of doc.layers) for (const sp of l.sprites) add('스프라이트', sp.name, () => app.selectSprite(sp.id), { hint: l.name, words: sp.type });
+      for (const t of doc.textures || []) add('텍스처', t.name, () => { app.areas.setWorkspace('textures'); app.textureEditor.open(t.id); }, { words: 'texture' });
+      for (const c of doc.clips || []) add('클립', c.name, () => { app.areas.setWorkspace('anim'); doc.editClip(c.id); app.timeline.render(); app.refreshUI(); }, { words: 'clip' });
+      return out;
+    }
+
+    open() {
+      if (this.el) return;
+      this.back = document.activeElement;
+      this.all = this.commands();
+      const el = this.el = document.createElement('div');
+      el.className = 'jspen-palette';
+      el.innerHTML = '<div class="jspen-palette-box" role="dialog" aria-label="명령 찾기">' +
+        '<input type="text" class="jspen-palette-input" role="combobox" aria-expanded="true" aria-controls="jspenPaletteList" aria-autocomplete="list" placeholder="명령, 모듈, 스프라이트 찾기" autocomplete="off" spellcheck="false">' +
+        '<div class="jspen-palette-list" id="jspenPaletteList" role="listbox" aria-label="결과"></div></div>';
+      document.body.appendChild(el);
+      this.input = el.querySelector('input');
+      this.list = el.querySelector('.jspen-palette-list');
+      el.addEventListener('pointerdown', e => { if (e.target === el) { e.preventDefault(); this.close(); } });
+      this.input.addEventListener('input', () => this.filter());
+      this.input.addEventListener('keydown', e => {
+        e.stopPropagation();
+        // Enter while a Korean syllable is being composed only finishes the syllable.
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.move(e.key === 'ArrowDown' ? 1 : -1); }
+        else if (e.key === 'Enter') { e.preventDefault(); this.run(this.at); }
+        else if (e.key === 'Escape' || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); this.close(); }
+        else if (e.key === 'Tab') e.preventDefault();
+      });
+      this.list.addEventListener('pointerdown', e => e.preventDefault()); // focus stays in the box
+      this.list.addEventListener('click', e => { const o = e.target.closest('[data-i]'); if (o) this.run(+o.dataset.i); });
+      this.filter();
+      this.input.focus();
+    }
+
+    filter() {
+      const q = this.input.value.trim().toLowerCase(), parts = q.split(/\s+/).filter(Boolean);
+      const rank = c => { const l = c.label.toLowerCase(); return !q ? 0 : l === q ? 0 : l.startsWith(q) ? 1 : l.includes(q) ? 2 : 3; };
+      const hits = this.all.filter(c => parts.every(p => c.words.includes(p)));
+      const best = new Map();
+      for (const c of hits) best.set(c.group, Math.min(best.get(c.group) ?? 9, rank(c)));
+      const groups = [...best.keys()].sort((a, b) => best.get(a) - best.get(b));
+      this.shown = groups.flatMap(g => hits.filter(c => c.group === g).sort((a, b) => rank(a) - rank(b)).slice(0, parts.length ? 12 : 8));
+      let last = null;
+      this.list.innerHTML = this.shown.length ? this.shown.map((c, i) => {
+        const open = c.group !== last;
+        const pre = open ? `${last !== null ? '</div>' : ''}<div role="group" aria-label="${escapeHtml(c.group)}"><div class="jspen-palette-group">${escapeHtml(c.group)}</div>` : '';
+        last = c.group;
+        return pre + `<div class="jspen-palette-item" role="option" id="jspenCmd${i}" data-i="${i}"><span>${escapeHtml(c.label)}</span>${c.hint ? `<span class="jspen-palette-hint">${escapeHtml(c.hint)}</span>` : ''}${c.key ? `<span class="shortcut">${escapeHtml(c.key)}</span>` : ''}</div>`;
+      }).join('') + '</div>' : '<div class="jspen-palette-none">맞는 명령이 없습니다. 다른 낱말로 찾아보세요.</div>';
+      this.at = 0;
+      this.mark();
+    }
+
+    move(d) { if (this.shown.length) { this.at = (this.at + d + this.shown.length) % this.shown.length; this.mark(); } }
+
+    mark() {
+      this.list.querySelectorAll('[role="option"]').forEach((o, i) => {
+        const on = i === this.at;
+        o.classList.toggle('is-on', on);
+        o.setAttribute('aria-selected', String(on));
+        if (on) o.scrollIntoView({ block: 'nearest' });
+      });
+      if (this.shown.length) this.input.setAttribute('aria-activedescendant', 'jspenCmd' + this.at);
+      else this.input.removeAttribute('aria-activedescendant');
+    }
+
+    run(i) {
+      const c = this.shown[i];
+      if (!c) return;
+      this.close();
+      c.run();
+    }
+
+    close() {
+      if (!this.el) return;
+      this.el.remove();
+      this.el = null;
+      if (this.back && this.back.isConnected && this.back !== document.body) this.back.focus();
+    }
+  }
+
+  // Long pick lists (sprites, signals, variables, clips): opening one gives a
+  // box to type in that narrows the choices. The <select> stays the real
+  // field; short lists keep the browser's own menu.
+  class ComboPicker {
+    static install() {
+      const wants = el => el && el.tagName === 'SELECT' && !el.multiple && !el.disabled && el.options.length > 12 && el.closest('#inspectorContainer');
+      document.addEventListener('mousedown', e => { const s = e.target.closest && e.target.closest('select'); if (wants(s)) { e.preventDefault(); ComboPicker.open(s); } });
+      document.addEventListener('keydown', e => {
+        if (wants(e.target) && (e.key === 'Enter' || e.key === ' ' || (e.altKey && e.key === 'ArrowDown'))) { e.preventDefault(); e.stopPropagation(); ComboPicker.open(e.target); }
+      }, true);
+    }
+
+    static open(sel) {
+      document.querySelector('.jspen-combo')?.remove();
+      const r = sel.getBoundingClientRect(), box = document.createElement('div');
+      box.className = 'jspen-combo';
+      box.innerHTML = '<input type="text" class="jspen-combo-input" role="combobox" aria-expanded="true" aria-controls="jspenComboList" aria-autocomplete="list" placeholder="입력해서 찾기" autocomplete="off">' +
+        '<div class="jspen-combo-list" role="listbox" id="jspenComboList"></div>';
+      document.body.appendChild(box);
+      const w = Math.max(r.width, 210);
+      box.style.width = w + 'px';
+      box.style.left = Math.max(4, Math.min(r.left, window.innerWidth - w - 4)) + 'px';
+      const below = window.innerHeight - r.bottom > 260 || r.top < 260;
+      if (below) box.style.top = r.bottom + 2 + 'px'; else box.style.bottom = window.innerHeight - r.top + 2 + 'px';
+      const input = box.querySelector('input'), list = box.querySelector('.jspen-combo-list');
+      let shown = [], at = 0;
+      const close = (refocus) => { window.removeEventListener('pointerdown', out, true); box.remove(); if (refocus && sel.isConnected) sel.focus(); };
+      const out = e => { if (!box.contains(e.target)) close(false); };
+      const mark = () => [...list.children].forEach((o, i) => { o.classList.toggle('is-on', i === at); o.setAttribute('aria-selected', String(i === at)); if (i === at) { o.scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', o.id); } });
+      const pick = i => {
+        const o = shown[i];
+        if (!o) return;
+        close(true);
+        if (sel.value !== o.value || o.value === '__new__') { sel.value = o.value; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+      };
+      const fill = () => {
+        const q = input.value.trim().toLowerCase();
+        shown = [...sel.options].filter(o => !o.disabled && (!q || o.textContent.toLowerCase().includes(q)));
+        at = Math.max(0, q ? 0 : shown.findIndex(o => o.value === sel.value));
+        list.innerHTML = shown.length ? shown.map((o, i) => `<div role="option" id="jspenOpt${i}" data-i="${i}">${escapeHtml(o.textContent.trim())}</div>`).join('') : '<div class="jspen-palette-none">없음</div>';
+        if (shown.length) mark();
+      };
+      input.addEventListener('input', fill);
+      input.addEventListener('keydown', e => {
+        e.stopPropagation();
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) { at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; mark(); } }
+        else if (e.key === 'Enter') { e.preventDefault(); pick(at); }
+        else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(true); }
+      });
+      list.addEventListener('pointerdown', e => e.preventDefault());
+      list.addEventListener('click', e => { const o = e.target.closest('[data-i]'); if (o) pick(+o.dataset.i); });
+      window.addEventListener('pointerdown', out, true);
+      fill();
+      input.focus();
+    }
+  }
 
   // ==========================================================================
-  // Template Gallery Modal (Dynamic loading from templates folder & project files)
+  // Texture editor (an area): the document's textures, and the chosen one as
+  // a node graph with a preview on every node, like Blender's texture nodes.
   // ==========================================================================
+  class TextureEditorUI {
+    constructor(el, app) {
+      this.el = el;
+      this.app = app;
+      this.pan = { x: 20, y: 20 };
+      this.zoom = 0.8;
+      this.current = null;  // texture id
+      this.picked = null;   // node id
+      this.thumbs = true;
+      this.fitted = null;
+      el.innerHTML = `<div class="jspen-head">${AreaLayout.headButton('textures')}<span class="tx-tools"></span><span class="jspen-fill"></span>
+        <button type="button" class="jspen-icon-btn" data-tx="add" title="노드 추가 (Shift+A)" aria-label="노드 추가">＋</button>
+        <button type="button" class="jspen-icon-btn" data-tx="thumbs" title="노드 미리보기 켜기 / 끄기" aria-label="노드 미리보기">▧</button>
+        <button type="button" class="jspen-icon-btn" data-tx="fit" title="그래프 전체 보기" aria-label="그래프 전체 보기">⛶</button>${AreaLayout.menuButton()}</div>
+        <div class="tx-body" tabindex="-1"><div class="tx-world"><svg class="tx-wires"></svg><div class="tx-nodes"></div></div><canvas class="tx-preview" width="160" height="160" aria-label="텍스처 미리보기"></canvas><div class="tx-empty"></div></div>`;
+      this.body = el.querySelector('.tx-body');
+      this.world = el.querySelector('.tx-world');
+      this.wires = el.querySelector('.tx-wires');
+      this.nodesEl = el.querySelector('.tx-nodes');
+      this.bind();
+    }
+
+    get doc() { return this.app.doc; }
+    get tex() { return (this.doc.textures || []).find(t => t.id === this.current) || null; }
+
+    // Show a texture (from the inspector, the palette, or the list).
+    open(id) { this.current = id; this.picked = null; this.fitted = null; this.render(); }
+
+    // example: a key of TextureGraph.examples()
+    create(example = 'cloud') {
+      const e = TextureGraph.examples()[example] || TextureGraph.examples().empty, names = new Set((this.doc.textures || []).map(t => t.name));
+      let name = e.name, n = 2;
+      while (names.has(name)) name = `${e.name} ${n++}`;
+      const [tex] = TextureGraph.clean([{ name, size: 512, nodes: e.nodes, links: e.links }]);
+      (this.doc.textures || (this.doc.textures = [])).push(tex);
+      this.doc.saveState();
+      this.open(tex.id);
+      this.app.refreshUI();
+      return tex;
+    }
+
+    commit(rebuild = true) {
+      this.doc.saveState();
+      if (rebuild) this.render();
+      this.app.requestRender();
+    }
+
+    render() {
+      if (!this.app.areas || !this.app.areas.shows('textures')) return;
+      const list = this.doc.textures || [];
+      if (!this.tex) this.current = list.length ? list[0].id : null;
+      const tex = this.tex;
+      this.el.querySelector('.tx-tools').innerHTML = `<select class="ps-select" data-tx="pick" aria-label="텍스처" ${list.length ? '' : 'disabled'}>${list.map(t => `<option value="${escapeHtml(t.id)}" ${t === tex ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('') || '<option>텍스처 없음</option>'}</select>
+        <button type="button" class="jspen-icon-btn" data-tx="new" aria-haspopup="menu" title="새 텍스처" aria-label="새 텍스처">⊕</button>
+        ${tex ? `<button type="button" class="jspen-icon-btn" data-tx="more" aria-haspopup="menu" title="이름 · 복제 · 크기 · 삭제" aria-label="텍스처 메뉴">✎</button>
+        <button type="button" class="jspen-icon-btn tx-apply" data-tx="apply" title="고른 스프라이트의 채우기로 쓰기">채우기로 쓰기</button>` : ''}`;
+      const empty = this.el.querySelector('.tx-empty');
+      empty.hidden = !!tex;
+      if (!tex) {
+        empty.innerHTML = '<p>아직 텍스처가 없습니다. 노이즈나 셀 같은 무늬를 노드로 엮어 만들고, 채우기·화면 효과·3D 재질에 씁니다.</p>' +
+          Object.entries(TextureGraph.examples()).filter(([k]) => k !== 'empty').map(([k, e]) => `<button type="button" class="btn btn-secondary btn-sm" data-tx-new="${k}">${escapeHtml(e.name)}으로 시작</button>`).join('').replace(/([가-힣])으로 시작/g, (m, c) => { const f = (c.charCodeAt(0) - 0xac00) % 28; return c + (f === 0 || f === 8 ? '로' : '으로') + ' 시작'; });
+      }
+      this.renderNodes();
+      if (tex && this.fitted !== tex.id) { this.fitted = tex.id; this.fit(); }
+      this.preview();
+    }
+
+    renderNodes() {
+      const tex = this.tex, defs = TextureGraph.defs();
+      this.nodesEl.innerHTML = !tex ? '' : tex.nodes.map(n => {
+        const d = defs[n.type], linked = p => tex.links.some(l => l.to === n.id && l.toPort === p);
+        const sock = (dir, s) => `<span class="tx-sock is-${s.type}" data-dir="${dir}" data-port="${s.name}" title="${escapeHtml(s.label)}"></span>`;
+        const field = i => i.type === 'val' && !linked(i.name) ? `<input type="number" data-p="${i.name}" value="${escapeHtml(n.params[i.name])}" step="${i.step}" min="${i.range[0]}" max="${i.range[1]}" aria-label="${escapeHtml(i.label)}">`
+          : i.type === 'col' && !linked(i.name) ? `<input type="color" data-p="${i.name}" value="${escapeHtml(String(n.params[i.name]).slice(0, 7))}" aria-label="${escapeHtml(i.label)}">` : '';
+        return `<div class="tx-node ${this.picked === n.id ? 'is-on' : ''} ${n.type === 'output' ? 'is-out' : ''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px">
+          <div class="tx-node-head"><span>${escapeHtml(d.label)}</span>${n.type === 'output' ? '' : '<button type="button" data-tx-del title="삭제" aria-label="노드 삭제">✕</button>'}</div>
+          ${this.thumbs ? '<canvas class="tx-thumb" width="96" height="60"></canvas>' : ''}
+          ${d.out.map(o => `<div class="tx-row is-out">${escapeHtml(o.label)}${sock('out', o)}</div>`).join('')}
+          ${Object.entries(d.opts || {}).map(([k, o]) => `<div class="tx-row"><label>${escapeHtml(o.label)}</label><select data-p="${k}">${this.optionsOf(o, tex).map(([v, l]) => `<option value="${escapeHtml(v)}" ${n.params[k] === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></div>`).join('')}
+          ${d.ramp ? this.rampHtml(n) : ''}
+          ${d.in.map(i => `<div class="tx-row is-in">${sock('in', i)}<label>${escapeHtml(i.label)}</label>${field(i)}</div>`).join('')}
+        </div>`;
+      }).join('');
+      this.move();
+      this.drawWires();
+      this.drawThumbs();
+    }
+
+    optionsOf(o, tex) {
+      if (o.pick === 'image') return [['', '고르세요'], ...this.doc.layers.flatMap(l => l.sprites).filter(s => s.type === 'image' && s.imageUrl).map(s => ['sprite:' + s.id, s.name])];
+      if (o.pick === 'texture') return [['', '고르세요'], ...this.doc.textures.filter(t => t !== tex).map(t => [t.id, t.name])];
+      return o.options;
+    }
+
+    rampHtml(n) {
+      const s = n.params.stops;
+      return `<div class="tx-ramp"><div class="tx-ramp-bar" title="빈 곳을 누르면 색을 더합니다" style="background:linear-gradient(90deg, ${s.map(x => `${x.color} ${x.pos * 100}%`).join(', ')})">${s.map((x, i) => `<i data-stop="${i}" style="left:${x.pos * 100}%;background:${x.color}" title="끌어서 옮기기"></i>`).join('')}</div>
+        ${s.map((x, i) => `<div class="tx-row"><input type="color" data-stop-c="${i}" value="${x.color}" aria-label="색 ${i + 1}"><input type="number" data-stop-p="${i}" min="0" max="1" step="0.01" value="${+x.pos.toFixed(3)}" aria-label="위치 ${i + 1}">${s.length > 1 ? `<button type="button" data-stop-x="${i}" title="이 색 빼기" aria-label="색 ${i + 1} 빼기">−</button>` : ''}</div>`).join('')}</div>`;
+    }
+
+    // ---- pictures ----
+    drawThumbs() {
+      const tex = this.tex;
+      if (!tex || !this.thumbs) return;
+      const store = TextureStore.of(this.doc);
+      this.nodesEl.querySelectorAll('.tx-thumb').forEach(c => {
+        const node = tex.nodes.find(n => n.id === c.closest('.tx-node').dataset.id), pic = store.canvas(tex.id, node.type === 'output' ? null : node.id, 64), x = c.getContext('2d');
+        x.clearRect(0, 0, 96, 60);
+        if (pic) x.drawImage(pic, 0, 0, 64, 40, 0, 0, 96, 60);
+      });
+    }
+
+    preview() {
+      const c = this.el.querySelector('.tx-preview'), tex = this.tex, x = c.getContext('2d');
+      c.hidden = !tex;
+      if (!tex) return;
+      const pic = TextureStore.of(this.doc).canvas(tex.id);
+      x.clearRect(0, 0, 160, 160);
+      if (pic) x.drawImage(pic, 0, 0, 160, 160);
+    }
+
+    // Called by the studio loop: moving textures move here too.
+    tick(now) {
+      if (!this.tex || !this.app.areas.shows('textures')) return;
+      if (!TextureStore.of(this.doc).isLive(this.tex.id) || now - (this._ticked || 0) < 80) return;
+      this._ticked = now;
+      this.preview();
+      this.drawThumbs();
+    }
+
+    // ---- view ----
+    move() { this.world.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px) scale(${this.zoom})`; }
+
+    fit() {
+      const tex = this.tex, W = this.body.clientWidth, H = this.body.clientHeight;
+      if (!tex || !W || !H) return;
+      const boxes = [...this.nodesEl.children].map(e => [e.offsetLeft, e.offsetTop, e.offsetLeft + e.offsetWidth, e.offsetTop + e.offsetHeight]);
+      if (!boxes.length) return;
+      const x0 = Math.min(...boxes.map(b => b[0])), y0 = Math.min(...boxes.map(b => b[1])), x1 = Math.max(...boxes.map(b => b[2])), y1 = Math.max(...boxes.map(b => b[3]));
+      this.zoom = Math.max(0.25, Math.min(1, (W - 40) / (x1 - x0), (H - 40) / (y1 - y0)));
+      this.pan = { x: 20 - x0 * this.zoom, y: 20 - y0 * this.zoom };
+      this.move();
+    }
+
+    at(e) { const r = this.body.getBoundingClientRect(); return { x: (e.clientX - r.left - this.pan.x) / this.zoom, y: (e.clientY - r.top - this.pan.y) / this.zoom }; }
+
+    sockPos(id, dir, port) {
+      const s = this.nodesEl.querySelector(`.tx-node[data-id="${id}"] .tx-sock[data-dir="${dir}"][data-port="${port}"]`);
+      if (!s) return null;
+      const a = s.getBoundingClientRect();
+      return this.at({ clientX: a.left + a.width / 2, clientY: a.top + a.height / 2 });
+    }
+
+    curve(a, b) { const d = Math.max(30, Math.abs(b.x - a.x) * 0.5); return `M${a.x},${a.y} C${a.x + d},${a.y} ${b.x - d},${b.y} ${b.x},${b.y}`; }
+
+    drawWires(temp = '') {
+      const tex = this.tex, defs = TextureGraph.defs();
+      this.wires.innerHTML = !tex ? '' : tex.links.map((l, i) => {
+        const a = this.sockPos(l.from, 'out', l.fromPort), b = this.sockPos(l.to, 'in', l.toPort);
+        const t = defs[tex.nodes.find(n => n.id === l.from).type].out.find(o => o.name === l.fromPort).type;
+        return a && b ? `<path class="tx-wire is-${t}" data-link="${i}" d="${this.curve(a, b)}"><title>누르면 끊습니다</title></path>` : '';
+      }).join('') + temp;
+    }
+
+    // ---- changes ----
+    openAdd(x, y) {
+      const tex = this.tex;
+      if (!tex) return;
+      const p = this.at({ clientX: x, clientY: y }), groups = {};
+      for (const [type, d] of Object.entries(TextureGraph.defs())) if (type !== 'output') (groups[d.group] || (groups[d.group] = [])).push({ label: d.label, attrs: { node: type }, run: () => this.add(type, p.x, p.y) });
+      PopupMenu.show(x, y, Object.entries(groups).flatMap(([g, items]) => [{ head: g }, ...items]), '노드 추가');
+    }
+
+    add(type, x, y) {
+      const tex = this.tex;
+      let n = 1;
+      while (tex.nodes.some(k => k.id === 'n' + n)) n++;
+      tex.nodes.push(TextureGraph.node(type, 'n' + n, Math.round(x), Math.round(y)));
+      this.picked = 'n' + n;
+      this.commit();
+      return 'n' + n;
+    }
+
+    remove(id) {
+      const tex = this.tex, n = tex && tex.nodes.find(x => x.id === id);
+      if (!n || n.type === 'output') return;
+      tex.nodes = tex.nodes.filter(x => x !== n);
+      tex.links = tex.links.filter(l => l.from !== id && l.to !== id);
+      this.picked = null;
+      this.commit();
+    }
+
+    // Who uses a texture, for the delete question.
+    uses(id) { const { textures, ...rest } = this.doc.toJSON(); return JSON.stringify([rest, textures.filter(t => t.id !== id)]).split('"' + id).length - 1; }
+
+    async menuAct(act) {
+      const tex = this.tex, doc = this.doc;
+      if (act === 'rename') { const v = await StudioModal.prompt('텍스처 이름', tex.name, '이름 바꾸기'); if (v && v.trim()) { tex.name = v.trim(); this.commit(); this.app.refreshUI(); } }
+      else if (act === 'copy') { const [c] = TextureGraph.clean([Object.assign(JSON.parse(JSON.stringify(tex)), { id: '', name: tex.name + ' 복사' })]); doc.textures.push(c); this.current = c.id; this.fitted = null; this.commit(); }
+      else if (act === 'delete') {
+        const n = this.uses(tex.id);
+        if (n && !await StudioModal.confirm(`'${tex.name}' 텍스처를 ${n}곳에서 쓰고 있습니다. 삭제하면 그곳은 원래 색으로 보입니다. 삭제할까요?`, '텍스처 삭제')) return;
+        doc.textures = doc.textures.filter(t => t !== tex);
+        this.fitted = null;
+        this.commit();
+        this.app.refreshUI();
+        this.app.undoToast(`'${tex.name}' 삭제됨`);
+      }
+    }
+
+    bind() {
+      const nodeOf = e => { const el = e.target.closest('.tx-node'); return el && this.tex ? this.tex.nodes.find(n => n.id === el.dataset.id) : null; };
+      this.el.addEventListener('click', e => {
+        const mk = e.target.closest('[data-tx-new]');
+        if (mk) { this.create(mk.dataset.txNew); return; }
+        if (e.target.closest('[data-tx-del]')) { const n = nodeOf(e); if (n) this.remove(n.id); return; }
+        const x = e.target.closest('[data-stop-x]');
+        if (x) { nodeOf(e).params.stops.splice(+x.dataset.stopX, 1); this.commit(); return; }
+        const b = e.target.closest('button[data-tx]');
+        if (!b) return;
+        const r = b.getBoundingClientRect(), act = b.dataset.tx;
+        if (act === 'new') PopupMenu.show(r.left, r.bottom + 2, Object.entries(TextureGraph.examples()).map(([k, ex]) => ({ label: k === 'empty' ? '빈 텍스처' : ex.name, attrs: { example: k }, run: () => this.create(k) })), '새 텍스처');
+        else if (act === 'more') PopupMenu.show(r.left, r.bottom + 2, [{ label: '이름 바꾸기', run: () => this.menuAct('rename') }, { label: '복제', run: () => this.menuAct('copy') }, { head: '해상도' },
+          ...[128, 256, 512, 1024, 2048].map(s => ({ label: `${s} × ${s}`, checked: this.tex.size === s, run: () => { this.tex.size = s; this.commit(); } })), { sep: true }, { label: '삭제', run: () => this.menuAct('delete') }], '텍스처');
+        else if (act === 'add') this.openAdd(r.left, r.bottom + 2);
+        else if (act === 'thumbs') { this.thumbs = !this.thumbs; this.renderNodes(); }
+        else if (act === 'fit') this.fit();
+        else if (act === 'apply') {
+          const sp = this.doc.getSelectedSprite(false);
+          if (!sp || ['image', 'form_field', 'screen_trigger', 'model3d', 'empty'].includes(sp.type)) { StudioToast.show('도형, 글자, 패스, 붓 스프라이트를 먼저 고르세요.'); return; }
+          sp.setTexture(this.current);
+          this.doc.saveState();
+          this.app.refreshUI();
+        }
+      });
+      this.el.querySelector('.tx-tools').addEventListener('change', e => { if (e.target.dataset.tx === 'pick') this.open(e.target.value); });
+
+      // Settings: the picture follows while a value moves; letting go is one undo step.
+      const set = e => {
+        const n = nodeOf(e), t = e.target;
+        if (!n) return false;
+        if (t.dataset.p) {
+          const v = t.type === 'number' ? parseFloat(t.value) : t.value;
+          if (t.type === 'number' && !isFinite(v)) return false;
+          n.params[t.dataset.p] = v;
+        } else if (t.dataset.stopC !== undefined) n.params.stops[+t.dataset.stopC].color = t.value;
+        else if (t.dataset.stopP !== undefined) { const v = parseFloat(t.value); if (!isFinite(v)) return false; n.params.stops[+t.dataset.stopP].pos = Math.max(0, Math.min(1, v)); }
+        else return false;
+        return n;
+      };
+      this.nodesEl.addEventListener('input', e => { if (e.target.tagName !== 'SELECT' && set(e)) { this.preview(); this.drawThumbs(); this.app.requestRender(); } });
+      this.nodesEl.addEventListener('change', e => { const n = set(e); if (!n) return; if (n.params.stops) n.params.stops.sort((a, b) => a.pos - b.pos); this.commit(); });
+      this.wires.addEventListener('click', e => { const p = e.target.closest('[data-link]'); if (p) { this.tex.links.splice(+p.dataset.link, 1); this.commit(); } });
+
+      this.body.addEventListener('pointerdown', e => {
+        if (!this.tex || e.button === 2 || e.target.closest('input, select, button, .tx-empty')) return;
+        const track = (move, up) => {
+          const done = ev => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', done); up(ev); };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', done);
+        };
+        const sock = e.target.closest('.tx-sock'), node = nodeOf(e), tex = this.tex;
+        const stop = e.target.closest('[data-stop]'), bar = e.target.closest('.tx-ramp-bar');
+        this.body.focus({ preventScroll: true });
+        if (bar) {
+          e.preventDefault();
+          const r = bar.getBoundingClientRect(), pos = ev => Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), stops = node.params.stops;
+          let s = stop && stops[+stop.dataset.stop];
+          if (!s) {
+            if (stops.length >= 8) { StudioToast.show('색은 8개까지 넣을 수 있습니다.'); return; }
+            const c = TextureGraph.js.ramp(pos(e), stops.map(k => ({ pos: k.pos, c: TextureGraph.rgba(k.color) })));
+            s = { pos: pos(e), color: '#' + c.slice(0, 3).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('') };
+            stops.push(s);
+          }
+          track(ev => { s.pos = pos(ev); stops.sort((a, b) => a.pos - b.pos); this.preview(); }, () => { stops.sort((a, b) => a.pos - b.pos); this.commit(); });
+          return;
+        }
+        if (sock) {
+          e.preventDefault();
+          let from = node.id, port = sock.dataset.port, unplugged = false;
+          if (sock.dataset.dir === 'in') {
+            const i = tex.links.findIndex(l => l.to === node.id && l.toPort === port);
+            if (i < 0) return;
+            from = tex.links[i].from; port = tex.links[i].fromPort;
+            tex.links.splice(i, 1);
+            unplugged = true;
+          }
+          const a = this.sockPos(from, 'out', port);
+          track(ev => this.drawWires(`<path class="tx-wire is-temp" d="${this.curve(a, this.at(ev))}"></path>`), ev => {
+            const over = document.elementFromPoint(ev.clientX, ev.clientY), row = over && over.closest('.tx-row.is-in'), s = row && row.querySelector('.tx-sock'), to = row && row.closest('.tx-node');
+            const made = s && TextureGraph.link(tex, from, port, to.dataset.id, s.dataset.port);
+            if (s && !made && to.dataset.id !== from) StudioToast.show('한 바퀴 도는 연결은 만들 수 없습니다.');
+            if (made || unplugged) this.commit(); else this.drawWires();
+          });
+          return;
+        }
+        if (node) {
+          const el = e.target.closest('.tx-node'), sx = e.clientX, sy = e.clientY, ox = node.x, oy = node.y;
+          this.picked = node.id;
+          this.nodesEl.querySelectorAll('.tx-node').forEach(x => x.classList.toggle('is-on', x === el));
+          if (!e.target.closest('.tx-node-head, .tx-thumb')) return;
+          e.preventDefault();
+          track(ev => { node.x = Math.round(ox + (ev.clientX - sx) / this.zoom); node.y = Math.round(oy + (ev.clientY - sy) / this.zoom); el.style.left = node.x + 'px'; el.style.top = node.y + 'px'; this.drawWires(); }, () => { if (node.x !== ox || node.y !== oy) this.doc.saveState(); });
+          return;
+        }
+        if (e.target.closest('.tx-wire')) return;
+        const sx = e.clientX - this.pan.x, sy = e.clientY - this.pan.y;
+        track(ev => { this.pan = { x: ev.clientX - sx, y: ev.clientY - sy }; this.move(); }, () => {});
+      });
+      this.body.addEventListener('wheel', e => {
+        if (!this.tex) return;
+        e.preventDefault();
+        const p = this.at(e), r = this.body.getBoundingClientRect();
+        this.zoom = Math.max(0.2, Math.min(2, this.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+        this.pan = { x: e.clientX - r.left - p.x * this.zoom, y: e.clientY - r.top - p.y * this.zoom };
+        this.move();
+      }, { passive: false });
+      this.body.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const n = nodeOf(e);
+        if (n && n.type !== 'output') PopupMenu.show(e.clientX, e.clientY, [{ label: '복제', run: () => { const id = this.add(n.type, n.x + 30, n.y + 30); Object.assign(this.tex.nodes.find(x => x.id === id).params, JSON.parse(JSON.stringify(n.params))); this.commit(); } }, { label: '삭제', key: 'Delete', run: () => this.remove(n.id) }], '노드');
+        else this.openAdd(e.clientX, e.clientY);
+      });
+      this.body.addEventListener('keydown', e => {
+        if (e.target.closest('input, select')) return;
+        if ((e.key === 'Delete' || e.key === 'Backspace') && this.picked) { e.preventDefault(); e.stopPropagation(); this.remove(this.picked); this.body.focus({ preventScroll: true }); }
+        else if (e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); e.stopPropagation(); const r = this.body.getBoundingClientRect(); this.openAdd(r.left + r.width / 2 - 85, r.top + 30); }
+      });
+    }
+  }
+
+  // The exported web page inside an area, at the width of a chosen screen.
+  // Sandboxed: the page's scripts run, but cannot reach the studio.
+  class WebEditorUI {
+    constructor(el, app) {
+      this.el = el;
+      this.app = app;
+      this.view = 'fit';
+      this.stale = true;
+      el.innerHTML = `<div class="jspen-head">${AreaLayout.headButton('web')}
+        <div class="jspen-seg" role="group" aria-label="화면 폭">${[['fit', '맞춤'], ['1440', '데스크톱'], ['768', '태블릿'], ['390', '모바일']].map(([v, l]) => `<button type="button" data-web-w="${v}" aria-pressed="${v === 'fit'}">${l}</button>`).join('')}</div>
+        <span class="jspen-fill"></span>
+        <button type="button" class="jspen-icon-btn" data-web-act="reload" title="다시 만들기" aria-label="다시 만들기">⟳</button>
+        <button type="button" class="jspen-icon-btn" data-web-act="window" title="새 창에서 열기 (Alt+W)" aria-label="새 창에서 열기">⧉</button>${AreaLayout.menuButton()}</div>
+        <div class="jspen-web-stage"></div>`;
+      this.stage = el.querySelector('.jspen-web-stage');
+      el.addEventListener('click', e => {
+        const w = e.target.closest('[data-web-w]'), a = e.target.closest('[data-web-act]');
+        if (w) { this.view = w.dataset.webW; el.querySelectorAll('[data-web-w]').forEach(b => b.setAttribute('aria-pressed', String(b === w))); this.fit(); }
+        else if (a && a.dataset.webAct === 'window') app.openWebPreviewWindow();
+        else if (a) this.refresh();
+      });
+      new ResizeObserver(() => this.fit()).observe(this.stage);
+    }
+
+    // The document changed: rebuild once edits pause.
+    changed() {
+      this.stale = true;
+      if (!this.app.areas || !this.app.areas.shows('web')) return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.refresh(), 500);
+    }
+
+    async refresh() {
+      if (!this.app.areas.shows('web') || this.app.moduleEngine.active) return;
+      this.stale = false;
+      const doc = this.app.doc, clip = doc._clipEdit; // a clip being edited shows its own frame
+      if (clip) return;
+      const html = this.app.generateWebsiteHTML(false, []);
+      const f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts');
+      f.title = '웹 미리보기';
+      f.srcdoc = html;
+      this.stage.textContent = '';
+      this.stage.appendChild(f);
+      this.fit();
+    }
+
+    fit() {
+      const f = this.stage.querySelector('iframe');
+      if (!f) return;
+      const W = this.stage.clientWidth, H = this.stage.clientHeight;
+      const w = this.view === 'fit' ? Math.max(1, W) : +this.view, k = Math.min(1, W / w);
+      Object.assign(f.style, { width: w + 'px', height: (H / k) + 'px', transform: `scale(${k})`, left: Math.max(0, (W - w * k) / 2) + 'px' });
+    }
+  }
+
   class TemplateModalUI {
     constructor(app) {
       this.app = app;
@@ -15038,6 +17834,26 @@ ${sprite.type === 'text' ? `
       });
     }
 
+    // Clips, textures and 3D files the inserted layers use come along. One the
+    // document already has under the same id is the same one (a second insert).
+    bringAssets(docData, newLayers) {
+      const doc = this.app.doc, uses = JSON.stringify(newLayers.map(l => l.toJSON()));
+      const used = (list, text) => list.filter(it => text.includes(JSON.stringify(it.id)));
+      for (const c of used(DocumentModel.cleanClips(docData.clips), uses)) if (!doc.getClip(c.id)) doc.clips.push(c);
+      // A texture can use another texture.
+      const all = TextureGraph.clean(docData.textures), take = new Set(used(all, uses));
+      for (const t of take) for (const o of used(all, JSON.stringify(t.nodes))) take.add(o);
+      // Pictures taken from a sprite of the template follow the inserted copy.
+      const from = (Array.isArray(docData.layers) ? docData.layers : []).filter(l => l && typeof l === 'object' && (l.sprites === undefined || Array.isArray(l.sprites)));
+      const ids = new Map(from.flatMap((l, i) => (l.sprites || []).filter(x => x && typeof x === 'object').map((x, k) => ['sprite:' + x.id, newLayers[i].sprites[k]])));
+      for (const t of take) {
+        if (doc.textures.some(x => x.id === t.id)) continue;
+        for (const n of t.nodes) { const sp = n.params && ids.get(n.params.src); if (sp) n.params.src = 'sprite:' + sp.id; }
+        doc.textures.push(t);
+      }
+      for (const m of used(Model3D.clean(docData.models), uses)) if (m.src && !doc.models.has(m.id)) doc.models.set(m.id, m);
+    }
+
     // Returns true when the template was applied. Opening one as the project
     // replaces the document, so unsaved work is asked about first; inserting
     // layers does not wait for anything (callers insert several in a row).
@@ -15064,6 +17880,7 @@ ${sprite.type === 'text' ? `
         });
 
         this.app.doc.layers.push(...newLayers);
+        this.bringAssets(docData, newLayers);
         // Fonts the template's text uses come along.
         const fonts = (Array.isArray(docData.fonts) ? docData.fonts : []).filter(f => f && f.family && f.src)
           .map(f => ({ family: String(f.family), src: String(f.src) }))
@@ -15203,9 +18020,39 @@ ${sprite.type === 'text' ? `
     }
 
     // Preview and node mode lock or hide the studio; most steps need it back.
-    calm(keep) {
+    // ws: the workspace the step points into (its editors must be on screen).
+    calm(keep, ws = 'layout') {
       if (keep !== 'preview' && this.app.moduleEngine.active) this.app.toggleModulePreview(false);
-      if (keep !== 'node' && this.app.editorView !== 'canvas') this.app.setEditorView('canvas');
+      if (keep !== 'node' && keep !== 'preview' && (this.app.areas.workspace !== ws || this.app.areas.max)) this.app.areas.setWorkspace(ws);
+      if (keep !== 'clip' && this.app.doc._clipEdit) { this.app.doc.editClip(null); this.app.refreshUI(); this.app.timeline.render(); }
+    }
+
+    // The text the node steps wire to (made if the text step was skipped).
+    ensureText() {
+      if (this.sprites().some(sp => sp.type === 'text')) return;
+      const doc = this.app.doc, r = this.rect();
+      const layer = doc.getSelectedLayer() || doc.layers[0];
+      if (!layer) return;
+      layer.addSprite({ name: '눌러 보세요', type: 'text', text: '눌러 보세요', x: Math.round(doc.width / 2), y: Math.round((r ? r.y + r.height : doc.height / 2) + 80), width: 240, height: 48, fill: '#ffffff', fontSize: 28 });
+      doc.saveState();
+      this.app.refreshUI();
+    }
+
+    // Wires of a kind in the node graph (the graph is rebuilt from the document).
+    wireCount(...kinds) {
+      const ne = this.app.nodeEditor;
+      return ne ? ne.wires.filter(w => kinds.includes(w.kind)).length : 0;
+    }
+
+    port(sp, name) {
+      return sp ? document.querySelector(`#sp_${CSS.escape(sp.id)} .graph-port[data-port="${name}"]`) : null;
+    }
+
+    fxCount() { return this.sprites().reduce((n, sp) => n + (sp.modules || []).filter(m => ScreenFx.is(m.type)).length, 0); }
+
+    clipKeys() {
+      const c = this.app.doc.editingClip;
+      return c ? c.slots.reduce((n, sl) => n + Object.values(sl.tracks || {}).reduce((k, t) => k + t.filter(x => x.frame > 0).length, 0), 0) : 0;
     }
 
     steps() {
@@ -15215,9 +18062,9 @@ ${sprite.type === 'text' ? `
       return [
         // ---- 기본 ---------------------------------------------------------
         { part: '기본', title: 'JSPen에 오신 것을 환영합니다',
-          text: '코드 없이 버튼과 목록만으로 움직이는 웹 화면을 만드는 도구입니다. 기본 → 움직임 → 상호작용 → 웹으로 순서로, 사각형과 글자 하나로 직접 따라 해요(약 5분). 언제든 ✕로 닫고 도움말(H) 메뉴에서 다시 열 수 있어요.' },
+          text: '코드 없이 버튼·목록·노드만으로 움직이는 웹 화면을 만드는 도구입니다. 기본 → 움직임 → 상호작용 → 노드 → 클립 → 텍스처·효과·3D → 웹으로 순서로, 사각형과 글자 하나로 직접 따라 해요(약 12분). 언제든 ✕로 닫고 도움말(H) 메뉴에서 다시 열 수 있어요.' },
         { part: '기본', title: '가운데: 캔버스', target: () => q('#viewportContainer'),
-          text: '만든 결과가 그대로 보이는 화면입니다. 휠로 확대·축소하고, 스페이스를 누른 채 끌면(또는 휠 버튼을 누른 채 끌면) 화면을 옮깁니다. Ctrl+0은 화면에 맞추기입니다.' },
+          text: '만든 결과가 그대로 보이는 화면입니다. 창은 여러 영역으로 나뉘어 있고, 영역 머리의 이름을 누르면 다른 편집기로 바뀝니다. 휠로 확대·축소하고, 스페이스를 누른 채 끌면(또는 휠 버튼을 누른 채 끌면) 화면을 옮깁니다. Ctrl+0은 화면에 맞추기입니다.' },
         { part: '기본', title: '사각형 그리기',
           // First the tool; once it is picked, the canvas where to draw.
           target: () => this.app.tools.activeTool === 'shape' ? q('#viewportContainer') : q('#leftToolbox [data-t="shape"]'),
@@ -15238,7 +18085,7 @@ ${sprite.type === 'text' ? `
             return !!r && (r.x !== this.base.x || r.y !== this.base.y || r.width !== this.base.w || r.height !== this.base.h);
           } },
         { part: '기본', title: '오른쪽: 속성', target: () => q('#inspectorContainer'),
-          text: '선택한 것의 위치·크기·회전·투명도를 숫자로 바꿉니다. 숫자 칸은 좌우로 끌면 바뀌고(Shift: 정밀하게), 클릭하면 직접 입력합니다. 아래로 내리면 색(채우기)·테두리·모서리 둥글기도 있어요.' },
+          text: '선택한 것의 위치·크기·회전·투명도를 숫자로 바꿉니다. 왼쪽 세로 탭에서 스프라이트 / 모듈 / 문서를 고르고, 섹션 제목을 누르면 접히거나 펼쳐져요. 숫자 칸은 좌우로 끌면 바뀌고(Shift: 정밀하게), 클릭하면 직접 입력합니다. 아래로 내리면 색(채우기)·테두리·모서리 둥글기도 있어요.' },
         { part: '기본', title: '글자 넣기: 문자 도구', target: () => q('#leftToolbox [data-t="text"]'),
           text: '문자 도구(T)를 누르고 캔버스의 빈 곳을 클릭하면 글자 상자가 생기고 바로 입력할 수 있어요. "눌러 보세요"처럼 적어 보세요. 글꼴과 크기는 오른쪽 속성에서 바꿉니다.',
           task: true, begin: () => { this.base = this.counts(); }, done: () => this.counts().texts > this.base.texts },
@@ -15246,7 +18093,7 @@ ${sprite.type === 'text' ? `
         // ---- 움직임 -------------------------------------------------------
         { part: '움직임', title: '움직임 붙이기: 모듈', target: () => modBtn(this.rect()), around: () => this.row(this.rect()),
           modalTarget: inModal('pulse_scale'), modalHint: '밝게 표시된 "펄스 박동 효과"를 누르세요.',
-          text: '레이어 목록에서 사각형 줄 오른쪽의 +fx를 눌러 모듈을 붙여 보세요. 모듈은 위에서부터 차례로 쌓여 움직임을 만듭니다. "펄스 박동 효과"가 보기 쉬워요.',
+          text: '아웃라이너(레이어 목록)에서 사각형 줄 오른쪽의 +fx를 눌러 모듈을 붙여 보세요. 모듈은 위에서부터 차례로 쌓여 움직임을 만듭니다. "펄스 박동 효과"가 보기 쉬워요.',
           task: true, begin: () => { this.ensureRect(); this.base = this.counts(); }, done: () => this.counts().modules > this.base.modules },
         { part: '움직임', title: '모듈 설정',
           target: () => { const f = [...document.querySelectorAll('#inspectorContainer [data-param-key]')].find(e => !e.closest('#modCondSection')); return (f && f.closest('.ps-prop-section')) || q('#inspectorContainer'); },
@@ -15254,8 +18101,8 @@ ${sprite.type === 'text' ? `
           text: '방금 붙인 모듈의 설정입니다. 숫자 칸을 좌우로 끌어서 크기와 속도를 바꿔 보세요. 선택지는 목록에서 고르고, 색은 색 견본을 누릅니다.' },
         { part: '움직임', title: '언제 움직일까: 발동 조건', target: () => q('#modCondSection'), begin: () => this.showModule(m => m.type !== 'action_rules'),
           text: '"언제 작동하나요?" 상자입니다. "항상"이면 미리보기를 켜자마자 움직이고, "클릭했을 때"로 바꾸면 클릭해야 움직입니다. 그 아래 "작동 방식"은 한 번 발동하면 계속할지, 누를 때마다 켜고 끌지, 조건이 맞는 동안만 움직일지를 정합니다. 보라색 상자의 문장이 실제 동작을 알려 줘요.' },
-        { part: '움직임', title: '움직여 보기: 실시간 미리보기', target: () => q('#btnTlPreview'),
-          text: 'Ctrl+Space를 누르거나 이 버튼을 눌러 미리보기를 켜세요.',
+        { part: '움직임', title: '움직여 보기: 실시간 미리보기', target: () => q('#btnPreview'),
+          text: 'Ctrl+Space를 누르거나 위쪽의 "▶ 미리보기"를 눌러 켜세요.',
           task: true, done: () => !!this.app.moduleEngine.active },
         { part: '움직임', title: '미리보기 중', keep: 'preview', target: () => q('.jspen-module-hud'), above: true,
           text: '사각형이 움직이나요? 발동 조건을 "클릭했을 때"로 바꿨다면 사각형을 클릭해 보세요. 왼쪽 아래 "모듈 상태"에서 모듈마다 ● 작동 중 / ○ 대기가 보입니다. 미리보기 중에는 편집이 잠겨요. 다 봤으면 Esc(또는 Ctrl+Space)로 편집으로 돌아오세요.',
@@ -15267,29 +18114,117 @@ ${sprite.type === 'text' ? `
           target: () => modBtn(this.sprites().find(sp => sp.type === 'text') || this.rect()),
           around: () => this.row(this.sprites().find(sp => sp.type === 'text') || this.rect()),
           modalTarget: inModal('action_rules'), modalHint: '밝게 표시된 "동작 블록 (언제 → 무엇을)"을 누르세요.',
-          text: '이번엔 코드 없이 "클릭하면 ~한다"를 만들어요. 방금 쓴 글자 줄의 +fx를 누르고 "동작 블록 (언제 → 무엇을)"을 고르세요.',
+          text: '이번엔 코드 없이 "클릭하면 ~한다"를 만들어요. 방금 쓴 글자 줄의 +fx를 누르고 "동작 블록 (언제 → 무엇을)"을 고르세요. 모듈 목록 위쪽의 "기본 블록" 탭에는 이렇게 무엇이든 조합할 수 있는 블록이 모여 있어요.',
           task: true, begin: () => { this.ensureRect(); this.base = this.counts(); }, done: () => this.counts().actions > this.base.actions },
         { part: '상호작용', title: '동작 쌓기',
           target: () => { const l = q('#inspectorContainer .jspen-action-list'); return (l && l.closest('.ps-prop-section')) || l; },
           begin: () => { this.showModule(m => m.type === 'action_rules'); this.base = this.counts(); },
           text: '발동 조건은 "클릭했을 때"이고, 아래 동작이 위에서부터 차례로 실행됩니다. 1번 동작의 대상을 사각형으로 바꾸면 글자를 눌러 사각형을 움직여요. "＋ 동작 추가…"에서 회전·색·글자 바꾸기 같은 동작을 하나 더 쌓아 보세요. ▲▼로 순서를 바꿉니다.',
           task: true, done: () => this.counts().actionSteps > this.base.actionSteps },
-        { part: '상호작용', title: '여러 개를 함께: 신호', target: () => q('#modCondSection'), begin: () => this.showModule(m => m.type === 'action_rules'),
-          text: '동작 중 "신호 보내기"를 쓰고, 다른 모듈의 발동 조건을 "신호를 받았을 때"로 고르면 버튼 하나로 여러 스프라이트를 움직일 수 있어요. 신호와 변수 이름은 목록에서 고르고, 새 이름은 "＋ 새 신호 만들기…"로 한 번만 정합니다. 결과는 Ctrl+Space로 바로 확인하세요.' },
-        { part: '상호작용', title: '연결해서 보기: 노드', keep: 'node',
-          target: () => this.app.isNodeMode ? q('#nodeEditorContainer') : q('#editorTabs .jspen-editor-tab[data-view="node"]'),
-          hint: () => this.app.isNodeMode ? '다 봤으면 "캔버스" 탭(또는 Shift+Tab)으로 돌아오세요.' : '"모듈 노드" 탭을 누르세요.',
-          text: '캔버스 위의 "모듈 노드" 탭(Shift+Tab)을 누르면 모듈들이 선으로 이어진 노드로 보입니다. 출력(OUTPUT)에 이어진 모듈만 실행되고, 계산 노드의 값을 다른 노드의 설정 소켓에 이을 수 있어요. "◫ 나란히"를 누르면 캔버스와 노드를 함께 봅니다.',
-          task: true, begin: () => { this.saw = this.app.isNodeMode; },
-          done: () => { if (this.app.isNodeMode) this.saw = true; return this.saw && !this.app.isNodeMode; } },
+
+        // ---- 노드 ---------------------------------------------------------
+        { part: '노드', title: '캔버스와 노드를 나란히', keep: 'node',
+          target: () => this.app.editorView === 'split' ? q('#nodeEditorContainer') : q('#workspaceTabs [data-workspace="nodes"]'),
+          hint: () => this.app.editorView === 'split' ? '' : '위쪽의 "노드" 작업 공간을 누르세요.',
+          text: '위쪽의 레이아웃·애니메이션·노드·텍스처·웹은 작업 공간입니다. 하는 일에 맞게 화면 배치를 통째로 바꿔요. "노드"를 누르면 왼쪽에 캔버스, 오른쪽에 노드 그래프가 함께 보입니다. 노드의 선은 모두 문서에 저장되는 실제 설정이에요. 캔버스에서 바꾸면 노드가, 노드에서 바꾸면 캔버스가 따라옵니다.',
+          task: true, begin: () => { this.ensureText(); }, done: () => this.app.editorView === 'split' },
+        { part: '노드', title: '선 긋기: 클릭하면 움직이기', keep: 'node',
+          target: () => this.port(this.sprites().find(sp => sp.type === 'text'), 'evt_on_click') || q('#nodeEditorContainer'),
+          inside: () => q('#viewportContainer'),
+          hint: () => '글자 노드의 노란 "클릭 →" 점을 끌어 사각형 모듈 노드의 "← 언제"에 놓으세요.',
+          text: '노란 선은 "언제"입니다. 글자 노드의 "클릭 →"을 사각형에 붙인 펄스 모듈의 "← 언제"에 이어 보세요. 다른 스프라이트끼리라서 신호가 자동으로 만들어지고, 펄스의 발동 조건이 "신호를 받았을 때"로 바뀝니다. 선을 클릭하면 다시 끊어져요.',
+          task: true,
+          begin: () => {
+            this.ensureText();
+            if (this.app.editorView === 'canvas') this.app.setEditorView('split');
+            this.app.doc.nodeView = 'all';
+            this.app.refreshUI();
+            setTimeout(() => this.app.nodeEditor.fitView(), 50);
+            this.base = this.wireCount('event', 'signal');
+          },
+          done: () => this.wireCount('event', 'signal') > this.base },
+        { part: '노드', title: '값 선과 보라색 표시', keep: 'node',
+          target: () => this.port(this.rect(), 'val_x') || q('#nodeEditorContainer'),
+          inside: () => q('#viewportContainer'),
+          hint: () => '사각형 노드의 보라 "X 위치 →" 점을 끌어 글자 노드의 "← Y 위치"에 놓으세요.',
+          text: '보라 선은 값입니다. 사각형의 "X 위치 →"를 글자의 "← Y 위치"에 이으면 값 연결 모듈이 생겨, 사각형을 좌우로 옮길수록 글자가 위아래로 움직여요. 이제 글자의 Y 칸이 보라색으로 채워집니다: 모듈이 정하는 값이라 캔버스에서 끌 수 없고, 끌면 "연결 끊고 직접 값으로"를 고를 수 있어요. 테두리만 보라색이면 모듈이 움직임을 더하는 값이라 그대로 옮길 수 있습니다.',
+          task: true, begin: () => { this.ensureText(); if (this.app.doc.nodeView !== 'all') { this.app.doc.nodeView = 'all'; this.app.refreshUI(); this.app.nodeEditor.fitView(); } this.base = this.wireCount('value'); }, done: () => this.wireCount('value') > this.base },
+        { part: '노드', title: '흐름과 OUTPUT', keep: 'node', target: () => q('#nodeEditorContainer'), inside: () => q('#viewportContainer'),
+          text: '흰 선은 모듈 순서이고, 최종 출력(OUTPUT)까지 이어진 모듈만 작동합니다. 선을 끊으면 그 모듈이 꺼진 채로 저장되고, 다시 이으면 켜져요. 빈 곳을 오른쪽 클릭(Shift+A)하면 노드를 추가하고, 툴바에서 "선택한 것과 이어진 것 / 전체" 보기를 고릅니다. 스프라이트 노드의 +는 모든 속성과 이벤트를 보여 줘요.' },
+
+        // ---- 클립 ---------------------------------------------------------
+        { part: '클립', title: '움직임 묶음: 클립 만들기', keep: 'clip', ws: 'anim', target: () => q('#tlClip'),
+          text: '"애니메이션" 작업 공간으로 왔어요. 클립은 키프레임 움직임 하나를 묶은 것입니다. 타임라인 머리의 목록에서 "+ 새 클립"을 고르고 이름을 정하세요(예: 튀어 오르기). 그러면 타임라인이 그 클립을 편집합니다.',
+          task: true, done: () => !!this.app.doc.editingClip },
+        { part: '클립', title: '클립에 움직임 넣기', keep: 'clip', ws: 'anim',
+          target: () => this.app.doc.currentFrame > 0 ? q('#viewportContainer') : q('#tlRulerArea'),
+          hint: () => this.app.doc.currentFrame > 0 ? '이 프레임에서 사각형을 끌어 옮기세요.' : '먼저 눈금자에서 15 근처를 누르세요.',
+          text: '눈금자에서 15프레임쯤을 누른 뒤 캔버스에서 사각형을 끌어 옮기세요. 클립을 편집하는 동안에는 옮길 때마다 클립의 키가 찍혀요. 클립은 "상대값"이라 사각형이 있던 자리에서부터의 움직임으로 저장되고, 다른 스프라이트에도 쓸 수 있습니다.',
+          task: true,
+          begin: () => {
+            this.ensureRect();
+            const d = this.app.doc, r = this.rect();
+            // Skipped "클립 만들기": make one so there is a clip to put keys in.
+            if (!d.editingClip) {
+              const c = d.addClip('클립 ' + ((d.clips || []).length + 1), 'relative', 30);
+              d.saveState();
+              d.editClip(c.id);
+              this.app.timeline.render();
+              StudioToast.show(`연습용 클립 '${c.name}'을(를) 만들어 두었어요.`);
+            }
+            if (r) d.selectedSpriteId = r.id;
+            this.app.refreshUI();
+            this.base = this.clipKeys();
+          },
+          done: () => this.clipKeys() > this.base },
+        { part: '클립', title: '클립 불러오기: 클립 재생 모듈', target: () => modBtn(this.rect()), around: () => this.row(this.rect()),
+          modalTarget: inModal('clip_player'), modalHint: '밝게 표시된 "클립 재생"을 누르세요.',
+          text: '레이아웃 작업 공간으로 돌아왔어요. 이제 사각형 줄의 +fx에서 "클립 재생"을 고르세요. 방금 만든 클립이 골라져 있습니다.',
+          task: true, begin: () => { this.ensureRect(); this.base = this.sprites().reduce((n, sp) => n + (sp.modules || []).filter(m => m.type === 'clip_player').length, 0); },
+          done: () => this.sprites().reduce((n, sp) => n + (sp.modules || []).filter(m => m.type === 'clip_player').length, 0) > this.base },
+        { part: '클립', title: '클립 재생 설정',
+          target: () => { const f = q('#inspectorContainer [data-param-key="playMode"]'); return (f && f.closest('.ps-prop-section')) || q('#inspectorContainer'); },
+          begin: () => this.showModule(m => m.type === 'clip_player'),
+          text: '재생 방식(한 번·반복·왕복·거꾸로·조건 동안만), 적용 대상(레이어 전체나 이름 패턴이면 대상마다 시차), 발동 조건을 정합니다. "조건 동안만"과 "마우스를 올렸을 때"를 고르면 올리면 재생, 떼면 되감기예요. 동작 블록의 "클립 재생" 단계로 클립을 차례로 이을 수도 있습니다. Ctrl+Space로 확인해 보세요.' },
+
+        // ---- 텍스처·효과·3D -----------------------------------------------
+        { part: '텍스처·효과·3D', title: '무늬 만들기: 텍스처', ws: 'textures',
+          target: () => q('.tx-empty') || q('[data-tx-new]') || q('#textureEditor'),
+          text: '"텍스처" 작업 공간입니다. Blender처럼 노드를 이어 구름·물결·체크 같은 무늬를 만들어요. 예제 하나를 눌러 시작하세요. 노드의 숫자를 바꾸면 미리보기가 바로 바뀌고, "시간" 노드를 이으면 움직입니다.',
+          task: true, begin: () => { this.base = (this.app.doc.textures || []).length; },
+          done: () => (this.app.doc.textures || []).length > this.base },
+        { part: '텍스처·효과·3D', title: '사각형에 무늬 입히기', ws: 'textures', target: () => q('[data-tx="apply"]') || q('#textureEditor'),
+          text: '사각형을 골라 두었어요. "채우기로 쓰기"를 누르면 방금 만든 텍스처가 사각형을 채웁니다. 크기·이동·회전은 속성의 채우기에서 바꾸고, 키프레임이나 값 연결로 움직일 수도 있어요.',
+          task: true,
+          begin: () => {
+            this.ensureRect();
+            const d = this.app.doc, r = this.rect(), ed = this.app.textureEditor;
+            // Skipped "무늬 만들기": one to fill with.
+            if (!(d.textures || []).length) { ed.create('cloud'); d.saveState(); }
+            d.selectedSpriteId = r.id;
+            d.selectedModuleId = null;
+            this.app.refreshUI();
+          },
+          done: () => (this.rect() || {}).fillType === 'texture' },
+        { part: '텍스처·효과·3D', title: '화면 효과: 디졸브와 마스크', target: () => modBtn(this.rect()), around: () => this.row(this.rect()),
+          modalTarget: inModal('fx_dissolve'), modalHint: '밝게 표시된 "디졸브"를 누르세요.',
+          text: '효과도 모듈입니다. 사각형 줄의 +fx에서 "디졸브"를 고르세요. "화면 효과" 탭에는 마스크(다른 스프라이트의 모양·텍스처·그라데이션으로 자르기), 왜곡, 광채도 있어요. 발동 조건을 "마우스를 올렸을 때"로 하고 "서서히 바뀌는 시간"을 주면 올릴 때 스르륵 바뀝니다.',
+          task: true, begin: () => { this.ensureRect(); this.base = this.fxCount(); }, done: () => this.fxCount() > this.base },
+        { part: '텍스처·효과·3D', title: '화면 전체 효과', target: () => q('.jspen-fx-stack[data-fx-where="screen"]') || q('#inspectorContainer'),
+          begin: () => { this.app.inspector.openTab('document'); q('.jspen-fx-stack[data-fx-where="screen"]')?.scrollIntoView({ block: 'nearest' }); },
+          text: '속성의 문서 탭(▤)입니다. "화면 전체 효과"에 비네트·필름 그레인·색수차·빛 번짐을 더하면 완성된 화면 전체에 걸려요. 레이어를 고르면 그 레이어에만 거는 "레이어 전체 효과"도 있습니다.' },
+        { part: '텍스처·효과·3D', title: '3D 모델 넣기', target: () => q('#viewportContainer'),
+          text: 'GLB·glTF·OBJ 파일을 캔버스로 끌어다 놓으면(또는 파일(F) > 3D 모델 가져오기) 3D 스프라이트가 됩니다. Alt를 누르고 끌면 돌아가고, 회전·확대·빛은 모두 키를 찍을 수 있어요. 값 연결로 "스크롤 진행률"을 "3D 회전 Y"에 보내면 스크롤할 때 모델이 돕니다. 마스크와 효과도 똑같이 걸립니다.' },
 
         // ---- 웹으로 -------------------------------------------------------
         { part: '웹으로', title: '화면 크기별 배치: 반응형', target: () => q('.jspen-view-switch'),
           text: '메뉴바 오른쪽에서 데스크톱 / 태블릿 / 모바일을 고르면 화면마다 위치·크기·글자 크기·표시 여부를 따로 정할 수 있어요. 🔗가 켜져 있으면 한 화면에서 옮기거나 키운 만큼 다른 화면에도 화면 폭 비율대로 반영됩니다. 캔버스 크기와 "화면 폭" 슬라이더는 아무것도 선택하지 않았을 때 속성창 맨 위에 있어요.' },
-        { part: '웹으로', title: '웹 미리보기와 내보내기', target: () => q('#btnOptWebPreview'),
-          text: '웹 미리보기(Alt+W)는 새 창에서 실제 웹페이지처럼 열어 봅니다. 내보내기는 웹(W) 메뉴의 "웹사이트 (HTML) 내보내기"(글자 선택·검색·링크가 되는 진짜 HTML)와 Ctrl+E(캔버스 JS) 두 가지예요. 작업 파일은 Ctrl+S로 .jspen에 저장합니다.' },
+        { part: '웹으로', title: '스크롤로 재생', ws: 'anim', target: () => q('#tlDriver'),
+          text: '문서 타임라인을 "스크롤로 재생"으로 바꾸면 웹페이지 맨 위가 0프레임, 맨 아래가 마지막 프레임이 돼요. 내리면 장면이 진행되는 페이지를 키프레임만으로 만듭니다. 클립 하나만 스크롤에 맞추려면 값 연결의 입력 "스크롤 진행률"을 출력 "클립 재생 위치"에 보내세요.' },
+        { part: '웹으로', title: '웹 미리보기와 내보내기', target: () => q('#btnExport'),
+          text: '"내보내기"에 웹 미리보기(Alt+W, 새 창), 웹사이트(HTML: 글자 선택·검색·링크가 되는 진짜 페이지), 자바스크립트(Ctrl+E, 캔버스)가 모여 있어요. "웹" 작업 공간에서는 만드는 동안 옆에 웹페이지가 보입니다. 문서가 쓰는 모듈의 코드만 들어가서 가볍습니다. 작업 파일은 Ctrl+S로 .jspen에 저장해요.' },
         { part: '웹으로', title: '더 알아보기', target: () => q('#topMenuBar .ps-menu-items'),
-          text: '파일(F) > 템플릿 갤러리에서 완성된 랜딩 페이지로 시작할 수 있고, 속성 칸 옆의 ◇를 누르거나 칸 위에서 I를 누르면 지금 프레임에 키가 찍혀요(색도 됩니다). 단축키는 도움말(H) > 단축키 보기, 이 튜토리얼은 도움말(H) > 튜토리얼 시작하기에서 다시 볼 수 있어요.' }
+          text: '파일(F) > 템플릿 갤러리에서 완성된 랜딩 페이지로 시작할 수 있어요. 속성 칸 옆의 ◇를 누르거나 칸 위에서 I를 누르면 지금 프레임에 키가 찍힙니다. 하고 싶은 일이 어디 있는지 모르겠다면 Ctrl+K로 찾으세요. 단축키는 도움말(H) > 단축키 보기, 이 튜토리얼은 도움말(H) > 튜토리얼 시작하기에서 다시 볼 수 있어요.' }
       ];
     }
 
@@ -15329,7 +18264,11 @@ ${sprite.type === 'text' ? `
       this.markSeen();
       this.go(0);
       this.timer = setInterval(() => this.tick(), 200);
-      // Dialogs opening or closing: react at once, not on the next tick.
+      // Clicks, and dialogs opening or closing: react at once, not on the next tick.
+      // At once: the next press may come before a timer runs, and the card must
+      // be out of its way by then. Again later, for what the click sets off.
+      this.onClick = () => { this.tick(); setTimeout(() => this.tick(), 0); };
+      document.addEventListener('click', this.onClick);
       this.observer = new MutationObserver(() => this.tick());
       this.observer.observe(document.body, { childList: true });
     }
@@ -15339,6 +18278,7 @@ ${sprite.type === 'text' ? `
       this.timer = null;
       if (this.observer) this.observer.disconnect();
       this.observer = null;
+      if (this.onClick) document.removeEventListener('click', this.onClick);
       if (this.el) this.el.remove();
       this.el = null;
       this.index = -1;
@@ -15355,7 +18295,7 @@ ${sprite.type === 'text' ? `
       this.finished = false;
       this.scrolled = false;
       this.modalScrolled = false;
-      this.calm(step.keep);
+      this.calm(step.keep, step.ws);
       if (step.begin) step.begin();
       this.el.querySelector('.jspen-tutorial-progress').textContent = `${step.part} · ${this.index + 1} / ${this.list.length}`;
       this.el.querySelector('.jspen-tutorial-title').textContent = step.title;
@@ -15401,12 +18341,13 @@ ${sprite.type === 'text' ? `
       this.inModal = !!modal && !covered;
       if (!this.finished) this.setStatus(modal && !covered ? step.modalHint : (step.hint ? step.hint() : (step.task ? '직접 해 보면 다음으로 넘어갑니다.' : '')));
       this.el.classList.toggle('is-covered', covered);
-      this.place(target, around, step.above && !this.inModal);
+      this.place(target, around, step.above && !this.inModal, !this.inModal && step.inside ? step.inside() : null);
     }
 
     // Spotlight `target`; put the card next to `around` (the target by
     // default) so it never hides what the step talks about.
-    place(target, around, above = false) {
+    // inside: an element whose bottom left corner holds the card instead.
+    place(target, around, above = false, inside = null) {
       const spot = this.el.querySelector('.jspen-tutorial-spot'), card = this.el.querySelector('.jspen-tutorial-card');
       const W = window.innerWidth, H = window.innerHeight, cw = card.offsetWidth || 320, ch = card.offsetHeight || 180, gap = 14;
       // The part of an element that is on screen: a tall section inside a
@@ -15456,6 +18397,8 @@ ${sprite.type === 'text' ? `
           x = a.left + 16; y = a.bottom - ch - 16;
         }
       }
+      const home = inside && rectOf(inside);
+      if (home) { x = home.left + 12; y = home.bottom - ch - 12; }
       card.style.left = Math.max(8, Math.min(x, W - cw - 8)) + 'px';
       card.style.top = Math.max(8, Math.min(y, H - ch - 8)) + 'px';
     }
@@ -15471,7 +18414,7 @@ ${sprite.type === 'text' ? `
       const box = document.createElement('div');
       box.className = 'jspen-tutorial-offer';
       box.innerHTML = '<div class="jspen-tutorial-title">처음이신가요?</div>' +
-        '<div class="jspen-tutorial-text">5분 튜토리얼로 사각형과 글자에 움직임과 클릭 동작을 붙이고, 웹으로 내보내는 법까지 익혀 보세요.</div>' +
+        '<div class="jspen-tutorial-text">10분 튜토리얼로 사각형과 글자에 움직임과 클릭 동작을 붙이고, 노드로 잇고, 클립으로 움직임을 묶어 웹으로 내보내는 법까지 익혀 보세요.</div>' +
         '<div class="jspen-tutorial-actions"><button type="button" class="btn btn-secondary btn-sm" data-offer="no">괜찮아요</button>' +
         '<button type="button" class="btn btn-primary btn-sm" data-offer="yes">튜토리얼 시작</button></div>';
       document.body.appendChild(box);
@@ -15571,8 +18514,6 @@ ${sprite.type === 'text' ? `
       this.pointer = { ms: { x: 0, y: 0 }, mw: { x: -1e9, y: -1e9 }, isDown: false, clicked: false };
       this._previewSnapshot = null;
       this.pluginManager = new PluginManager();
-      this.editorView = 'canvas'; // 'canvas' | 'node' | 'split' (side by side)
-      this.focusPane = 'canvas';  // in split view: the pane keys go to
 
       // Setup Tools with Decoupled Canvas Repaint vs History Commit
       this.tools = new DrawingTools(
@@ -15600,10 +18541,14 @@ ${sprite.type === 'text' ? `
       });
       this.timeline = new TimelineUI(document.getElementById('bottomTimeline'), this.doc, {
         onSeek: () => { this.renderCanvas(); this.inspector?.updateKeyButtons(); },
-        onTogglePreview: () => this.toggleModulePreview(),
-        get isPreview() { return !!window.jspenApp?.moduleEngine?.active; }
+        onTogglePreview: () => this.toggleModulePreview()
       });
-      this.dockerManager = new KritaDockerManager(this);
+      this.webEditor = new WebEditorUI(document.getElementById('webEditor'), this);
+      this.textureEditor = new TextureEditorUI(document.getElementById('textureEditor'), this);
+      TextureStore.onLoad = () => { this.requestRender(); this.textureEditor.render(); };
+      this.areas = new AreaLayout(this);
+      this.palette = new CommandPalette(this);
+      ComboPicker.install();
       this.menuBar = new MenuBarUI(document.getElementById('topMenuBar'), this.doc, {
         onExport: () => { this.endLivePreview(); this.exportModal.show(); },
         onOpenSettings: () => this.settingsModal.show(),
@@ -15616,11 +18561,7 @@ ${sprite.type === 'text' ? `
         onCanvasResize: () => { this.handleResize(); this.refreshUI(); },
         onUpdate: () => this.refreshUI(),
         onToggleToolbox: () => this.toggleToolbox(),
-        onToggleOptionBar: () => this.toggleOptionBar(),
-        onToggleDocker: id => this.dockerManager?.toggleVisibility(id),
         isToolboxVisible: () => !document.getElementById('leftToolbox')?.classList.contains('hidden'),
-        isOptionBarVisible: () => !document.getElementById('toolOptionBar')?.classList.contains('hidden'),
-        isDockerVisible: id => this.dockerManager?.isVisible(id) ?? true,
         get isNodeMode() { return window.jspenApp?.isNodeMode; }
       });
 
@@ -15636,9 +18577,12 @@ ${sprite.type === 'text' ? `
           this.moduleEngine.disabledModuleIds = this.nodeEditor.getDisabledModuleIds();
           this.renderCanvas();
         },
-        onToggleNodeMode: () => this.toggleNodeMode()
+        onToggleNodeMode: () => this.toggleNodeMode(),
+        onSelect: () => this.refreshUI()
       });
-      this.renderEditorTabs();
+      this.doc.onHistory = () => { this.updateTopBar(); this.webEditor.changed(); };
+      this.onLayoutChange();
+      this.updateTopBar();
 
       this.handleResize();
       this.fitToScreen(); // start with the whole artboard in view
@@ -15673,12 +18617,6 @@ ${sprite.type === 'text' ? `
 
     toggleToolbox() {
       const el = document.getElementById('leftToolbox');
-      if (el) el.classList.toggle('hidden');
-      this.handleResize();
-    }
-
-    toggleOptionBar() {
-      const el = document.getElementById('toolOptionBar');
       if (el) el.classList.toggle('hidden');
       this.handleResize();
     }
@@ -15796,6 +18734,47 @@ ${sprite.type === 'text' ? `
       return r ? this.insertImage(r.data, file.name, at) : null;
     }
 
+    // ---------------- 3D models ----------------
+    // A new sprite with the model, or the model of a sprite that exists.
+    async insertModel(name, dataUrl, at = null, into = null) {
+      this.endLivePreview();
+      const format = (String(name).match(/\.(glb|gltf|obj)$/i) || [])[1];
+      if (!format) { StudioToast.show('지원하는 3D 파일은 GLB, glTF, OBJ입니다.'); return null; }
+      const asset = { id: 'model_' + Math.random().toString(36).slice(2, 11), name: String(name).slice(0, 200), format: format.toLowerCase(), src: 'data:application/octet-stream;base64,' + String(dataUrl).slice(String(dataUrl).indexOf(',') + 1) };
+      const model = Model3D.of(asset);
+      if (model.error) { StudioModal.alert(model.error, '3D 모델을 넣지 못했습니다'); return null; }
+      this.doc.models.set(asset.id, asset);
+      let sp = into;
+      if (sp) { sp.model = asset.id; delete sp.modelAnim; } else {
+        const layer = this.doc.getSelectedLayer() || this.doc.layers[this.doc.layers.length - 1] || this.doc.addLayer({ name: '레이어 1' });
+        const c = at || { x: this.doc.width / 2, y: this.doc.height / 2 }, size = Math.max(40, Math.round(Math.min(this.doc.width, this.doc.height) * 0.6));
+        sp = layer.addSprite(Object.assign({ name: asset.name.replace(/\.[^.]+$/, '').slice(0, 40) || '3D 모델', type: 'model3d', model: asset.id, modelMat: format.toLowerCase() === 'obj' ? 'color' : 'model', fill: '#9ca3af', strokeWidth: 0,
+          x: Math.round(c.x), y: Math.round(c.y), width: size, height: size }, Sprite.modelDefaults()));
+        this.doc.selectedLayerId = layer.id;
+        this.doc.selectedSpriteId = sp.id;
+        this.doc.selectedSpriteIds = new Set([sp.id]);
+        this.doc.selectedModuleId = null;
+      }
+      this.doc.saveState();
+      this.refreshUI();
+      StudioToast.show(`3D 모델을 넣었습니다 (삼각형 ${Math.round(model.triangles).toLocaleString()}개).${model.notes.length ? ' ' + model.notes.join(' ') : ''}`, model.notes.length ? 6000 : 2500);
+      return sp;
+    }
+
+    async importModelFile(file, at = null, into = null) {
+      if (!file) return null;
+      if (file.size > 100 * 1024 * 1024) { StudioToast.show('3D 파일이 너무 큽니다 (최대 100MB).'); return null; }
+      if (file.size > 20 * 1024 * 1024 && !(await StudioModal.confirm(`이 파일은 ${Math.round(file.size / 1048576)}MB입니다. 문서와 내보낸 페이지도 그만큼 커져서 여는 데 오래 걸립니다. 넣을까요?`, '큰 3D 파일'))) return null;
+      StudioToast.show('3D 모델을 읽는 중…');
+      const r = file.data ? file : await NativeBridge.readFile(file, 'dataurl');
+      return r ? this.insertModel(file.name, r.data, at, into) : null;
+    }
+
+    async pickModel(into = null) {
+      const f = await NativeBridge.pickFile('.glb,.gltf,.obj', 'dataurl');
+      return f ? this.importModelFile(f, null, into) : null;
+    }
+
     async pickImage() {
       const f = await NativeBridge.pickFile('image/*', 'dataurl');
       if (f) return this.insertImage(f.data, f.name);
@@ -15860,10 +18839,11 @@ ${sprite.type === 'text' ? `
     fitToScreen() {
       const p = this.canvas.parentElement;
       if (!p || !p.clientWidth || !p.clientHeight) return;
-      const zw = Math.min(1, (p.clientWidth - 80) / this.doc.width);
-      const zh = (p.clientHeight - 80) / this.doc.height;
+      const zw = Math.min(1, Math.max(40, p.clientWidth - 64) / this.doc.width);
+      const zh = Math.max(40, p.clientHeight - 64) / this.doc.height;
       const tall = zh < zw * 0.5;
       this.renderer.zoom = Math.max(0.05, tall ? zw : Math.min(zw, zh));
+      this._fitZoom = this.renderer.zoom;
       this.renderer.centerArtboard();
       if (tall) this.renderer.panY = 40;
       this.renderCanvas();
@@ -16416,12 +19396,24 @@ ${sprite.type === 'text' ? `
         else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
       });
       ta.addEventListener('blur', () => {
+        if (!settled) return;
         if (!pressing) { finish(true); return; }
         window.addEventListener('pointerup', () => setTimeout(() => finish(true), 0), { once: true, capture: true });
       });
       ta.addEventListener('mousedown', e => e.stopPropagation());
       autosize();
-      setTimeout(() => { ta.focus(); ta.select(); }, 0);
+      // Keys count from the first one. The press that opened the editor may still
+      // move the focus to the canvas: take it back once, keeping what was typed.
+      let settled = false;
+      const start = ta.value;
+      ta.focus();
+      ta.select();
+      setTimeout(() => {
+        settled = true;
+        if (done || document.activeElement === ta) return;
+        ta.focus();
+        if (ta.value === start) ta.select();
+      }, 0);
     }
 
     // ---------------- User script trust ----------------
@@ -16488,8 +19480,10 @@ ${sprite.type === 'text' ? `
       const on = force === undefined ? !this.moduleEngine.active : !!force;
       if (on === this.moduleEngine.active) return;
       if (on) {
-        if (this.editorView === 'node') this.setEditorView('canvas');
-        this.focusPane = 'canvas';
+        if (!this.areas.shows('viewport')) { if (this.editorView === 'node') this.setEditorView('canvas'); else this.areas.show('viewport'); }
+        // The preview plays the document: stop editing a clip first.
+        if (this.doc._clipEdit) { this.doc.editClip(null); this.refreshUI(); this.timeline.render(); }
+        this.areas.setFocus('viewport');
         this._previewSnapshot = {
           data: this.doc.toJSON(),
           history: this.doc.history.slice(),
@@ -16557,129 +19551,176 @@ ${sprite.type === 'text' ? `
       this.renderCanvas();
     }
 
-    // The node tab has the keyboard (Delete, Shift+A, ...): it is shown alone,
-    // or side by side and was the last pane clicked.
+    // Canvas and node graph on screen: 'canvas' (no nodes), 'node' (nodes only), 'split' (both).
+    get editorView() {
+      const a = this.areas;
+      if (!a || !a.shows('nodes')) return 'canvas';
+      return a.shows('viewport') ? 'split' : 'node';
+    }
+
+    // The node graph has the keyboard (Delete, Shift+A, ...): it is shown
+    // without the canvas, or its area was the last one used.
     get isNodeMode() {
-      return this.editorView === 'node' || (this.editorView === 'split' && this.focusPane === 'node');
+      const v = this.editorView;
+      return v === 'node' || (v === 'split' && this.areas.focus === 'nodes');
     }
 
-    get nodeVisible() { return this.editorView !== 'canvas'; }
+    get nodeVisible() { return !!(this.areas && this.areas.shows('nodes')); }
 
-    // Shift+Tab / Ctrl+Tab: the other tab, like switching browser tabs.
-    toggleNodeMode() {
-      this.setEditorView(this.editorView === 'node' ? 'canvas' : (this.editorView === 'canvas' ? 'node' : (this.focusPane === 'node' ? 'canvas' : 'node')));
-    }
+    // Shift+Tab: the canvas and the node graph in turn.
+    toggleNodeMode() { this.setEditorView(this.isNodeMode ? 'canvas' : 'node'); }
 
+    // Uses the workspaces: nodes and canvas side by side is the node
+    // workspace, nodes alone is its graph maximized.
     setEditorView(view) {
-      if (!['canvas', 'node', 'split'].includes(view)) return;
-      if (view === 'node' && this.moduleEngine?.active) this.toggleModulePreview(false);
-      const wasNode = this.nodeVisible;
-      this.editorView = view;
-      this.focusPane = view === 'split' ? this.focusPane : view;
-      const nodeCont = document.getElementById('nodeEditorContainer');
-      const vpCont = document.getElementById('viewportContainer');
-      const divider = document.getElementById('editorPaneDivider');
-      const panes = document.getElementById('editorPanes');
-      if (nodeCont) nodeCont.classList.toggle('hidden', view === 'canvas');
-      if (vpCont) vpCont.style.display = view === 'node' ? 'none' : '';
-      if (divider) divider.classList.toggle('hidden', view !== 'split');
-      if (panes) {
-        panes.classList.toggle('is-split', view === 'split');
-        if (vpCont) vpCont.style.flex = view === 'split' ? `${this.splitRatio || 0.5} 1 0` : '';
-        if (nodeCont) nodeCont.style.flex = view === 'split' ? `${1 - (this.splitRatio || 0.5)} 1 0` : '';
+      const a = this.areas;
+      if (!['canvas', 'node', 'split'].includes(view) || view === this.editorView) return;
+      if (view === 'canvas') {
+        a.max = null;
+        if (a.has('nodes')) a.setWorkspace('layout');
+        if (this.nodeVisible) a.toggleMax('viewport'); // a layout of the user's with nodes in it
+        else a.render();
+        a.setFocus('viewport');
+        return;
       }
+      if (view === 'node' && this.moduleEngine?.active) this.toggleModulePreview(false);
+      a.max = null;
+      if (!a.has('nodes') || !a.has('viewport')) a.setWorkspace('nodes');
+      if (!a.shows('nodes')) a.show('nodes');
+      if (view === 'node') a.toggleMax('nodes');
+      else a.render();
+      if (view === 'node') a.setFocus('nodes');
+    }
+
+    // Areas moved or changed size.
+    onLayoutChange() {
+      if (!this.areas || !this.nodeEditor) return;
+      if (this.moduleEngine.active && !this.areas.shows('viewport')) this.toggleModulePreview(false);
+      const fitted = this.renderer.zoom === this._fitZoom;
       this.handleResize();
+      if (fitted && !this.moduleEngine.active) this.fitToScreen();
       if (this.nodeVisible) {
         this.nodeEditor.syncFromDoc();
         this.nodeEditor.render();
-        if (!wasNode) this.nodeEditor.fitView(); // the whole chain, OUTPUT included
+        this.nodeEditor.fitView(); // the whole chain, OUTPUT included
       }
-      this.renderEditorTabs();
+      this.onAreaResize();
+      if (this.webEditor.stale) this.webEditor.changed();
+      this.textureEditor.fitted = null;
+      this.textureEditor.render();
       this.menuBar.render();
-      if (this.optionBar) this.optionBar.render();
+      this.optionBar.render();
       this.renderCanvas();
     }
 
-    renderEditorTabs() {
-      const bar = document.getElementById('editorTabs');
-      if (!bar) return;
-      const v = this.editorView;
-      const tab = (id, icon, label, key) => {
-        const on = v === id || (v === 'split' && this.focusPane === id);
-        const shown = v === id || v === 'split';
-        return `<button type="button" role="tab" class="jspen-editor-tab ${on ? 'is-active' : ''} ${shown ? 'is-shown' : ''}" data-view="${id}" aria-selected="${on}" title="${escapeHtml(label)} (${escapeHtml(key)})">` +
-          `<span class="jspen-editor-tab-icon">${icon}</span><span>${escapeHtml(label)}</span></button>`;
-      };
-      bar.setAttribute('role', 'tablist');
-      bar.innerHTML = tab('canvas', '▭', '캔버스', 'Shift+Tab') + tab('node', '⛓', '모듈 노드', 'Shift+Tab') +
-        '<span class="jspen-editor-tabs-fill"></span>' +
-        `<button type="button" class="jspen-editor-split ${v === 'split' ? 'is-active' : ''}" data-view="split-toggle" title="캔버스와 노드를 나란히 보기" aria-pressed="${v === 'split'}">◫ 나란히</button>`;
-      if (!bar.dataset.bound) {
-        bar.dataset.bound = '1';
-        bar.addEventListener('click', e => {
-          const b = e.target.closest('[data-view]');
-          if (!b) return;
-          const want = b.dataset.view;
-          if (want === 'split-toggle') { this.setEditorView(this.editorView === 'split' ? this.focusPane : 'split'); return; }
-          if (this.editorView === 'split') { this.focusPane = want; this.renderEditorTabs(); this.menuBar.render(); return; }
-          this.setEditorView(want);
-        });
-        // Middle click on a tab in split view closes that side, like a browser tab.
-        bar.addEventListener('auxclick', e => {
-          const b = e.target.closest('.jspen-editor-tab');
-          if (b && e.button === 1 && this.editorView === 'split') this.setEditorView(b.dataset.view === 'node' ? 'canvas' : 'node');
-        });
-        // Side by side: the pane clicked last gets the keyboard.
-        const focus = pane => () => {
-          if (this.editorView !== 'split' || this.focusPane === pane) return;
-          this.focusPane = pane;
-          this.renderEditorTabs();
-          this.menuBar.render();
-        };
-        document.getElementById('viewportContainer')?.addEventListener('pointerdown', focus('canvas'), true);
-        document.getElementById('nodeEditorContainer')?.addEventListener('pointerdown', focus('node'), true);
-        const divider = document.getElementById('editorPaneDivider'), panes = document.getElementById('editorPanes');
-        divider?.addEventListener('pointerdown', e => {
-          e.preventDefault();
-          divider.setPointerCapture(e.pointerId);
-          const move = ev => {
-            const r = panes.getBoundingClientRect();
-            this.splitRatio = Math.max(0.15, Math.min(0.85, (ev.clientX - r.left) / r.width));
-            this.setEditorView('split');
-          };
-          const up = () => { divider.removeEventListener('pointermove', move); divider.removeEventListener('pointerup', up); };
-          divider.addEventListener('pointermove', move);
-          divider.addEventListener('pointerup', up);
-        });
-        divider?.addEventListener('dblclick', () => { this.splitRatio = 0.5; this.setEditorView('split'); });
+    onAreaResize() {
+      this.handleResize();
+      if (this.timeline && this.areas && this.areas.shows('timeline')) { this.timeline.renderCanvases(); this.timeline.updatePlayheadPosition(); }
+      this.updateStatusBar();
+    }
+
+    // Save state, preview state and the document's name, without rebuilding the menus.
+    updateTopBar() {
+      const s = document.getElementById('saveState');
+      if (s) {
+        const dirty = this.isDirty(), text = dirty ? '바뀐 내용 있음' : '저장됨';
+        if (s.textContent !== text) s.textContent = text;
+        s.classList.toggle('is-dirty', dirty);
+      }
+      const n = document.querySelector('.jspen-doc-name');
+      if (n && n.textContent !== this.doc.name) n.textContent = this.doc.name;
+      const p = document.getElementById('btnPreview');
+      if (p) {
+        const on = !!this.moduleEngine.active;
+        p.textContent = on ? '■ 편집으로' : '▶ 미리보기';
+        p.setAttribute('aria-pressed', String(on));
       }
     }
 
-    resetLayout() {
-      Object.values(this.dockerManager.dockers).forEach(d => {
-        d.state = 'docked';
-        d.collapsed = false;
-        d.hidden = false;
-        d.splitDir = null;
-        d.splitPos = 0;
-        if (d.id === 'inspector') { d.dockArea = 'right'; d.dockSlot = 'top'; }
-        else if (d.id === 'layers') { d.dockArea = 'right'; d.dockSlot = 'bottom'; }
-        else if (d.id === 'timeline') { d.dockArea = 'bottom'; d.dockSlot = 'bottom'; }
-      });
-      const rightCol = document.getElementById('kritaDockRight');
-      if (rightCol) rightCol.style.width = '290px';
-      const bottomRow = document.getElementById('kritaDockBottom');
-      if (bottomRow) bottomRow.style.height = '195px';
+    updateStatusBar() {
+      const el = document.getElementById('statusBar');
+      if (!el) return;
+      const d = this.doc, n = d.selectedSpriteIds ? d.selectedSpriteIds.size : 0, sp = d.getSelectedSprite(false);
+      const sel = n > 1 ? `${n}개 선택` : sp ? `${sp.name} · ${Math.round(sp.width)}×${Math.round(sp.height)}` : '선택 없음';
+      const tip = this.moduleEngine.active ? 'Esc: 편집으로' : this.isNodeMode ? 'Shift+A 노드 추가 · Ctrl+우클릭 끌기 선 자르기' : '휠 확대 · Space 끌기 이동 · Ctrl+K 명령 찾기';
+      const html = `<span>${escapeHtml(sel)}</span><span>${d.width}×${d.height}</span><button type="button" id="statusZoom" title="화면에 맞추기 (Ctrl+0)">${Math.round(this.renderer.zoom * 100)}%</button><span class="jspen-fill"></span><span class="jspen-status-tip">${tip}</span>`;
+      if (this._statusHtml === html) return;
+      this._statusHtml = html;
+      el.innerHTML = html;
+      el.querySelector('#statusZoom').addEventListener('click', () => this.fitToScreen());
+    }
 
-      const tb = document.getElementById('leftToolbox');
-      if (tb) tb.classList.remove('hidden');
-      const ob = document.getElementById('toolOptionBar');
-      if (ob) ob.classList.remove('hidden');
-
-      this.dockerManager.renderDockers();
-      this.handleResize();
+    selectSprite(id) {
+      const l = this.doc.layers.find(x => x.sprites.some(s => s.id === id));
+      if (!l) return;
+      this.doc.selectedLayerId = l.id;
+      l.expanded = true;
+      this.doc.selectedSpriteId = id;
+      this.doc.selectedSpriteIds = new Set([id]);
+      this.doc.selectedModuleId = null;
       this.refreshUI();
-      this.menuBar.render();
+    }
+
+    showModuleNode(modId) {
+      const sp = this.doc.layers.flatMap(l => l.sprites).find(s => (s.modules || []).some(m => m.id === modId));
+      if (!sp) return;
+      this.selectSprite(sp.id);
+      this.doc.selectedModuleId = modId;
+      this.doc.selectedNodeId = 'node_' + modId;
+      if (!this.nodeVisible) this.setEditorView('split');
+      this.refreshUI();
+    }
+
+    undoToast(msg) {
+      const at = this.doc.historyIndex;
+      StudioToast.show(msg, 5000, { label: '되돌리기', run: () => { if (this.doc.historyIndex === at && this.doc.undo()) this.refreshUI(); } });
+    }
+
+    deleteSelection() {
+      const n = Math.max(1, this.doc.selectedSpriteIds ? this.doc.selectedSpriteIds.size : 0), sp = this.doc.getSelectedSprite(false);
+      if (!this.doc.deleteSelected()) return;
+      this.refreshUI();
+      this.undoToast(n > 1 ? `${n}개 삭제됨` : `'${sp ? sp.name : '선택한 것'}' 삭제됨`);
+    }
+
+    // The selected sprite's menu (canvas and outliner).
+    spriteMenuItems() {
+      const sp = this.doc.getSelectedSprite(false), l = sp && this.doc.layers.find(x => x.sprites.includes(sp));
+      if (!sp || !l) return [{ label: '붙여넣기', key: 'Ctrl+V', disabled: !this.clipboardSprite, run: () => this.pasteClipboard() }];
+      const i = l.sprites.indexOf(sp);
+      const step = d => () => { l.sprites.splice(i, 1); l.sprites.splice(i + d, 0, sp); this.doc.saveState(); this.refreshUI(); };
+      return [
+        { label: '모듈 추가…', run: () => this.layersUI.showModuleLibraryModal(sp, false) }, { sep: true },
+        { label: '복사', key: 'Ctrl+C', run: () => this.copySelection() },
+        { label: '붙여넣기', key: 'Ctrl+V', disabled: !this.clipboardSprite, run: () => this.pasteClipboard() },
+        { label: '이름 바꾸기', key: 'F2', run: () => { this.areas.show('layers'); this.layersUI.renamingId = sp.id; this.layersUI.render(); } },
+        { label: sp.visible ? '숨기기' : '보이기', run: () => { sp.visible = !sp.visible; this.doc.saveState(); this.refreshUI(); } }, { sep: true },
+        { label: '앞으로', disabled: i >= l.sprites.length - 1, run: step(1) },
+        { label: '뒤로', disabled: i <= 0, run: step(-1) }, { sep: true },
+        { label: '삭제', key: 'Delete', run: () => this.deleteSelection() }
+      ];
+    }
+
+    openCanvasMenu(x, y, world = null) {
+      if (this.moduleEngine.active) return;
+      if (world) {
+        const hit = this.doc.hitTestSprite(world.x, world.y);
+        if (hit && !(this.doc.selectedSpriteIds && this.doc.selectedSpriteIds.has(hit.id))) this.selectSprite(hit.id);
+        if (!hit) {
+          PopupMenu.show(x, y, [
+            { label: '붙여넣기', key: 'Ctrl+V', disabled: !this.clipboardSprite, run: () => this.pasteClipboard() },
+            { label: '전체 선택', key: 'Ctrl+A', run: () => { this.doc.selectAll(); this.refreshUI(); } },
+            { label: '이미지 가져오기…', key: 'Ctrl+Shift+I', run: () => this.pickImage() }, { label: '3D 모델 가져오기…', run: () => this.pickModel() }, { sep: true },
+            { label: '화면에 맞추기', key: 'Ctrl+0', run: () => this.fitToScreen() }], '캔버스');
+          return;
+        }
+      }
+      PopupMenu.show(x, y, this.spriteMenuItems(), '스프라이트');
+    }
+
+    resetLayout() {
+      document.getElementById('leftToolbox')?.classList.remove('hidden');
+      this.areas.reset(true);
     }
 
     // A preview (forExport false) runs only the scripts in allowedScripts.
@@ -16707,7 +19748,8 @@ ${sprite.type === 'text' ? `
         }
         designs[v] = Reflow.describe(design, PhotoshopCanvas.fontStack);
       }
-      const runtimeScript = (PhotoshopJSExporter.needsEngine(docJson, disabledIds, true) || PhotoshopJSExporter.hasKeyframes(docJson))
+      const hasRaster = PhotoshopJSExporter.fxLayers(doc).length > 0 || doc.layers.some(l => l.visible && l.sprites.some(sp => PhotoshopJSExporter.needsRaster(sp)));
+      const runtimeScript = (PhotoshopJSExporter.needsEngine(docJson, disabledIds, true) || PhotoshopJSExporter.hasKeyframes(docJson) || hasRaster)
         ? `<script>${PhotoshopJSExporter.webRuntimeScript(doc, disabledIds, forExport ? null : allowedScripts)}<\/script>` : '';
       const W = Number(doc.width) || 1440;
       const H = Number(doc.height) || 900;
@@ -16853,8 +19895,16 @@ ${sprite.type === 'text' ? `
             (innerContent ? `<span style="position:relative;z-index:1;">${innerContent}</span>` : '');
         }
 
+        // Drawn at runtime on a canvas; the words stay in the page, unseen, for
+        // search engines and screen readers.
+        const raster = PhotoshopJSExporter.needsRaster(sprite);
+        if (raster) {
+          const words = sprite.type === 'text' ? sprite.text : (textMod && textMod.params && textMod.params.text) || sprite.text || '';
+          innerContent = (sprite.type === 'model3d' ? `<canvas class="jspen-raster" role="img" aria-label="${escapeHtml(sprite.alt || sprite.name)}"></canvas>` : '<canvas class="jspen-raster" aria-hidden="true"></canvas>') + (words ? `<span class="jspen-sr">${escapeHtml(words)}</span>` : '');
+          bgStyle = 'transparent';
+        }
         const borderRadius = sprite.type === 'circle' ? '50%' : `${sprite.cornerRadius || 0}px`;
-        const stroke = (sprite.type !== 'form_field' && sprite.strokeWidth && sprite.strokeWidth > 0 && sprite.stroke) ? `${sprite.strokeWidth}px solid ${sprite.stroke}` : 'none';
+        const stroke = (!raster && sprite.type !== 'form_field' && sprite.strokeWidth && sprite.strokeWidth > 0 && sprite.stroke) ? `${sprite.strokeWidth}px solid ${sprite.stroke}` : 'none';
 
         // Filters (sprite.filters and active photoshop_filter module)
         const fltrs = [];
@@ -16878,26 +19928,8 @@ ${sprite.type === 'text' ? `
           if (f.dropShadow) fltrs.push(`drop-shadow(0px 8px 16px rgba(0,0,0,0.4))`);
         }
 
-        // Substance Mask in Web Preview
-        let clipStyle = '';
-        const subMaskMod = (sprite.modules || []).find(m => m.enabled !== false && m.showInRender !== false && m.type === 'substance_mask');
-        if (subMaskMod && subMaskMod.params) {
-          const mp = subMaskMod.params;
-          const intens = Math.max(0, Math.min(100, mp.intensity !== undefined ? mp.intensity : 100)) / 100;
-          if (mp.maskType === 'black') {
-            const effAlpha = mp.invert ? intens : (1 - intens);
-            fltrs.push(`opacity(${Math.round(effAlpha * 100)}%)`);
-          } else if (mp.maskType === 'white') {
-            const effAlpha = mp.invert ? (1 - intens) : intens;
-            fltrs.push(`opacity(${Math.round(effAlpha * 100)}%)`);
-          } else if (mp.maskType === 'clip') {
-            if (sprite.type === 'circle') clipStyle = 'clip-path: circle(50% at 50% 50%); -webkit-clip-path: circle(50% at 50% 50%);';
-            else if (sprite.cornerRadius) clipStyle = `clip-path: inset(0 round ${sprite.cornerRadius}px); -webkit-clip-path: inset(0 round ${sprite.cornerRadius}px);`;
-          }
-        } else if (sprite.maskMode === 'clip_mask') {
-          if (sprite.type === 'circle') clipStyle = 'clip-path: circle(50% at 50% 50%); -webkit-clip-path: circle(50% at 50% 50%);';
-          else if (sprite.cornerRadius) clipStyle = `clip-path: inset(0 round ${sprite.cornerRadius}px); -webkit-clip-path: inset(0 round ${sprite.cornerRadius}px);`;
-        }
+        if (!PhotoshopJSExporter.needsRaster(sprite)) for (const m of sprite.modules || []) if (m.enabled !== false && m.type === 'fx_glow') fltrs.push(...PhotoshopJSExporter.glowCss(m.params || {}, 1));
+        const clipStyle = '';
         const filterStyle = fltrs.length > 0 ? `filter: ${fltrs.join(' ')};` : '';
 
         // Coordinates: Center (x, y) translated to CSS Top-Left (x - w/2, y - h/2)
@@ -16906,7 +19938,7 @@ ${sprite.type === 'text' ? `
 
         const textAlign = (sprite.type !== 'text' && textMod && textMod.params && textMod.params.textAlign) || sprite.textAlign || 'center';
         const justify = textAlign === 'left' ? 'flex-start' : (textAlign === 'right' ? 'flex-end' : 'center');
-        const padding = (sprite.type === 'text' || sprite.type === 'form_field' || sprite.type === 'brush' || !innerContent) ? '0' : '8px 16px';
+        const padding = (raster || sprite.type === 'text' || sprite.type === 'form_field' || sprite.type === 'brush' || !innerContent) ? '0' : '8px 16px';
         // A brush canvas spans the artboard: let clicks reach what lies under it.
         const passThrough = sprite.type === 'brush' ? 'pointer-events: none;' : '';
 
@@ -16988,6 +20020,7 @@ ${sprite.type === 'text' ? `
     `<style>@font-face { font-family: "${PhotoshopCanvas.safeFontFamilyName(f.family)}"; src: url(${f.src}); font-display: swap; }</style>`).join('\n  ')}
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    ${hasRaster ? '.jspen-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }' : ''}
     html { scroll-behavior: smooth; }
     body {
       background: ${pageBg};
@@ -17266,7 +20299,9 @@ ${sprite.type === 'text' ? `
       NativeBridge.downloadText(name, exportHtml, 'text/html');
     }
 
+    // Textures move with the timeline while editing, with the clock in the preview.
     renderCanvas() {
+      TextureStore.of(this.doc).time = this.moduleEngine.active ? this.moduleEngine.bus.time : (this.doc.currentFrame || 0) / (this.doc.fps || 30);
       this.renderer.render(
         this.tools.activeTool,
         this.transformBox,
@@ -17278,6 +20313,7 @@ ${sprite.type === 'text' ? `
         this.tools.activeBrushStroke
       );
       if (this.timeline) this.timeline.updatePlayheadPosition();
+      if (this.areas) this.updateStatusBar();
       // Keep the zoom tool's "배율" readout in step with wheel/tool/fit zooms.
       const zl = document.getElementById('optZoomLabel');
       if (zl) {
@@ -17301,8 +20337,11 @@ ${sprite.type === 'text' ? `
       this.inspector.render();
       this.timeline.renderTracks();
       this.timeline.renderCanvases();
+      if (this.timeline.refreshClipControls) this.timeline.refreshClipControls();
       this.optionBar.render();
       this.toolbox.render();
+      this.updateTopBar();
+      if (this.textureEditor) this.textureEditor.render();
       if (this.nodeEditor && this.nodeVisible) {
         this.nodeEditor.syncFromDoc();
         this.nodeEditor.render();
@@ -17314,6 +20353,7 @@ ${sprite.type === 'text' ? `
       if (!p) return;
       const pw = p.clientWidth;
       const ph = p.clientHeight;
+      if (!pw || !ph) return; // no viewport on screen
       if (this.canvas.width === pw && this.canvas.height === ph) return;
       this.canvas.width = pw;
       this.canvas.height = ph;
@@ -17359,6 +20399,9 @@ ${sprite.type === 'text' ? `
             const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
             const at = inside ? this.renderer.screenToWorld(e.clientX - r.left, e.clientY - r.top) : null;
             this.importImageFile(file, at);
+          } else if (/\.(glb|gltf|obj)$/i.test(file.name)) {
+            const r = this.canvas.getBoundingClientRect(), inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+            this.importModelFile(file, inside ? this.renderer.screenToWorld(e.clientX - r.left, e.clientY - r.top) : null);
           } else if (/\.(ttf|otf|woff2?)$/i.test(file.name)) {
             StudioToast.show('글꼴은 텍스트 속성의 "글꼴 파일 추가"로 넣을 수 있습니다.');
           }
@@ -17538,6 +20581,15 @@ ${sprite.type === 'text' ? `
         }
 
         if (this.tools.activeTool === 'move' || this.tools.activeTool === 'direct') {
+          if (e.altKey && e.button === 0) {
+            const sel = this.doc.getSelectedSprite(false), under = this.doc.hitTestSprite(mw.x, mw.y), sp = [sel, under].find(x => x && x.type === 'model3d' && !x.locked);
+            if (sp && (sp === under || !under)) {
+              e.preventDefault();
+              if (sp !== sel) this.selectSprite(sp.id);
+              this.modelTurn = { sp, x: e.clientX, y: e.clientY, rotX: Number(sp.rotX) || 0, rotY: Number(sp.rotY) || 0 };
+              return;
+            }
+          }
           const curTarget = this.transformBox.getTarget();
           const hit = curTarget ? this.transformBox.hitTest(mw.x, mw.y, curTarget) : null;
           if (hit) {
@@ -17647,6 +20699,14 @@ ${sprite.type === 'text' ? `
 
         if (this.moduleEngine.active) return;
 
+        if (this.modelTurn) {
+          const t = this.modelTurn;
+          t.sp.rotY = Math.round(t.rotY + (e.clientX - t.x) * 0.5);
+          t.sp.rotX = Math.round(t.rotX + (e.clientY - t.y) * 0.5);
+          this.requestRender();
+          return;
+        }
+
         if (this.transformBox.mode) {
           this.transformBox.drag(mw.x, mw.y, e.shiftKey);
           this.requestRender();
@@ -17676,6 +20736,20 @@ ${sprite.type === 'text' ? `
           const up = this.renderer.screenToWorld(e.clientX - r.left, e.clientY - r.top);
           this.pointer.mw = up;
           this.moduleEngine.endDrag(up.x, up.y);
+          return;
+        }
+        if (this.modelTurn) {
+          const { sp, ...was } = this.modelTurn, doc = this.doc, frame = doc.currentFrame;
+          this.modelTurn = null;
+          if (doc.autoKey || doc._clipEdit) for (const k of ['rotX', 'rotY']) {
+            if (sp[k] === was[k]) continue;
+            const has = (doc.keyStore(sp)[k] || []).length > 0;
+            if (!has && frame === 0 && !doc._clipEdit) continue;
+            if (!has && frame !== 0) doc.addKey(sp, k, 0, was[k]);
+            doc.addKey(sp, k, frame, sp[k]);
+          }
+          doc.saveState();
+          this.refreshUI();
           return;
         }
         if (this.transformBox.mode) {
@@ -17718,6 +20792,8 @@ ${sprite.type === 'text' ? `
           }
           return;
         }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); this.palette.open(); return; }
+        if (e.key === 'F6') { e.preventDefault(); this.areas.focusNext(e.shiftKey); return; }
         const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
         if (isInput) return; // Requirement 18: Typing priority!
 
@@ -17775,6 +20851,13 @@ ${sprite.type === 'text' ? `
           }
         }
 
+        if (e.ctrlKey && e.altKey && e.code === 'Space') { e.preventDefault(); this.areas.toggleMax(this.areas.max || this.areas.focus); return; }
+        if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+          const sp = this.doc.getSelectedSprite(false), b = this.canvas.getBoundingClientRect();
+          if (sp && this.areas.focus === 'viewport') { e.preventDefault(); const p = this.renderer.worldToScreen(sp.x, sp.y); this.openCanvasMenu(b.left + p.x, b.top + p.y); }
+          return;
+        }
+
         // 3. Live module preview (Ctrl + Space) / Web preview window (Alt + W)
         if (checkShortcutMatch(e, prevKey) || (e.ctrlKey && e.code === 'Space')) {
           e.preventDefault();
@@ -17788,9 +20871,14 @@ ${sprite.type === 'text' ? `
         }
 
 
-        // 4. Canvas / node tabs (Shift+Tab, or Ctrl+Tab / Ctrl+PageUp/PageDown as in a browser)
-        if (checkShortcutMatch(e, nodeKey) || (e.shiftKey && !e.ctrlKey && e.key === 'Tab') ||
-            (e.ctrlKey && (e.key === 'Tab' || e.key === 'PageUp' || e.key === 'PageDown'))) {
+        // 4. Workspaces (Ctrl+PageUp/PageDown), canvas / node graph (Shift+Tab)
+        if (e.ctrlKey && (e.key === 'PageUp' || e.key === 'PageDown')) {
+          e.preventDefault();
+          const all = AreaLayout.workspaces().map(w => w.id), i = all.indexOf(this.areas.workspace);
+          this.areas.setWorkspace(all[(i + (e.key === 'PageDown' ? 1 : -1) + all.length) % all.length]);
+          return;
+        }
+        if (checkShortcutMatch(e, nodeKey) || (e.shiftKey && !e.ctrlKey && e.key === 'Tab')) {
           e.preventDefault();
           this.toggleNodeMode();
           return;
@@ -17843,9 +20931,7 @@ ${sprite.type === 'text' ? `
         if (checkShortcutMatch(e, deleteKey) || e.key === 'Delete' || e.key === 'Backspace') {
           if (!isInput && !this.isNodeMode) {
             e.preventDefault();
-            if (this.doc.deleteSelected()) {
-              this.refreshUI();
-            }
+            this.deleteSelection();
             return;
           }
         }
@@ -17904,15 +20990,16 @@ ${sprite.type === 'text' ? `
 
       // Prevent clicked buttons from retaining focus and triggering on Spacebar
       window.addEventListener('contextmenu', e => e.preventDefault());
+      this.canvas.parentElement.addEventListener('contextmenu', e => {
+        if (this.tools.activeTool === 'zoom' || e.target.closest('input, textarea')) return;
+        const b = this.canvas.getBoundingClientRect();
+        this.openCanvasMenu(e.clientX, e.clientY, this.renderer.screenToWorld(e.clientX - b.left, e.clientY - b.top));
+      });
 
       window.addEventListener('click', e => {
-        if (e.target.closest('button')) {
-          setTimeout(() => {
-            if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
-              document.activeElement.blur();
-            }
-          }, 30);
-        }
+        // (Only the clicked one: a menu or dialog it opened keeps its focus.)
+        const b = e.target.closest('button');
+        if (b) setTimeout(() => { if (document.activeElement === b) b.blur(); }, 30);
       }, true);
     }
 
@@ -17931,7 +21018,10 @@ ${sprite.type === 'text' ? `
 
         // Live module preview: run the module engine every frame.
         if (this.moduleEngine.active) {
-          if (this.doc.isPlaying) {
+          if (this.doc.timelineDriver === 'scroll' && !this.doc._clipEdit) {
+            const r0 = this.renderer;
+            this.doc.followScroll(Math.max(0, -r0.panY / r0.zoom), this.canvas.height / r0.zoom);
+          } else if (this.doc.isPlaying) {
             frameAcc += dt;
             const frameInterval = 1 / this.doc.fps;
             while (frameAcc >= frameInterval) {
@@ -17948,6 +21038,7 @@ ${sprite.type === 'text' ? `
           }
           this.moduleEngine.bus.scroll.scrollY = Math.max(0, -r.panY / r.zoom);
           this.doc.viewportHeight = this.canvas.height / r.zoom;
+          TextureStore.of(this.doc).time = this.moduleEngine.bus.time;
           this.moduleEngine.update(dt, this.pointer.mw, this.pointer.ms, this.pointer.isDown, this.pointer.clicked, this.pointer.press);
           this.pointer.clicked = false;
           if (this.moduleEngine.forms) this.moduleEngine.forms.sync(this.doc);
@@ -17966,6 +21057,7 @@ ${sprite.type === 'text' ? `
             this.doc.stepFrame(1);
           }
           this.renderCanvas();
+          this.textureEditor.tick(now);
         }
 
         requestAnimationFrame(loop);
@@ -17980,8 +21072,10 @@ ${sprite.type === 'text' ? `
   window.PhotoshopJSExporter = PhotoshopJSExporter;
   window.PhotoshopCanvas = PhotoshopCanvas;
   window.MODULE_REGISTRY = MODULE_REGISTRY;
+  window.JSPenVisual = { GLKit, TextureGraph, TextureStore, ScreenFx, Model3D };
 
   window.addEventListener('DOMContentLoaded', () => {
     window.jspenApp = new App();
+    window.jspenApp.menuBar.render(); // the workspace tabs and the 창 menu read the finished app
   });
 })();
